@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "UCE Safe Ride",
+    "slug": "uce-safe-ride",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": { "supportsTablet": false, "bundleIdentifier": "ec.edu.uce.saferide" },
+    "android": { "package": "ec.edu.uce.saferide" }
+  }
+}

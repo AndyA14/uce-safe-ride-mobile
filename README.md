@@ -1,0 +1,66 @@
+# UCE Safe Ride
+
+Plataforma de movilidad segura para la comunidad de la Universidad Central del Ecuador (UCE). Combina una **app móvil**, un **backend con Domain-Driven Design** y **dispositivos IoT** instalados en las unidades de transporte para ofrecer rastreo en tiempo real, gestión de flota y viajes seguros para estudiantes, docentes y personal.
+
+## Componentes
+
+| Carpeta | Tecnología | Descripción |
+|---|---|---|
+| `mobile/` | React Native + Expo + TypeScript | App para pasajeros y conductores: rutas, paradas, ubicación en vivo del bus, viajes y alertas. |
+| `backend/` | Python + FastAPI (DDD) | API organizada en *bounded contexts* independientes. |
+| IoT | GPS / sensores en las unidades | Envían telemetría (posición, velocidad, estado) al contexto `devices` / `tracking`. |
+
+## Bounded contexts del backend
+
+| Contexto | Responsabilidad |
+|---|---|
+| `identity` | Usuarios, autenticación y roles (estudiante, conductor, administrador). |
+| `fleet` | Vehículos, conductores y asignaciones. |
+| `transit` | Rutas, paradas y horarios. |
+| `riders` | Perfil del pasajero y preferencias. |
+| `trips` | Ciclo de vida de los viajes (solicitud, abordaje, finalización). |
+| `tracking` | Posiciones en tiempo real y ETA. |
+| `devices` | Registro de dispositivos IoT e ingesta de telemetría. |
+| `notifications` | Alertas push y avisos a los usuarios. |
+
+Cada contexto sigue la misma estructura en capas:
+
+```
+contexts/<contexto>/
+├── domain/          # Entidades, value objects, eventos y repositorios (interfaces)
+├── application/     # Casos de uso / servicios de aplicación
+├── infrastructure/  # Implementaciones: persistencia, mensajería, clientes externos
+└── api/             # Routers FastAPI (adaptadores de entrada)
+```
+
+## Primeros pasos
+
+### Backend
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+Documentación interactiva en http://localhost:8000/docs y estado en `/health`.
+
+### Mobile
+```bash
+cd mobile
+npm install
+npx expo start
+```
+
+## Flujo de ramas
+
+- `main`: rama estable, protegida; solo se actualiza mediante pull request.
+- `develop`: integración continua del trabajo.
+- `feature/<nombre>`: nuevas funcionalidades, se abren PR hacia `develop`.
+
+## Equipo
+
+- [@AndyA14](https://github.com/AndyA14)
+- [@JosephP2001](https://github.com/JosephP2001)
+- [@carlos-1200pro](https://github.com/carlos-1200pro)
+- [@Petterouski](https://github.com/Petterouski)
