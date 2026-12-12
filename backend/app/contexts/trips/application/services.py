@@ -1,0 +1,192 @@
+from datetime import datetime, timedelta
+from uuid import UUID
+
+from app.contexts.trips.application.ports import FleetOperations, RouteCatalog
+from app.contexts.trips.domain.model import OPEN_STATUSES, Reservation, Trip, TripStatus
+from app.contexts.trips.domain.repository import TripFilter, TripRepository
+from app.shared.application.unit_of_work import UnitOfWork
+from app.shared.domain.errors import (
+    BusinessRuleViolation,
+    InvalidValue,
+    NotFound,
+    PermissionDenied,
+)
+from app.shared.domain.roles import Role
+from app.shared.domain.time import utc_now
+from app.shared.security.tokens import TokenClaims
+
+# Dos viajes del mismo conductor o vehículo deben estar separados al menos esto.
+MIN_GAP_BETWEEN_TRIPS = timedelta(minutes=45)
+
+
+class TripService:
+    def __init__(
+        self,
+        trips: TripRepository,
+        routes: RouteCatalog,
+        fleet: FleetOperations,
+        uow: UnitOfWork,
+    ) -> None:
+        self._trips = trips
+        self._routes = routes
+        self._fleet = fleet
+        self._uow = uow
+
+    # ---------- Administración ----------
+    def schedule(
+        self,
+        route_id: UUID,
+        driver_id: UUID,
+        vehicle_id: UUID,
+        departure: datetime,
+        capacity: int | None = None,
+    ) -> Trip:
+        self._routes.stops_of_operable_route(route_id)
+        self._fleet.ensure_driver_exists(driver_id)
+        vehicle_capacity = self._fleet.capacity_for_scheduling(vehicle_id)
+        if capacity is not None and capacity > vehicle_capacity:
+            raise InvalidValue(f"La capacidad no puede superar la del vehículo ({vehicle_capacity})")
+        clashes = self._trips.open_trips_near(
+            driver_id=driver_id,
+            vehicle_id=vehicle_id,
+            start=departure - MIN_GAP_BETWEEN_TRIPS,
+            end=departure + MIN_GAP_BETWEEN_TRIPS,
+        )
+        if clashes:
+            raise BusinessRuleViolation("El conductor o el vehículo ya tienen otro viaje cerca de esa hora")
+        trip = Trip.schedule(
+            route_id=route_id,
+            driver_id=driver_id,
+            vehicle_id=vehicle_id,
+            capacity=capacity or vehicle_capacity,
+            departure=departure,
+        )
+        self._save(trip)
+        return trip
+
+    # ---------- Estudiante ----------
+    def reserve(self, student_id: UUID, trip_id: UUID, stop_id: UUID | None) -> Reservation:
+        other = self._trips.with_active_reservation_of(student_id)
+        if other is not None and other.id != trip_id:
+            raise BusinessRuleViolation("Ya tienes una reserva activa en otro viaje")
+        trip = self._get(trip_id, for_update=True)
+        reservation = trip.reserve(student_id, stop_id, self._routes.stops_of_route(trip.route_id))
+        self._save(trip)
+        return reservation
+
+    def cancel_reservation(self, student_id: UUID, trip_id: UUID) -> Trip:
+        trip = self._get(trip_id, for_update=True)
+        trip.cancel_reservation(student_id)
+        self._save(trip)
+        return trip
+
+    # ---------- Conductor ----------
+    def start(self, actor: TokenClaims, trip_id: UUID) -> Trip:
+        trip = self._get(trip_id, for_update=True)
+        self._ensure_assigned_driver(actor, trip)
+        trip.start()
+        self._fleet.begin_trip(trip.driver_id, trip.vehicle_id)
+        self._save(trip)
+        return trip
+
+    def complete(self, actor: TokenClaims, trip_id: UUID) -> Trip:
+        trip = self._get(trip_id, for_update=True)
+        self._ensure_driver_or_admin(actor, trip)
+        trip.complete()
+        self._fleet.end_trip(trip.driver_id, trip.vehicle_id)
+        self._save(trip)
+        return trip
+
+    def cancel(self, actor: TokenClaims, trip_id: UUID, reason: str) -> Trip:
+        trip = self._get(trip_id, for_update=True)
+        self._ensure_driver_or_admin(actor, trip)
+        was_running = trip.status == TripStatus.IN_PROGRESS
+        trip.cancel(reason)
+        if was_running:
+            self._fleet.end_trip(trip.driver_id, trip.vehicle_id)
+        self._save(trip)
+        return trip
+
+    def board(self, actor: TokenClaims, trip_id: UUID, student_id: UUID) -> Reservation:
+        """El estudiante aborda (p. ej. escaneando el QR del bus) o el conductor lo registra."""
+        trip = self._get(trip_id, for_update=True)
+        self._ensure_student_self_or_driver(actor, trip, student_id)
+        if actor.role == Role.STUDENT:
+            other = self._trips.with_active_reservation_of(student_id)
+            if other is not None and other.id != trip_id:
+                raise BusinessRuleViolation("Tienes una reserva activa en otro viaje")
+        reservation = trip.board(student_id)
+        self._save(trip)
+        return reservation
+
+    def alight(self, actor: TokenClaims, trip_id: UUID, student_id: UUID) -> Trip:
+        trip = self._get(trip_id, for_update=True)
+        self._ensure_student_self_or_driver(actor, trip, student_id)
+        trip.alight(student_id)
+        self._save(trip)
+        return trip
+
+    # ---------- Consultas ----------
+    def get(self, trip_id: UUID) -> Trip:
+        return self._get(trip_id)
+
+    def get_visible_to(self, actor: TokenClaims, trip_id: UUID) -> Trip:
+        trip = self._get(trip_id)
+        if actor.role == Role.DRIVER and not self._is_assigned_driver(actor, trip):
+            raise PermissionDenied("Este viaje no está asignado a ti")
+        return trip
+
+    def search(self, criteria: TripFilter) -> list[Trip]:
+        return self._trips.find(criteria)
+
+    def upcoming(self, route_id: UUID | None = None, hours_ahead: int = 24) -> list[Trip]:
+        now = utc_now()
+        return self._trips.find(
+            TripFilter(
+                route_id=route_id,
+                statuses=OPEN_STATUSES,
+                departure_from=now - timedelta(hours=3),
+                departure_to=now + timedelta(hours=hours_ahead),
+                limit=100,
+            )
+        )
+
+    def trips_of_student(self, student_id: UUID) -> list[Trip]:
+        return self._trips.trips_of_student(student_id)
+
+    def trips_of_driver_user(self, user_id: UUID, only_open: bool = True) -> list[Trip]:
+        driver_id = self._fleet.driver_id_of_user(user_id)
+        if driver_id is None:
+            raise NotFound("No tienes un perfil de conductor")
+        statuses = OPEN_STATUSES if only_open else ()
+        return self._trips.find(TripFilter(driver_id=driver_id, statuses=statuses, limit=100))
+
+    # ---------- Auxiliares ----------
+    def _get(self, trip_id: UUID, for_update: bool = False) -> Trip:
+        trip = self._trips.get(trip_id, for_update=for_update)
+        if trip is None:
+            raise NotFound("Viaje no encontrado")
+        return trip
+
+    def _save(self, trip: Trip) -> None:
+        self._trips.save(trip)
+        self._uow.track(trip)
+        self._uow.commit()
+
+    def _is_assigned_driver(self, actor: TokenClaims, trip: Trip) -> bool:
+        return actor.role == Role.DRIVER and self._fleet.driver_id_of_user(actor.user_id) == trip.driver_id
+
+    def _ensure_assigned_driver(self, actor: TokenClaims, trip: Trip) -> None:
+        if not self._is_assigned_driver(actor, trip):
+            raise PermissionDenied("Solo el conductor asignado puede hacer esto")
+
+    def _ensure_driver_or_admin(self, actor: TokenClaims, trip: Trip) -> None:
+        if actor.role != Role.ADMIN and not self._is_assigned_driver(actor, trip):
+            raise PermissionDenied("Solo el conductor asignado o un administrador pueden hacer esto")
+
+    def _ensure_student_self_or_driver(self, actor: TokenClaims, trip: Trip, student_id: UUID) -> None:
+        if actor.role == Role.STUDENT and actor.user_id == student_id:
+            return
+        if self._is_assigned_driver(actor, trip):
+            return
+        raise PermissionDenied("No puedes registrar el abordaje de otra persona")
