@@ -1,0 +1,115 @@
+from collections.abc import Iterable
+from datetime import datetime
+from uuid import UUID
+
+from app.contexts.notifications.application.ports import DriverAccounts, RouteNames
+from app.contexts.notifications.domain.model import Notification, NotificationKind
+from app.contexts.notifications.domain.repository import NotificationRepository
+from app.shared.application.unit_of_work import UnitOfWork
+from app.shared.domain.errors import NotFound, PermissionDenied
+
+
+def _hhmm(when: datetime) -> str:
+    return when.strftime("%d/%m %H:%M UTC")
+
+
+class NotificationService:
+    def __init__(
+        self,
+        notifications: NotificationRepository,
+        uow: UnitOfWork,
+        drivers: DriverAccounts | None = None,
+        routes: RouteNames | None = None,
+    ) -> None:
+        self._notifications = notifications
+        self._uow = uow
+        self._drivers = drivers
+        self._routes = routes
+
+    # ---- Bandeja del usuario ----
+    def inbox(self, user_id: UUID, unread_only: bool = False, limit: int = 50) -> list[Notification]:
+        return self._notifications.list_for(user_id, unread_only, max(1, min(limit, 100)))
+
+    def unread_count(self, user_id: UUID) -> int:
+        return self._notifications.unread_count(user_id)
+
+    def mark_read(self, user_id: UUID, notification_id: UUID) -> Notification:
+        notification = self._notifications.get(notification_id)
+        if notification is None:
+            raise NotFound("Aviso no encontrado")
+        if notification.recipient_id != user_id:
+            raise PermissionDenied("Este aviso no es tuyo")
+        notification.mark_read()
+        self._notifications.save(notification)
+        self._uow.commit()
+        return notification
+
+    def mark_all_read(self, user_id: UUID) -> int:
+        updated = self._notifications.mark_all_read(user_id)
+        self._uow.commit()
+        return updated
+
+    # ---- Reacciones a eventos de viajes ----
+    def notify_trip_assigned(self, driver_id: UUID, trip_id: UUID, route_id: UUID, departure: datetime) -> None:
+        user_id = self._drivers.user_id_of_driver(driver_id) if self._drivers else None
+        if user_id is None:
+            return
+        self._send(
+            [user_id],
+            NotificationKind.TRIP_ASSIGNED,
+            "Tienes un viaje asignado",
+            f"Ruta {self._route(route_id)}, salida {_hhmm(departure)}.",
+            trip_id,
+        )
+
+    def notify_seat_reserved(self, student_id: UUID, trip_id: UUID, route_id: UUID, departure: datetime) -> None:
+        self._send(
+            [student_id],
+            NotificationKind.SEAT_RESERVED,
+            "Reserva confirmada",
+            f"Tu asiento en la ruta {self._route(route_id)} está reservado para {_hhmm(departure)}.",
+            trip_id,
+        )
+
+    def notify_trip_started(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID) -> None:
+        self._send(
+            students,
+            NotificationKind.TRIP_STARTED,
+            "Tu bus ya salió",
+            f"El viaje de la ruta {self._route(route_id)} empezó. Sigue su ubicación en el mapa.",
+            trip_id,
+        )
+
+    def notify_trip_cancelled(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID, reason: str) -> None:
+        self._send(
+            students,
+            NotificationKind.TRIP_CANCELLED,
+            "Viaje cancelado",
+            f"El viaje de la ruta {self._route(route_id)} se canceló: {reason}",
+            trip_id,
+        )
+
+    def notify_missed_trip(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID) -> None:
+        self._send(
+            students,
+            NotificationKind.TRIP_MISSED,
+            "No abordaste tu viaje",
+            f"Tenías una reserva en la ruta {self._route(route_id)} y no se registró tu abordaje.",
+            trip_id,
+        )
+
+    def _route(self, route_id: UUID) -> str:
+        name = self._routes.name_of(route_id) if self._routes else None
+        return name or "asignada"
+
+    def _send(self, recipients: Iterable[UUID], kind: NotificationKind, title: str, body: str, trip_id: UUID) -> None:
+        unique = list(dict.fromkeys(recipients))
+        if not unique:
+            return
+        self._notifications.add_many(
+            [
+                Notification(recipient_id=r, kind=kind, title=title, body=body, data={"trip_id": str(trip_id)})
+                for r in unique
+            ]
+        )
+        self._uow.commit()
