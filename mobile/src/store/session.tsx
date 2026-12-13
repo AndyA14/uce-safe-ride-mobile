@@ -8,6 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { setAccessToken, setUnauthorizedHandler } from '@/services/api';
 import { fetchCurrentUser, login } from '@/services/auth';
+import { unregisterDevice } from '@/services/push';
 import { clearSession, loadAccessToken, saveAccessToken } from '@/services/session-storage';
 import type { User } from '@/types/api';
 
@@ -86,6 +87,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // Primero se da de baja el teléfono (todavía con el token válido) para que no le
+    // lleguen avisos de esta cuenta a quien use el teléfono después.
+    await unregisterDevice();
     await forget();
   }, [forget]);
 

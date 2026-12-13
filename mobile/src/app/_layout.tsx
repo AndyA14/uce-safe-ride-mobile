@@ -11,13 +11,20 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator } from 'react-native';
 
 import { Screen } from '@/components/Screen';
+import { usePushNotifications } from '@/hooks/usePushNotifications';
+import { configureForegroundNotifications } from '@/services/push';
 import { SessionProvider, useSession } from '@/store/session';
 import { useTheme } from '@/theme';
+
+// Cómo se muestran los avisos que llegan con la app abierta (se configura una sola vez).
+configureForegroundNotifications();
 
 /** Navegador que protege las pantallas según el estado de la sesión. */
 function RootNavigator() {
   const { status } = useSession();
   const theme = useTheme();
+  // Registra el teléfono para push al iniciar sesión y abre los avisos al tocar una notificación.
+  usePushNotifications();
 
   // Mientras se valida el token guardado se muestra una carga, no el login.
   if (status === 'loading') {
