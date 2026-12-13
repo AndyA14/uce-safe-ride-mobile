@@ -36,7 +36,9 @@ class TripRepository(ABC):
     def in_progress_for_vehicle(self, vehicle_id: UUID) -> Trip | None: ...
 
     @abstractmethod
-    def with_active_reservation_of(self, student_id: UUID) -> Trip | None: ...
+    def with_active_reservation_of(self, student_id: UUID, *, scheduled_since: datetime) -> Trip | None:
+        """Viaje en curso, o programado con salida desde ``scheduled_since``, donde el
+        estudiante tiene una reserva activa. Los programados más antiguos se consideran vencidos."""
 
     @abstractmethod
     def trips_of_student(self, student_id: UUID, limit: int = 50) -> list[Trip]: ...
