@@ -37,4 +37,8 @@ class PushGateway(Protocol):
     ya no acepta notificaciones, la implementación se encarga de olvidar su token.
     """
 
-    def push(self, messages: list[PushMessage]) -> None: ...
+    def push(self, messages: list[PushMessage]) -> None:
+        """Entrega los mensajes (en segundo plano) y vuelve de inmediato."""
+
+    def close(self) -> None:
+        """Termina los envíos pendientes y libera conexiones (al apagar la API)."""

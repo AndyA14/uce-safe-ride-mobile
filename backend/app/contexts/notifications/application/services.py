@@ -2,7 +2,7 @@ from collections.abc import Iterable
 from datetime import datetime
 from uuid import UUID
 
-from app.contexts.notifications.application.ports import DriverAccounts, RouteNames
+from app.contexts.notifications.application.ports import DriverAccounts, PushGateway, PushMessage, RouteNames
 from app.contexts.notifications.domain.model import DevicePlatform, Notification, NotificationKind, PushDevice
 from app.contexts.notifications.domain.repository import NotificationRepository, PushDeviceRepository
 from app.shared.application.unit_of_work import UnitOfWork
@@ -20,11 +20,17 @@ class NotificationService:
         uow: UnitOfWork,
         drivers: DriverAccounts | None = None,
         routes: RouteNames | None = None,
+        devices: PushDeviceRepository | None = None,
+        push: PushGateway | None = None,
     ) -> None:
         self._notifications = notifications
         self._uow = uow
         self._drivers = drivers
         self._routes = routes
+        # Teléfonos registrados y canal de envío push. Son opcionales: la bandeja de
+        # avisos funciona sin ellos (por ejemplo, en los endpoints que solo leen).
+        self._devices = devices
+        self._push = push
 
     # ---- Bandeja del usuario ----
     def inbox(self, user_id: UUID, unread_only: bool = False, limit: int = 50) -> list[Notification]:
@@ -113,6 +119,20 @@ class NotificationService:
             ]
         )
         self._uow.commit()
+        # El aviso ya quedó guardado; ahora se avisa también al teléfono.
+        self._push_to_phones(unique, title, body, {"trip_id": str(trip_id), "kind": kind.value})
+
+    def _push_to_phones(self, recipients: list[UUID], title: str, body: str, data: dict[str, str]) -> None:
+        """Envía la notificación push a todos los teléfonos registrados de los destinatarios."""
+        if self._devices is None or self._push is None:
+            return
+        tokens_by_user = self._devices.tokens_of(recipients)
+        messages = [
+            PushMessage(to=token, title=title, body=body, data=data)
+            for user_id in recipients
+            for token in tokens_by_user.get(user_id, [])
+        ]
+        self._push.push(messages)
 
 
 class PushDeviceService:
