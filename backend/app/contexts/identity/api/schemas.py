@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from app.contexts.identity.domain.model import User
 from app.shared.domain.roles import Role
 
-# bcrypt solo usa los primeros 72 bytes de la contraseña.
+# Límite en caracteres; el límite real de bcrypt (72 bytes) lo valida BcryptPasswordHasher.
 Password = Field(min_length=8, max_length=72)
 
 
