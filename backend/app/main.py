@@ -103,7 +103,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     database = Database(settings.database_url)
-    database.create_schema()
+    # Aplica las migraciones pendientes (crea las tablas si la base está vacía).
+    database.migrate()
     event_bus = InMemoryEventBus()
     live_hub = LiveTripHub()
 
