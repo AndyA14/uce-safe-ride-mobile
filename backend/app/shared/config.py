@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     bootstrap_admin_email: str | None = None
     bootstrap_admin_password: str | None = None
 
+    # Notificaciones push con Expo. Desactivadas por defecto para no salir a internet en
+    # pruebas; en el .env de desarrollo y en producción se activan.
+    push_notifications_enabled: bool = False
+    # Access token de Expo: solo hace falta si se activa "Enhanced push security" en expo.dev.
+    expo_access_token: str | None = None
+
     # CORS (lista separada por comas). La app móvil no lo necesita, el panel web sí.
     cors_origins: str = "*"
 
