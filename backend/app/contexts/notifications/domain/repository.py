@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from uuid import UUID
 
-from app.contexts.notifications.domain.model import Notification
+from app.contexts.notifications.domain.model import Notification, PushDevice
 
 
 class NotificationRepository(ABC):
@@ -22,3 +22,35 @@ class NotificationRepository(ABC):
 
     @abstractmethod
     def mark_all_read(self, recipient_id: UUID) -> int: ...
+
+
+class PushDeviceRepository(ABC):
+    """Persistencia de los teléfonos registrados para recibir notificaciones push."""
+
+    @abstractmethod
+    def get(self, device_id: UUID) -> PushDevice | None:
+        """Busca un dispositivo por su identificador."""
+
+    @abstractmethod
+    def get_by_token(self, token: str) -> PushDevice | None:
+        """Busca el dispositivo que tiene este token de Expo (el token es único)."""
+
+    @abstractmethod
+    def save(self, device: PushDevice) -> None:
+        """Crea o actualiza el dispositivo."""
+
+    @abstractmethod
+    def delete(self, device_id: UUID) -> None:
+        """Borra el dispositivo (el usuario cerró sesión en ese teléfono)."""
+
+    @abstractmethod
+    def list_for(self, user_id: UUID) -> list[PushDevice]:
+        """Devuelve los teléfonos de un usuario, del más reciente al más antiguo."""
+
+    @abstractmethod
+    def tokens_of(self, user_ids: list[UUID]) -> dict[UUID, list[str]]:
+        """Devuelve los tokens de varios usuarios, agrupados por usuario."""
+
+    @abstractmethod
+    def delete_tokens(self, tokens: list[str]) -> int:
+        """Borra los tokens que Expo dejó de aceptar y devuelve cuántos se borraron."""
