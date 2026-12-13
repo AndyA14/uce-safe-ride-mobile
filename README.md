@@ -18,10 +18,10 @@ Plataforma de movilidad segura para la comunidad de la Universidad Central del E
 | `fleet` | Vehículos, conductores y asignaciones. |
 | `transit` | Rutas, paradas y horarios. |
 | `riders` | Perfil del pasajero y preferencias. |
-| `trips` | Ciclo de vida de los viajes (solicitud, abordaje, finalización). |
+| `trips` | Ciclo de vida de los viajes (programación, reservas, abordaje, finalización). |
 | `tracking` | Posiciones en tiempo real y ETA. |
 | `devices` | Registro de dispositivos IoT e ingesta de telemetría. |
-| `notifications` | Alertas push y avisos a los usuarios. |
+| `notifications` | Bandeja de avisos a los usuarios (push pendiente). |
 
 Cada contexto sigue la misma estructura en capas:
 
@@ -41,9 +41,10 @@ cd backend
 python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+cp .env.example .env
 uvicorn app.main:app --reload
 ```
-Documentación interactiva en http://localhost:8000/docs y estado en `/health`.
+Documentación interactiva en http://localhost:8000/docs y estado en `/health`. Arquitectura, endpoints y decisiones en [`backend/README.md`](backend/README.md).
 
 ### Mobile
 ```bash

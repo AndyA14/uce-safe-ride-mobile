@@ -1,27 +1,125 @@
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-from app.contexts.identity.api.router import router as identity_router
-from app.contexts.fleet.api.router import router as fleet_router
-from app.contexts.transit.api.router import router as transit_router
-from app.contexts.riders.api.router import router as riders_router
-from app.contexts.trips.api.router import router as trips_router
-from app.contexts.tracking.api.router import router as tracking_router
 from app.contexts.devices.api.router import router as devices_router
+from app.contexts.fleet.api.router import drivers_router, vehicles_router
+from app.contexts.identity.api.router import auth_router, users_router
+from app.contexts.identity.application.services import IdentityService
+from app.contexts.identity.infrastructure.repository import SqlAlchemyUserRepository
 from app.contexts.notifications.api.router import router as notifications_router
-from app.shared.config import settings
+from app.contexts.riders.api.router import router as riders_router
+from app.contexts.tracking.api.router import router as tracking_router
+from app.contexts.tracking.infrastructure.live_hub import LiveTripHub
+from app.contexts.transit.api.router import routes_router, stops_router
+from app.contexts.trips.api.router import router as trips_router
+from app.event_handlers import register_event_handlers
+from app.shared.api.errors import register_error_handlers
+from app.shared.config import Settings, get_settings
+from app.shared.infrastructure.database import Database
+from app.shared.infrastructure.event_bus import InMemoryEventBus
+from app.shared.infrastructure.unit_of_work import SqlAlchemyUnitOfWork
+from app.shared.security.passwords import BcryptPasswordHasher
+from app.shared.security.tokens import JwtTokenService
 
-app = FastAPI(title=settings.app_name, version="0.1.0")
+logger = logging.getLogger(__name__)
 
-app.include_router(identity_router, prefix="/api/v1")
-app.include_router(fleet_router, prefix="/api/v1")
-app.include_router(transit_router, prefix="/api/v1")
-app.include_router(riders_router, prefix="/api/v1")
-app.include_router(trips_router, prefix="/api/v1")
-app.include_router(tracking_router, prefix="/api/v1")
-app.include_router(devices_router, prefix="/api/v1")
-app.include_router(notifications_router, prefix="/api/v1")
+API_PREFIX = "/api/v1"
+DEFAULT_SECRET = Settings.model_fields["jwt_secret_key"].default
+
+ROUTERS = (
+    auth_router,
+    users_router,
+    stops_router,
+    routes_router,
+    vehicles_router,
+    drivers_router,
+    trips_router,
+    tracking_router,
+    devices_router,
+    riders_router,
+    notifications_router,
+)
 
 
-@app.get("/health", tags=["health"])
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def _bootstrap_admin(app: FastAPI) -> None:
+    settings: Settings = app.state.settings
+    if not (settings.bootstrap_admin_email and settings.bootstrap_admin_password):
+        return
+    database: Database = app.state.database
+    session = database.session_factory()
+    try:
+        service = IdentityService(
+            users=SqlAlchemyUserRepository(session),
+            uow=SqlAlchemyUnitOfWork(session, app.state.event_bus),
+            hasher=BcryptPasswordHasher(),
+            tokens=app.state.token_service,
+            institutional_domain=settings.uce_email_domain,
+        )
+        if service.ensure_bootstrap_admin(
+            settings.bootstrap_admin_email, "Administrador", settings.bootstrap_admin_password
+        ):
+            logger.info("Administrador inicial creado: %s", settings.bootstrap_admin_email)
+    finally:
+        session.close()
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    if settings.environment == "production" and settings.jwt_secret_key == DEFAULT_SECRET:
+        raise RuntimeError("Define JWT_SECRET_KEY antes de arrancar en producción")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.live_hub.bind_loop(asyncio.get_running_loop())
+        _bootstrap_admin(app)
+        yield
+
+    app = FastAPI(
+        title=settings.app_name,
+        version="0.2.0",
+        description="API del sistema de transporte estudiantil de la UCE (monolito modular con DDD).",
+        lifespan=lifespan,
+    )
+
+    database = Database(settings.database_url)
+    database.create_schema()
+    event_bus = InMemoryEventBus()
+    live_hub = LiveTripHub()
+
+    app.state.settings = settings
+    app.state.database = database
+    app.state.event_bus = event_bus
+    app.state.live_hub = live_hub
+    app.state.token_service = JwtTokenService(
+        secret=settings.jwt_secret_key,
+        algorithm=settings.jwt_algorithm,
+        expire_minutes=settings.access_token_expire_minutes,
+        issuer="uce-safe-ride",
+    )
+
+    register_event_handlers(event_bus, database, live_hub)
+    register_error_handlers(app)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials="*" not in settings.cors_origin_list,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    for router in ROUTERS:
+        app.include_router(router, prefix=API_PREFIX)
+
+    @app.get("/health", tags=["health"])
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()

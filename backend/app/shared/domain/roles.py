@@ -1,0 +1,9 @@
+from enum import StrEnum
+
+
+class Role(StrEnum):
+    """Roles del sistema (kernel compartido entre contextos)."""
+
+    ADMIN = "ADMIN"
+    STUDENT = "STUDENT"
+    DRIVER = "DRIVER"

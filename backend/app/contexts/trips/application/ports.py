@@ -1,0 +1,26 @@
+from typing import Protocol
+from uuid import UUID
+
+
+class RouteCatalog(Protocol):
+    """Lo que trips necesita de transit."""
+
+    def stops_of_operable_route(self, route_id: UUID) -> list[UUID]:
+        """Paradas en orden. Lanza un error de dominio si la ruta no existe o no opera."""
+        ...
+
+    def stops_of_route(self, route_id: UUID) -> list[UUID]: ...
+
+
+class FleetOperations(Protocol):
+    """Lo que trips necesita de fleet. Comparte la transacción del caso de uso."""
+
+    def capacity_for_scheduling(self, vehicle_id: UUID) -> int: ...
+
+    def ensure_driver_exists(self, driver_id: UUID) -> None: ...
+
+    def driver_id_of_user(self, user_id: UUID) -> UUID | None: ...
+
+    def begin_trip(self, driver_id: UUID, vehicle_id: UUID) -> None: ...
+
+    def end_trip(self, driver_id: UUID, vehicle_id: UUID) -> None: ...

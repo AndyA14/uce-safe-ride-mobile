@@ -1,0 +1,140 @@
+# Backend de UCE Safe Ride
+
+API del sistema de transporte estudiantil de la UCE. Es un **monolito modular con Domain-Driven Design**: un solo servicio FastAPI dividido en *bounded contexts* que no comparten modelos y se comunican por puertos y eventos de dominio. Si algún contexto necesita escalar por separado, se puede extraer a su propio servicio sin tocar su dominio.
+
+## Cómo ejecutarlo
+
+### Local (SQLite)
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+cp .env.example .env               # revisa el administrador inicial y la clave JWT
+uvicorn app.main:app --reload
+```
+- Documentación interactiva: http://localhost:8000/docs
+- Estado: `GET /health`
+
+### Docker (PostgreSQL)
+```bash
+cd backend
+cp .env.example .env
+docker compose up --build
+```
+
+### Pruebas y estilo
+```bash
+pytest -q
+ruff check . && ruff format --check .
+```
+GitHub Actions corre lo mismo en cada PR que toca `backend/`.
+
+## Arquitectura
+
+```
+app/
+├── main.py                 # create_app(): base de datos, bus de eventos, JWT, routers
+├── event_handlers.py       # reacciones entre contextos (avisos, estadísticas, estado en vivo)
+├── infrastructure_models.py
+├── shared/                 # kernel compartido
+│   ├── domain/             # Entity, AggregateRoot, DomainEvent, errores, roles, GeoPoint
+│   ├── application/        # puerto UnitOfWork
+│   ├── infrastructure/     # SQLAlchemy, unidad de trabajo, bus de eventos en memoria
+│   ├── security/           # bcrypt y JWT
+│   └── api/                # dependencias de auth/roles y manejo de errores
+└── contexts/<contexto>/
+    ├── domain/             # agregados, value objects, eventos, interfaces de repositorio
+    ├── application/        # casos de uso y puertos hacia otros contextos
+    ├── infrastructure/     # ORM, repositorios y adaptadores (anticorrupción)
+    └── api/                # routers y esquemas Pydantic
+```
+
+Reglas que sigue el código:
+- El dominio no importa FastAPI ni SQLAlchemy. Los modelos ORM viven en `infrastructure` y los repositorios traducen entre ORM y dominio.
+- Un contexto nunca usa el modelo de otro directamente: pide lo que necesita mediante un puerto (`application/ports.py`) que se implementa con un adaptador en `infrastructure/adapters.py`.
+- Cada caso de uso confirma una sola transacción. Después del commit, la unidad de trabajo publica los eventos del agregado y los manejadores de otros contextos reaccionan.
+- Los errores de dominio se traducen a HTTP en un solo lugar: 401, 403, 404, 409 (regla de negocio o duplicado) y 422 (dato inválido), con cuerpo `{"error": ..., "detail": ...}`.
+
+## Contextos
+
+| Contexto | Agregados | Qué resuelve |
+|---|---|---|
+| `identity` | `User` | Registro de estudiantes con correo institucional, inicio de sesión con JWT, cuentas de conductor y administrador. |
+| `transit` | `Stop`, `Route` | Paradas georreferenciadas y rutas con paradas ordenadas (mínimo dos para operar). |
+| `fleet` | `Vehicle`, `Driver` | Buses con placa ecuatoriana, conductores con cédula validada, licencia vigente y disponibilidad. |
+| `trips` | `Trip` (con `Reservation`) | Programación, reservas con cupo, abordaje (también sin reserva), inicio, fin y cancelación. |
+| `tracking` | `PositionReport` | Posiciones GPS del celular del conductor o del sensor, historial, ETA a una parada y canal WebSocket en vivo. |
+| `devices` | `Device` | Dispositivos IoT por bus con clave propia (guardada como hash) e ingesta de ubicación. |
+| `riders` | `RiderProfile` | Perfil del estudiante: rutas favoritas, trayectos personales y rutas más usadas. |
+| `notifications` | `Notification` | Bandeja de avisos: viaje asignado, reserva confirmada, bus en camino, viaje cancelado, viaje perdido. |
+
+### Roles
+- **STUDENT**: se registra solo, con correo `@uce.edu.ec`. Reserva, aborda, sigue el bus y gestiona su perfil.
+- **DRIVER**: lo crea un administrador (`POST /users` y luego `POST /drivers`). Se conecta, inicia y termina sus viajes, envía su ubicación y registra abordajes.
+- **ADMIN**: el primero se crea al arrancar con `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD`. Gestiona paradas, rutas, flota, viajes y dispositivos.
+
+### Reglas de negocio principales
+- Nadie elige su rol al registrarse; el registro público siempre crea un estudiante.
+- Un estudiante tiene como máximo una reserva activa a la vez y nunca se supera la capacidad del viaje.
+- Un viaje solo se puede iniciar desde 60 minutos antes de su salida y solo lo inicia el conductor asignado.
+- Un conductor o bus no puede tener dos viajes con menos de 45 minutos de diferencia.
+- Un conductor con la licencia vencida no puede conectarse ni iniciar viajes.
+- Al terminar un viaje, quien reservó y no abordó queda como `NO_SHOW` y recibe un aviso.
+
+## Tiempo real
+
+`WS /api/v1/tracking/trips/{trip_id}/live?token=<JWT>`
+
+El token va como parámetro porque los WebSocket de React Native no siempre permiten encabezados. Mensajes:
+```json
+{"type": "position", "data": {"trip_id": "...", "location": {"latitude": -0.2, "longitude": -78.5}, "speed_kmh": 30, ...}}
+{"type": "trip_status", "data": {"trip_id": "...", "status": "IN_PROGRESS", "at": "..."}}
+```
+Al conectarse se envía la última posición conocida. El cliente puede mandar cualquier texto como ping.
+
+## IoT
+
+1. El administrador registra el dispositivo con `POST /api/v1/devices` y recibe su `api_key` **una sola vez**.
+2. El dispositivo envía `POST /api/v1/devices/telemetry/location` con el encabezado `X-Device-Key`.
+3. Si el bus tiene un viaje en curso, la posición se asocia a ese viaje y se difunde por WebSocket.
+
+El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) para cuando se agreguen esos datos.
+
+## Endpoints (`/api/v1`)
+
+| Área | Endpoints |
+|---|---|
+| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/me/password` |
+| Usuarios (admin) | `GET/POST /users`, `GET /users/{id}`, `PATCH /users/{id}/status` |
+| Paradas | `GET/POST /stops`, `GET/PATCH/DELETE /stops/{id}` |
+| Rutas | `GET/POST /routes`, `GET/PATCH /routes/{id}`, `PATCH /routes/{id}/status` |
+| Vehículos | `GET/POST /vehicles`, `GET/PATCH /vehicles/{id}`, `PATCH /vehicles/{id}/status` |
+| Conductores | `GET/PATCH /drivers/me`, `PUT /drivers/me/availability`, `GET/POST /drivers`, `GET/PATCH /drivers/{id}` |
+| Viajes | `POST/GET /trips`, `GET /trips/upcoming`, `GET /trips/me/student`, `GET /trips/me/driver`, `GET /trips/{id}`, `POST/DELETE /trips/{id}/reservations[/me]`, `POST /trips/{id}/board`, `/alight`, `/start`, `/complete`, `/cancel`, `POST /trips/{id}/passengers/{student_id}/board`, `/alight` |
+| Rastreo | `POST /tracking/trips/{id}/positions`, `GET /tracking/trips/{id}/position`, `/history`, `/eta?stop_id=`, `GET /tracking/vehicles/{id}/position`, `WS /tracking/trips/{id}/live` |
+| Dispositivos | `GET/POST /devices`, `PUT /devices/{id}/vehicle`, `PATCH /devices/{id}/status`, `POST /devices/{id}/rotate-key`, `POST /devices/telemetry/location` |
+| Perfil del estudiante | `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage` |
+| Avisos | `GET /notifications/me`, `POST /notifications/me/read-all`, `POST /notifications/{id}/read` |
+
+## Qué cambió respecto al backend original (`uce-safe-ride`, rama `qa`)
+
+| Original | Ahora | Por qué |
+|---|---|---|
+| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 8 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
+| El registro aceptaba `role` desde el cliente | El registro público siempre crea `STUDENT` y exige correo institucional | Cualquiera podía crearse una cuenta de administrador. |
+| Iniciar un viaje no validaba su estado | Máquina de estados en el agregado `Trip` | Evita viajes iniciados dos veces o tras cancelarse. |
+| Contadores de pasajeros duplicados en dos servicios | El cupo se calcula desde las reservas del propio `Trip` | Los contadores se desincronizaban. |
+| Endpoints con `"driver-001"` y `"bus-101"` fijos | Conductor y bus salen del token y del viaje | Los valores fijos rompían el flujo real. |
+| `python-jose` y `passlib` | `PyJWT` y `bcrypt` | Las dos librerías anteriores ya no se mantienen. |
+| WebSocket que enviaba todo a todos | Un canal por viaje con token | Cada estudiante recibe solo su bus. |
+
+## Pendiente
+
+- **Pagos**: fuera de este alcance hasta definirlo con el profesor; el contexto `trips` no guarda tarifas.
+- **Migraciones con Alembic**: hoy el esquema se crea al arrancar (`create_all`).
+- **Notificaciones push** (Expo): la bandeja ya existe; falta guardar los tokens de los teléfonos y enviar.
+- **Varias réplicas de la API**: el canal en vivo funciona en un solo proceso; para escalar se cambia por Redis Pub/Sub o MQTT con la misma interfaz.
+- **Revocación de tokens**: los JWT son de corta duración y sin estado; desactivar un usuario corta su acceso cuando su token vence.
+- **Datos de cámaras y sensores de velocidad**: los tipos de dispositivo ya existen, falta la ingesta de esos datos.
+- Las pruebas corren sobre SQLite; conviene correrlas también contra PostgreSQL en CI.

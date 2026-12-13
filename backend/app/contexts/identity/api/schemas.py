@@ -1,0 +1,67 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+from app.contexts.identity.domain.model import User
+from app.shared.domain.roles import Role
+
+# bcrypt solo usa los primeros 72 bytes de la contraseña.
+Password = Field(min_length=8, max_length=72)
+
+
+class RegisterIn(BaseModel):
+    email: EmailStr
+    full_name: str = Field(min_length=3, max_length=150)
+    password: str = Password
+
+
+class LoginIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=72)
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=72)
+    new_password: str = Password
+
+
+class CreateUserIn(BaseModel):
+    email: EmailStr
+    full_name: str = Field(min_length=3, max_length=150)
+    password: str = Password
+    role: Literal[Role.DRIVER, Role.ADMIN]
+
+
+class UserStatusIn(BaseModel):
+    is_active: bool
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    email: str
+    full_name: str
+    role: Role
+    is_active: bool
+    created_at: datetime
+
+    @classmethod
+    def from_domain(cls, user: User) -> "UserOut":
+        return cls(
+            id=user.id,
+            email=user.email.value,
+            full_name=user.full_name,
+            role=user.role,
+            is_active=user.is_active,
+            created_at=user.created_at,
+        )
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: UserOut
