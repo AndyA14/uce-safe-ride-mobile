@@ -114,10 +114,15 @@ class TripService:
         """El estudiante aborda (p. ej. escaneando el QR del bus) o el conductor lo registra."""
         trip = self._get(trip_id, for_update=True)
         self._ensure_student_self_or_driver(actor, trip, student_id)
-        if actor.role == Role.STUDENT:
-            other = self._active_trip_of(student_id)
-            if other is not None and other.id != trip_id:
+        # La regla vale para cualquiera que registre el abordaje: si el conductor sube a un
+        # estudiante reservado en otro viaje, ese viaje pierde el asiento y luego lo marca NO_SHOW.
+        other = self._active_trip_of(student_id)
+        if other is not None and other.id != trip_id:
+            if actor.role == Role.STUDENT:
                 raise BusinessRuleViolation("Tienes una reserva activa en otro viaje")
+            raise BusinessRuleViolation(
+                "El estudiante tiene una reserva activa en otro viaje; debe cancelarla antes de abordar"
+            )
         reservation = trip.board(student_id)
         self._save(trip)
         return reservation
