@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.contexts.trips.domain.model import (
@@ -124,14 +124,20 @@ class SqlAlchemyTripRepository(TripRepository):
         record = self._session.scalar(query.limit(1))
         return _trip(record) if record else None
 
-    def with_active_reservation_of(self, student_id: UUID) -> Trip | None:
+    def with_active_reservation_of(self, student_id: UUID, *, scheduled_since: datetime) -> Trip | None:
         query = (
             select(TripRecord)
             .join(ReservationRecord)
             .where(
                 ReservationRecord.student_id == student_id,
                 ReservationRecord.status.in_(_ACTIVE_RESERVATION),
-                TripRecord.status.in_(_OPEN),
+                or_(
+                    TripRecord.status == TripStatus.IN_PROGRESS.value,
+                    and_(
+                        TripRecord.status == TripStatus.SCHEDULED.value,
+                        TripRecord.scheduled_departure >= scheduled_since,
+                    ),
+                ),
             )
             .limit(1)
         )

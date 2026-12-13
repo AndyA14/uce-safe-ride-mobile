@@ -17,6 +17,9 @@ from app.shared.security.tokens import TokenClaims
 
 # Dos viajes del mismo conductor o vehículo deben estar separados al menos esto.
 MIN_GAP_BETWEEN_TRIPS = timedelta(minutes=45)
+# Un viaje programado que no arrancó pasado este margen se considera vencido: deja de
+# mostrarse en /upcoming y su reserva ya no bloquea reservar otro viaje.
+STALE_SCHEDULED_TRIP = timedelta(hours=3)
 
 
 class TripService:
@@ -66,7 +69,7 @@ class TripService:
 
     # ---------- Estudiante ----------
     def reserve(self, student_id: UUID, trip_id: UUID, stop_id: UUID | None) -> Reservation:
-        other = self._trips.with_active_reservation_of(student_id)
+        other = self._active_trip_of(student_id)
         if other is not None and other.id != trip_id:
             raise BusinessRuleViolation("Ya tienes una reserva activa en otro viaje")
         trip = self._get(trip_id, for_update=True)
@@ -112,7 +115,7 @@ class TripService:
         trip = self._get(trip_id, for_update=True)
         self._ensure_student_self_or_driver(actor, trip, student_id)
         if actor.role == Role.STUDENT:
-            other = self._trips.with_active_reservation_of(student_id)
+            other = self._active_trip_of(student_id)
             if other is not None and other.id != trip_id:
                 raise BusinessRuleViolation("Tienes una reserva activa en otro viaje")
         reservation = trip.board(student_id)
@@ -145,7 +148,7 @@ class TripService:
             TripFilter(
                 route_id=route_id,
                 statuses=OPEN_STATUSES,
-                departure_from=now - timedelta(hours=3),
+                departure_from=now - STALE_SCHEDULED_TRIP,
                 departure_to=now + timedelta(hours=hours_ahead),
                 limit=100,
             )
@@ -153,6 +156,9 @@ class TripService:
 
     def trips_of_student(self, student_id: UUID) -> list[Trip]:
         return self._trips.trips_of_student(student_id)
+
+    def _active_trip_of(self, student_id: UUID) -> Trip | None:
+        return self._trips.with_active_reservation_of(student_id, scheduled_since=utc_now() - STALE_SCHEDULED_TRIP)
 
     def trips_of_driver_user(self, user_id: UUID, only_open: bool = True) -> list[Trip]:
         driver_id = self._fleet.driver_id_of_user(user_id)
