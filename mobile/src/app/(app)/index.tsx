@@ -1,4 +1,5 @@
-/** Pantalla de inicio con sesión iniciada: saludo y cierre de sesión. */
+/** Pantalla de inicio con sesión iniciada: saludo, acceso a los avisos y cierre de sesión. */
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { AppText } from '@/components/AppText';
@@ -8,6 +9,7 @@ import { useSession } from '@/store/session';
 
 export default function HomeScreen() {
   const { user, signOut } = useSession();
+  const router = useRouter();
   // Evita pulsar dos veces "Cerrar sesión" mientras se procesa.
   const [signingOut, setSigningOut] = useState(false);
 
@@ -27,6 +29,7 @@ export default function HomeScreen() {
         Hola, {user?.full_name.split(' ')[0]}
       </AppText>
       <AppText tone="secondary">{user?.email}</AppText>
+      <Button label="Ver mis avisos" onPress={() => router.push('/notifications')} />
       <Button label="Cerrar sesión" variant="secondary" onPress={handleSignOut} loading={signingOut} />
     </Screen>
   );

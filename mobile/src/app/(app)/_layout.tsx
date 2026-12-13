@@ -16,6 +16,7 @@ export default function AppLayout() {
       }}
     >
       <Stack.Screen name="index" options={{ title: 'UCE Safe Ride' }} />
+      <Stack.Screen name="notifications" options={{ title: 'Avisos' }} />
     </Stack>
   );
 }
