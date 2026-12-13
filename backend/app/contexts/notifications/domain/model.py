@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -42,3 +43,58 @@ class Notification(AggregateRoot):
     def mark_read(self, when: datetime | None = None) -> None:
         if self.read_at is None:
             self.read_at = when or utc_now()
+
+
+# ---------------------------------------------------------------------------
+# Dispositivos para notificaciones push
+# ---------------------------------------------------------------------------
+
+# Formato de los tokens que entrega Expo en el teléfono, por ejemplo
+# "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]" (los SDK nuevos usan "ExpoPushToken[...]").
+EXPO_PUSH_TOKEN_PATTERN = re.compile(r"^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]+\]$")
+
+# Longitud máxima del token que se acepta (los reales tienen ~41 caracteres).
+MAX_PUSH_TOKEN_LENGTH = 255
+
+
+class DevicePlatform(StrEnum):
+    """Sistema operativo del teléfono que registra el token."""
+
+    ANDROID = "android"
+    IOS = "ios"
+
+
+@dataclass(kw_only=True, eq=False)
+class PushDevice(AggregateRoot):
+    """Teléfono de un usuario que puede recibir notificaciones push mediante Expo.
+
+    Un usuario puede tener varios teléfonos y cada token pertenece a un solo usuario:
+    si otra persona inicia sesión en el mismo teléfono, el token pasa a ser suyo.
+    """
+
+    # Usuario dueño del teléfono (cuenta de identity).
+    user_id: UUID
+    # Token que genera Expo para enviar notificaciones a este teléfono.
+    token: str
+    # Android o iOS (sirve para estadísticas y para depurar envíos).
+    platform: DevicePlatform
+    # Fecha en que se registró el token por primera vez.
+    registered_at: datetime = field(default_factory=utc_now)
+    # Última vez que la app volvió a registrar el token (al abrirla o iniciar sesión).
+    last_seen_at: datetime = field(default_factory=utc_now)
+
+    def __post_init__(self) -> None:
+        """Valida el token al crear el dispositivo."""
+        self.token = self.token.strip()
+        if len(self.token) > MAX_PUSH_TOKEN_LENGTH or not EXPO_PUSH_TOKEN_PATTERN.match(self.token):
+            raise InvalidValue("El token de notificaciones no tiene el formato de Expo")
+
+    def refresh(self, user_id: UUID, platform: DevicePlatform, when: datetime | None = None) -> None:
+        """Actualiza el dispositivo cuando la app vuelve a registrar el mismo token.
+
+        Si quien inicia sesión es otro usuario, el teléfono pasa a ser suyo para que
+        los avisos del dueño anterior no le lleguen a la persona nueva.
+        """
+        self.user_id = user_id
+        self.platform = platform
+        self.last_seen_at = when or utc_now()
