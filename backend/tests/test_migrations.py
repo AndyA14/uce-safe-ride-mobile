@@ -109,7 +109,11 @@ def test_database_created_before_alembic_is_stamped_and_upgraded(database: Datab
     Simula la base local de un compañero que ya tenía datos: se marca con la revisión
     inicial y luego se aplican las migraciones posteriores.
     """
-    Base.metadata.create_all(database.engine)
+    # Reproduce la base que dejaba la versión anterior: las tablas de la revisión inicial
+    # (no las de los modelos actuales, que pueden tener tablas nuevas) y sin alembic_version.
+    with database.engine.begin() as connection:
+        command.upgrade(alembic_config(connection), BASELINE_REVISION)
+        connection.execute(text(f"DROP TABLE {ALEMBIC_VERSION_TABLE}"))
     assert _current_revision(database) is None
 
     database.migrate()
