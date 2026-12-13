@@ -3,8 +3,8 @@ from datetime import datetime
 from uuid import UUID
 
 from app.contexts.notifications.application.ports import DriverAccounts, RouteNames
-from app.contexts.notifications.domain.model import Notification, NotificationKind
-from app.contexts.notifications.domain.repository import NotificationRepository
+from app.contexts.notifications.domain.model import DevicePlatform, Notification, NotificationKind, PushDevice
+from app.contexts.notifications.domain.repository import NotificationRepository, PushDeviceRepository
 from app.shared.application.unit_of_work import UnitOfWork
 from app.shared.domain.errors import NotFound, PermissionDenied
 
@@ -112,4 +112,42 @@ class NotificationService:
                 for r in unique
             ]
         )
+        self._uow.commit()
+
+
+class PushDeviceService:
+    """Casos de uso para registrar y quitar los teléfonos que reciben notificaciones push."""
+
+    def __init__(self, devices: PushDeviceRepository, uow: UnitOfWork) -> None:
+        # Repositorio de dispositivos y unidad de trabajo (confirma la transacción).
+        self._devices = devices
+        self._uow = uow
+
+    def register(self, user_id: UUID, token: str, platform: DevicePlatform) -> PushDevice:
+        """Registra el token del teléfono para el usuario actual.
+
+        La app lo llama al iniciar sesión y cada vez que se abre, porque Expo puede cambiar
+        el token. Si el token ya existía (mismo teléfono) se actualiza en vez de duplicarse.
+        """
+        device = self._devices.get_by_token(token.strip())
+        if device is None:
+            device = PushDevice(user_id=user_id, token=token, platform=platform)
+        else:
+            device.refresh(user_id, platform)
+        self._devices.save(device)
+        self._uow.commit()
+        return device
+
+    def my_devices(self, user_id: UUID) -> list[PushDevice]:
+        """Lista los teléfonos registrados del usuario."""
+        return self._devices.list_for(user_id)
+
+    def unregister(self, user_id: UUID, device_id: UUID) -> None:
+        """Quita un teléfono del usuario (por ejemplo, al cerrar sesión en él)."""
+        device = self._devices.get(device_id)
+        if device is None:
+            raise NotFound("Dispositivo no encontrado")
+        if device.user_id != user_id:
+            raise PermissionDenied("Este dispositivo no es tuyo")
+        self._devices.delete(device_id)
         self._uow.commit()
