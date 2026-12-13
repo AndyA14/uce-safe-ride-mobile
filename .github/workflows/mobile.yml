@@ -1,0 +1,29 @@
+# Comprobaciones de la app móvil en cada PR que toca mobile/.
+name: Mobile
+
+on:
+  push:
+    branches: [main, develop]
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  pull_request:
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      # Instala exactamente las versiones de package-lock.json.
+      - run: npm ci
+      # Errores de tipos de TypeScript.
+      - run: npm run typecheck
+      # Configuración de Expo y versiones de paquetes compatibles con el SDK.
+      - run: npx expo-doctor
