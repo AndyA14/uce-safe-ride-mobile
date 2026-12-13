@@ -28,7 +28,19 @@ docker compose up --build
 pytest -q
 ruff check . && ruff format --check .
 ```
-GitHub Actions corre lo mismo en cada PR que toca `backend/`.
+GitHub Actions corre lo mismo en cada PR que toca `backend/`, y además aplica las migraciones sobre un PostgreSQL real (job `migrations-postgres`).
+
+### Migraciones de la base (Alembic)
+La API aplica sola las migraciones pendientes al arrancar (`alembic upgrade head`), así que con una base nueva o con la de Docker no hay que hacer nada. Las bases locales creadas antes con `create_all` también sirven: se marcan con la revisión inicial `0001` y no se pierden datos.
+
+Cuando cambies un modelo ORM (`contexts/<contexto>/infrastructure/orm.py`), crea la migración en el mismo PR:
+```bash
+cd backend
+alembic revision --autogenerate -m "agregar tarifa a los viajes"   # crea migrations/versions/<fecha>_<rev>_<nombre>.py
+alembic upgrade head                                              # la aplica a tu base local
+alembic downgrade -1                                              # la deshace si necesitas corregirla
+```
+Revisa y comenta el archivo generado antes de subirlo: `--autogenerate` no detecta todo (por ejemplo, el renombrado de columnas aparece como borrar y crear). `tests/test_migrations.py` falla si un modelo cambió sin migración o si dos ramas dejaron dos migraciones "últimas"; en ese caso se unen con `alembic merge heads`.
 
 ## Arquitectura
 
@@ -48,6 +60,7 @@ app/
     ├── application/        # casos de uso y puertos hacia otros contextos
     ├── infrastructure/     # ORM, repositorios y adaptadores (anticorrupción)
     └── api/                # routers y esquemas Pydantic
+migrations/                 # migraciones de Alembic (env.py y versions/)
 ```
 
 Reglas que sigue el código:
@@ -132,7 +145,6 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 ## Pendiente
 
 - **Pagos**: fuera de este alcance hasta definirlo con el profesor; el contexto `trips` no guarda tarifas.
-- **Migraciones con Alembic**: hoy el esquema se crea al arrancar (`create_all`).
 - **Notificaciones push** (Expo): la bandeja ya existe; falta guardar los tokens de los teléfonos y enviar.
 - **Varias réplicas de la API**: el canal en vivo funciona en un solo proceso; para escalar se cambia por Redis Pub/Sub o MQTT con la misma interfaz.
 - **Revocación de tokens**: los JWT son de corta duración y sin estado; desactivar un usuario corta su acceso cuando su token vence.
