@@ -10,7 +10,7 @@ cd backend
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env               # revisa el administrador inicial y la clave JWT
+cp .env.example .env               # define BOOTSTRAP_ADMIN_PASSWORD y la clave JWT
 uvicorn app.main:app --reload
 ```
 - Documentación interactiva: http://localhost:8000/docs
@@ -19,7 +19,7 @@ uvicorn app.main:app --reload
 ### Docker (PostgreSQL)
 ```bash
 cd backend
-cp .env.example .env
+cp .env.example .env               # define BOOTSTRAP_ADMIN_PASSWORD (mínimo 12 caracteres)
 docker compose up --build
 ```
 

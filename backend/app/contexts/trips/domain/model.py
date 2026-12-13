@@ -15,7 +15,7 @@ from app.contexts.trips.domain.events import (
 )
 from app.shared.domain.entity import AggregateRoot, Entity
 from app.shared.domain.errors import BusinessRuleViolation, InvalidValue, NotFound
-from app.shared.domain.time import utc_now
+from app.shared.domain.time import as_utc, utc_now
 
 # Un viaje puede iniciarse desde esta ventana antes de la hora programada.
 EARLY_START_WINDOW = timedelta(minutes=60)
@@ -92,6 +92,8 @@ class Trip(AggregateRoot):
         now = now or utc_now()
         if departure.tzinfo is None:
             raise InvalidValue("La hora de salida debe incluir zona horaria")
+        # Se guarda en UTC: SQLite descarta el offset y la hora se leería desplazada.
+        departure = as_utc(departure)
         if departure < now - SCHEDULING_GRACE:
             raise BusinessRuleViolation("No se puede programar un viaje en el pasado")
         if capacity < 1:

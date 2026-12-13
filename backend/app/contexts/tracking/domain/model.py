@@ -6,7 +6,7 @@ from uuid import UUID
 from app.shared.domain.entity import Entity
 from app.shared.domain.errors import InvalidValue
 from app.shared.domain.geo import GeoPoint
-from app.shared.domain.time import utc_now
+from app.shared.domain.time import as_utc, utc_now
 
 MAX_SPEED_KMH = 160
 MAX_CLOCK_SKEW = timedelta(minutes=2)
@@ -38,6 +38,8 @@ class PositionReport(Entity):
             raise InvalidValue("El rumbo debe estar entre 0 y 359 grados")
         if self.recorded_at.tzinfo is None:
             raise InvalidValue("La hora de la lectura debe incluir zona horaria")
+        # Se guarda en UTC: SQLite descarta el offset y la hora se leería desplazada.
+        self.recorded_at = as_utc(self.recorded_at)
         if self.recorded_at > self.received_at + MAX_CLOCK_SKEW:
             raise InvalidValue("La hora de la lectura está en el futuro")
         if self.recorded_at < self.received_at - MAX_REPORT_AGE:

@@ -31,6 +31,9 @@ logger = logging.getLogger(__name__)
 
 API_PREFIX = "/api/v1"
 DEFAULT_SECRET = Settings.model_fields["jwt_secret_key"].default
+# Contraseñas que llegaron a publicarse en el repositorio (.env.example).
+KNOWN_EXAMPLE_PASSWORDS = frozenset({"CambiaEstaClave123"})
+MIN_BOOTSTRAP_PASSWORD_LENGTH = 12
 
 ROUTERS = (
     auth_router,
@@ -69,10 +72,22 @@ def _bootstrap_admin(app: FastAPI) -> None:
         session.close()
 
 
+def _check_production_settings(settings: Settings) -> None:
+    if settings.environment != "production":
+        return
+    if settings.jwt_secret_key == DEFAULT_SECRET:
+        raise RuntimeError("Define JWT_SECRET_KEY antes de arrancar en producción")
+    password = settings.bootstrap_admin_password
+    if password and (password in KNOWN_EXAMPLE_PASSWORDS or len(password) < MIN_BOOTSTRAP_PASSWORD_LENGTH):
+        raise RuntimeError(
+            "BOOTSTRAP_ADMIN_PASSWORD es la de ejemplo o tiene menos de "
+            f"{MIN_BOOTSTRAP_PASSWORD_LENGTH} caracteres; define una propia antes de arrancar en producción"
+        )
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
-    if settings.environment == "production" and settings.jwt_secret_key == DEFAULT_SECRET:
-        raise RuntimeError("Define JWT_SECRET_KEY antes de arrancar en producción")
+    _check_production_settings(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
