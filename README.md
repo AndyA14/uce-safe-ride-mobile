@@ -47,6 +47,7 @@ uvicorn app.main:app --reload
 Documentación interactiva en http://localhost:8000/docs y estado en `/health`. Arquitectura, endpoints y decisiones en [`backend/README.md`](backend/README.md).
 
 ### Mobile
+Guía completa en [`mobile/README.md`](mobile/README.md).
 ```bash
 cd mobile
 npm install
