@@ -56,6 +56,11 @@ def latest_vehicle_position(vehicle_id: UUID, _: AdminUser, service: TrackingSer
     return PositionOut.from_domain(service.latest_for_vehicle(vehicle_id))
 
 
+def _account_is_active(app, user_id: UUID) -> bool:
+    with app.state.database.session_factory() as session:
+        return app.state.account_status(session, user_id)
+
+
 def _latest_position(database, trip_id: UUID):
     with database.session_factory() as session:
         return SqlAlchemyPositionRepository(session).latest_for_trip(trip_id)
@@ -70,8 +75,11 @@ async def live_trip(websocket: WebSocket, trip_id: UUID, token: str = Query(...)
     """
     app = websocket.app
     try:
-        app.state.token_service.decode(token)
+        claims = app.state.token_service.decode(token)
     except AuthenticationFailed:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+    if not await run_in_threadpool(_account_is_active, app, claims.user_id):
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 

@@ -34,11 +34,15 @@ _bearer = HTTPBearer(auto_error=False)
 
 def get_current_user(
     request: Request,
+    session: SessionDep,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> TokenClaims:
     if credentials is None:
         raise AuthenticationFailed("Se requiere un token de acceso")
-    return get_token_service(request).decode(credentials.credentials)
+    claims = get_token_service(request).decode(credentials.credentials)
+    if not request.app.state.account_status(session, claims.user_id):
+        raise AuthenticationFailed("La cuenta no existe o está desactivada")
+    return claims
 
 
 CurrentUser = Annotated[TokenClaims, Depends(get_current_user)]

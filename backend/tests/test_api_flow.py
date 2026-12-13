@@ -1,4 +1,6 @@
+import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from tests.conftest import World, auth, create_driver, register_student, schedule_trip, valid_cedula
 
@@ -111,6 +113,28 @@ def test_permissions_between_roles(client: TestClient, world: World) -> None:
     assert r.status_code == 403
     r = client.post(f"{API}/trips/{trip_id}/passengers/{other_id}/board", headers=auth(w.driver))
     assert r.status_code == 200, r.text
+
+
+def test_deactivated_account_token_is_rejected(client: TestClient, world: World) -> None:
+    w = world
+    trip_id = schedule_trip(client, w)
+    assert client.get(f"{API}/auth/me", headers=auth(w.student)).status_code == 200
+
+    r = client.patch(f"{API}/users/{w.student_id}/status", headers=auth(w.admin), json={"is_active": False})
+    assert r.status_code == 200, r.text
+
+    # El token emitido antes de la desactivación deja de servir.
+    assert client.get(f"{API}/auth/me", headers=auth(w.student)).status_code == 401
+    r = client.post(f"{API}/trips/{trip_id}/reservations", headers=auth(w.student), json={})
+    assert r.status_code == 401
+    with pytest.raises(WebSocketDisconnect) as closed:
+        with client.websocket_connect(f"{API}/tracking/trips/{trip_id}/live?token={w.student}"):
+            pass
+    assert closed.value.code == 1008
+
+    # Al reactivarla, el mismo token vuelve a funcionar.
+    client.patch(f"{API}/users/{w.student_id}/status", headers=auth(w.admin), json={"is_active": True})
+    assert client.get(f"{API}/auth/me", headers=auth(w.student)).status_code == 200
 
 
 def test_capacity_and_single_active_reservation(client: TestClient, world: World) -> None:

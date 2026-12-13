@@ -10,6 +10,7 @@ from app.contexts.devices.api.router import router as devices_router
 from app.contexts.fleet.api.router import drivers_router, vehicles_router
 from app.contexts.identity.api.router import auth_router, users_router
 from app.contexts.identity.application.services import IdentityService
+from app.contexts.identity.infrastructure.account_status import is_account_active
 from app.contexts.identity.infrastructure.repository import SqlAlchemyUserRepository
 from app.contexts.notifications.api.router import router as notifications_router
 from app.contexts.riders.api.router import router as riders_router
@@ -101,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expire_minutes=settings.access_token_expire_minutes,
         issuer="uce-safe-ride",
     )
+    app.state.account_status = is_account_active
 
     register_event_handlers(event_bus, database, live_hub)
     register_error_handlers(app)
