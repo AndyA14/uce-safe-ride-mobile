@@ -8,6 +8,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+# Migraciones de la base: la API las aplica al arrancar (Database.migrate).
+COPY alembic.ini ./
+COPY migrations ./migrations
 
 RUN useradd --create-home api && chown -R api /app
 USER api

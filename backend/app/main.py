@@ -13,6 +13,13 @@ from app.contexts.identity.application.services import IdentityService
 from app.contexts.identity.infrastructure.account_status import is_account_active
 from app.contexts.identity.infrastructure.repository import SqlAlchemyUserRepository
 from app.contexts.notifications.api.router import router as notifications_router
+from app.contexts.notifications.application.ports import PushGateway
+from app.contexts.notifications.infrastructure.expo_push import ExpoPushClient
+from app.contexts.notifications.infrastructure.push_dispatcher import (
+    BackgroundPushDispatcher,
+    DisabledPushDispatcher,
+)
+from app.contexts.notifications.infrastructure.repository import SqlAlchemyPushDeviceRepository
 from app.contexts.riders.api.router import router as riders_router
 from app.contexts.tracking.api.router import router as tracking_router
 from app.contexts.tracking.infrastructure.live_hub import LiveTripHub
@@ -72,6 +79,27 @@ def _bootstrap_admin(app: FastAPI) -> None:
         session.close()
 
 
+def _build_push_gateway(settings: Settings, database: Database) -> PushGateway:
+    """Crea el canal de notificaciones push según la configuración.
+
+    Con PUSH_NOTIFICATIONS_ENABLED=false se usa uno que no envía nada (pruebas y desarrollo
+    sin internet). Si no, se envía con Expo en segundo plano.
+    """
+    if not settings.push_notifications_enabled:
+        return DisabledPushDispatcher()
+
+    def forget_tokens(tokens: list[str]) -> None:
+        """Borra los tokens que Expo rechazó. Corre en el hilo de envío, con su propia sesión."""
+        session = database.session_factory()
+        try:
+            SqlAlchemyPushDeviceRepository(session).delete_tokens(tokens)
+            session.commit()
+        finally:
+            session.close()
+
+    return BackgroundPushDispatcher(ExpoPushClient(access_token=settings.expo_access_token), forget_tokens)
+
+
 def _check_production_settings(settings: Settings) -> None:
     if settings.environment != "production":
         return
@@ -85,7 +113,8 @@ def _check_production_settings(settings: Settings) -> None:
         )
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, push_gateway: PushGateway | None = None) -> FastAPI:
+    """Arma la aplicación. ``push_gateway`` permite que las pruebas reemplacen el envío a Expo."""
     settings = settings or get_settings()
     _check_production_settings(settings)
 
@@ -94,6 +123,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.live_hub.bind_loop(asyncio.get_running_loop())
         _bootstrap_admin(app)
         yield
+        # Al apagar: espera los envíos push pendientes y cierra sus conexiones.
+        app.state.push.close()
 
     app = FastAPI(
         title=settings.app_name,
@@ -103,14 +134,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     database = Database(settings.database_url)
-    database.create_schema()
+    # Aplica las migraciones pendientes (crea las tablas si la base está vacía).
+    database.migrate()
     event_bus = InMemoryEventBus()
     live_hub = LiveTripHub()
+    push = push_gateway or _build_push_gateway(settings, database)
 
     app.state.settings = settings
     app.state.database = database
     app.state.event_bus = event_bus
     app.state.live_hub = live_hub
+    app.state.push = push
     app.state.token_service = JwtTokenService(
         secret=settings.jwt_secret_key,
         algorithm=settings.jwt_algorithm,
@@ -119,7 +153,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.account_status = is_account_active
 
-    register_event_handlers(event_bus, database, live_hub)
+    register_event_handlers(event_bus, database, live_hub, push)
     register_error_handlers(app)
     app.add_middleware(
         CORSMiddleware,

@@ -1,11 +1,11 @@
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app.contexts.notifications.domain.model import Notification, NotificationKind
-from app.contexts.notifications.domain.repository import NotificationRepository
-from app.contexts.notifications.infrastructure.orm import NotificationRecord
+from app.contexts.notifications.domain.model import DevicePlatform, Notification, NotificationKind, PushDevice
+from app.contexts.notifications.domain.repository import NotificationRepository, PushDeviceRepository
+from app.contexts.notifications.infrastructure.orm import NotificationRecord, PushDeviceRecord
 from app.shared.domain.time import as_utc, utc_now
 
 
@@ -71,4 +71,76 @@ class SqlAlchemyNotificationRepository(NotificationRepository):
             .where(NotificationRecord.recipient_id == recipient_id, NotificationRecord.read_at.is_(None))
             .values(read_at=utc_now())
         )
+        return result.rowcount or 0
+
+
+def _device_to_domain(r: PushDeviceRecord) -> PushDevice:
+    """Convierte una fila de la tabla en el objeto de dominio PushDevice."""
+    return PushDevice(
+        id=r.id,
+        user_id=r.user_id,
+        token=r.token,
+        platform=DevicePlatform(r.platform),
+        registered_at=as_utc(r.registered_at),
+        last_seen_at=as_utc(r.last_seen_at),
+    )
+
+
+def _apply_device(record: PushDeviceRecord, d: PushDevice) -> PushDeviceRecord:
+    """Copia los datos del objeto de dominio en la fila de la tabla."""
+    record.user_id = d.user_id
+    record.token = d.token
+    record.platform = d.platform.value
+    record.registered_at = d.registered_at
+    record.last_seen_at = d.last_seen_at
+    return record
+
+
+class SqlAlchemyPushDeviceRepository(PushDeviceRepository):
+    """Implementación con SQLAlchemy del repositorio de dispositivos push."""
+
+    def __init__(self, session: Session) -> None:
+        # Sesión de la petición; el commit lo hace la unidad de trabajo.
+        self._session = session
+
+    def get(self, device_id: UUID) -> PushDevice | None:
+        record = self._session.get(PushDeviceRecord, device_id)
+        return _device_to_domain(record) if record else None
+
+    def get_by_token(self, token: str) -> PushDevice | None:
+        record = self._session.scalar(select(PushDeviceRecord).where(PushDeviceRecord.token == token))
+        return _device_to_domain(record) if record else None
+
+    def save(self, device: PushDevice) -> None:
+        # Si la fila ya existe se actualiza; si no, se crea con el mismo id.
+        record = self._session.get(PushDeviceRecord, device.id) or PushDeviceRecord(id=device.id)
+        self._session.add(_apply_device(record, device))
+
+    def delete(self, device_id: UUID) -> None:
+        self._session.execute(delete(PushDeviceRecord).where(PushDeviceRecord.id == device_id))
+
+    def list_for(self, user_id: UUID) -> list[PushDevice]:
+        query = (
+            select(PushDeviceRecord)
+            .where(PushDeviceRecord.user_id == user_id)
+            .order_by(PushDeviceRecord.last_seen_at.desc())
+        )
+        return [_device_to_domain(r) for r in self._session.scalars(query)]
+
+    def tokens_of(self, user_ids: list[UUID]) -> dict[UUID, list[str]]:
+        if not user_ids:
+            return {}
+        rows = self._session.execute(
+            select(PushDeviceRecord.user_id, PushDeviceRecord.token).where(PushDeviceRecord.user_id.in_(user_ids))
+        )
+        # Agrupa los tokens por usuario: {usuario: [token1, token2, ...]}.
+        tokens: dict[UUID, list[str]] = {}
+        for user_id, token in rows:
+            tokens.setdefault(user_id, []).append(token)
+        return tokens
+
+    def delete_tokens(self, tokens: list[str]) -> int:
+        if not tokens:
+            return 0
+        result = self._session.execute(delete(PushDeviceRecord).where(PushDeviceRecord.token.in_(tokens)))
         return result.rowcount or 0

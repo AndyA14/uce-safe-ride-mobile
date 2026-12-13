@@ -28,7 +28,19 @@ docker compose up --build
 pytest -q
 ruff check . && ruff format --check .
 ```
-GitHub Actions corre lo mismo en cada PR que toca `backend/`.
+GitHub Actions corre lo mismo en cada PR que toca `backend/`, y además aplica las migraciones sobre un PostgreSQL real (job `migrations-postgres`).
+
+### Migraciones de la base (Alembic)
+La API aplica sola las migraciones pendientes al arrancar (`alembic upgrade head`), así que con una base nueva o con la de Docker no hay que hacer nada. Las bases locales creadas antes con `create_all` también sirven: se marcan con la revisión inicial `0001` y no se pierden datos.
+
+Cuando cambies un modelo ORM (`contexts/<contexto>/infrastructure/orm.py`), crea la migración en el mismo PR:
+```bash
+cd backend
+alembic revision --autogenerate -m "agregar tarifa a los viajes"   # crea migrations/versions/<fecha>_<rev>_<nombre>.py
+alembic upgrade head                                              # la aplica a tu base local
+alembic downgrade -1                                              # la deshace si necesitas corregirla
+```
+Revisa y comenta el archivo generado antes de subirlo: `--autogenerate` no detecta todo (por ejemplo, el renombrado de columnas aparece como borrar y crear). `tests/test_migrations.py` falla si un modelo cambió sin migración o si dos ramas dejaron dos migraciones "últimas"; en ese caso se unen con `alembic merge heads`.
 
 ## Arquitectura
 
@@ -48,6 +60,7 @@ app/
     ├── application/        # casos de uso y puertos hacia otros contextos
     ├── infrastructure/     # ORM, repositorios y adaptadores (anticorrupción)
     └── api/                # routers y esquemas Pydantic
+migrations/                 # migraciones de Alembic (env.py y versions/)
 ```
 
 Reglas que sigue el código:
@@ -67,7 +80,7 @@ Reglas que sigue el código:
 | `tracking` | `PositionReport` | Posiciones GPS del celular del conductor o del sensor, historial, ETA a una parada y canal WebSocket en vivo. |
 | `devices` | `Device` | Dispositivos IoT por bus con clave propia (guardada como hash) e ingesta de ubicación. |
 | `riders` | `RiderProfile` | Perfil del estudiante: rutas favoritas, trayectos personales y rutas más usadas. |
-| `notifications` | `Notification` | Bandeja de avisos: viaje asignado, reserva confirmada, bus en camino, viaje cancelado, viaje perdido. |
+| `notifications` | `Notification`, `PushDevice` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, viaje cancelado, viaje perdido) y notificaciones push a los teléfonos con Expo. |
 
 ### Roles
 - **STUDENT**: se registra solo, con correo `@uce.edu.ec`. Reserva, aborda, sigue el bus y gestiona su perfil.
@@ -93,6 +106,17 @@ El token va como parámetro porque los WebSocket de React Native no siempre perm
 ```
 Al conectarse se envía la última posición conocida. El cliente puede mandar cualquier texto como ping.
 
+## Notificaciones push
+
+Cada aviso que se guarda en la bandeja se envía también como notificación push a los teléfonos del destinatario, usando el servicio de Expo (que entrega a Android y a iOS sin manejar credenciales de Google ni de Apple).
+
+1. La app pide permiso, obtiene su token con `Notifications.getExpoPushTokenAsync()` y lo registra con `POST /notifications/me/devices` (`{"token": "...", "platform": "android" | "ios"}`). Conviene repetirlo cada vez que se abre la app, porque Expo puede cambiar el token; registrar el mismo token no lo duplica. La app guarda el `id` que devuelve.
+2. Al cerrar sesión, la app llama a `DELETE /notifications/me/devices/{id}`. Si otra persona inicia sesión en el mismo teléfono, el token pasa a su cuenta.
+3. Cuando se crea un aviso, el servidor envía la notificación en un hilo aparte, para no retrasar la respuesta. La notificación lleva en `data` el `trip_id` y el tipo de aviso (`kind`), para que la app abra la pantalla del viaje al tocarla.
+4. Si Expo responde que el teléfono ya no está registrado (`DeviceNotRegistered`, la app se desinstaló), el token se borra.
+
+Se activa con `PUSH_NOTIFICATIONS_ENABLED=true`. `EXPO_ACCESS_TOKEN` solo hace falta si en expo.dev se activa "Enhanced push security". Las pruebas no salen a internet: usan un servidor de Expo simulado.
+
 ## IoT
 
 1. El administrador registra el dispositivo con `POST /api/v1/devices` y recibe su `api_key` **una sola vez**.
@@ -115,7 +139,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Rastreo | `POST /tracking/trips/{id}/positions`, `GET /tracking/trips/{id}/position`, `/history`, `/eta?stop_id=`, `GET /tracking/vehicles/{id}/position`, `WS /tracking/trips/{id}/live` |
 | Dispositivos | `GET/POST /devices`, `PUT /devices/{id}/vehicle`, `PATCH /devices/{id}/status`, `POST /devices/{id}/rotate-key`, `POST /devices/telemetry/location` |
 | Perfil del estudiante | `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage` |
-| Avisos | `GET /notifications/me`, `POST /notifications/me/read-all`, `POST /notifications/{id}/read` |
+| Avisos | `GET /notifications/me`, `POST /notifications/me/read-all`, `POST /notifications/{id}/read`, `POST/GET /notifications/me/devices`, `DELETE /notifications/me/devices/{id}` |
 
 ## Qué cambió respecto al backend original (`uce-safe-ride`, rama `qa`)
 
@@ -132,8 +156,8 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 ## Pendiente
 
 - **Pagos**: fuera de este alcance hasta definirlo con el profesor; el contexto `trips` no guarda tarifas.
-- **Migraciones con Alembic**: hoy el esquema se crea al arrancar (`create_all`).
-- **Notificaciones push** (Expo): la bandeja ya existe; falta guardar los tokens de los teléfonos y enviar.
+- **Notificaciones push en la app móvil**: el backend ya guarda los tokens y envía; falta que la app pida el permiso y registre su token.
+- **Recibos de Expo**: hoy solo se revisa la respuesta inmediata de Expo. Para saber si Apple o Google entregaron la notificación se consultan los recibos (`/push/getReceipts`) unos minutos después.
 - **Varias réplicas de la API**: el canal en vivo funciona en un solo proceso; para escalar se cambia por Redis Pub/Sub o MQTT con la misma interfaz.
 - **Revocación de tokens**: los JWT son de corta duración y sin estado; desactivar un usuario corta su acceso cuando su token vence.
 - **Datos de cámaras y sensores de velocidad**: los tipos de dispositivo ya existen, falta la ingesta de esos datos.

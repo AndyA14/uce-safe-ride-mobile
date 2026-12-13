@@ -9,6 +9,7 @@ from contextlib import contextmanager
 
 from sqlalchemy.orm import Session
 
+from app.contexts.notifications.application.ports import PushGateway
 from app.contexts.notifications.application.services import NotificationService
 from app.contexts.notifications.infrastructure.adapters import (
     FleetDriverAccounts,
@@ -16,6 +17,7 @@ from app.contexts.notifications.infrastructure.adapters import (
 )
 from app.contexts.notifications.infrastructure.repository import (
     SqlAlchemyNotificationRepository,
+    SqlAlchemyPushDeviceRepository,
 )
 from app.contexts.riders.application.services import RiderService
 from app.contexts.riders.infrastructure.adapters import (
@@ -39,7 +41,13 @@ from app.shared.infrastructure.event_bus import InMemoryEventBus
 from app.shared.infrastructure.unit_of_work import SqlAlchemyUnitOfWork
 
 
-def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: LiveTripHub) -> None:
+def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: LiveTripHub, push: PushGateway) -> None:
+    """Suscribe al bus las reacciones de cada contexto.
+
+    ``push`` es el canal de notificaciones push: cada aviso nuevo se envía también a los
+    teléfonos registrados de sus destinatarios.
+    """
+
     @contextmanager
     def scope() -> Iterator[tuple[Session, SqlAlchemyUnitOfWork]]:
         session = database.session_factory()
@@ -58,6 +66,8 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
                 uow,
                 drivers=FleetDriverAccounts(session),
                 routes=TransitRouteNames(session),
+                devices=SqlAlchemyPushDeviceRepository(session),
+                push=push,
             )
             action(service)
 
