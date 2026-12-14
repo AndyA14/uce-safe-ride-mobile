@@ -1,7 +1,7 @@
 from datetime import date
 from uuid import UUID
 
-from app.contexts.fleet.application.ports import UserDirectory
+from app.contexts.fleet.application.ports import UserDirectory, VehicleTrips
 from app.contexts.fleet.domain.model import (
     Driver,
     DriverStatus,
@@ -24,11 +24,13 @@ class FleetService:
         vehicles: VehicleRepository,
         drivers: DriverRepository,
         users: UserDirectory,
+        trips: VehicleTrips,
         uow: UnitOfWork,
     ) -> None:
         self._vehicles = vehicles
         self._drivers = drivers
         self._users = users
+        self._trips = trips
         self._uow = uow
 
     # ---- Vehículos ----
@@ -53,7 +55,12 @@ class FleetService:
         plate_vo = Plate(plate) if plate else None
         if plate_vo and plate_vo != vehicle.plate and self._vehicles.get_by_plate(plate_vo):
             raise AlreadyExists("Ya existe un vehículo con esa placa")
+        previous_capacity = vehicle.capacity
         vehicle.update(plate=plate_vo, kind=kind, capacity=capacity, model=model)
+        if vehicle.capacity < previous_capacity:
+            # Cada viaje copió la capacidad al programarse: no puede quedar con más asientos
+            # (ni más pasajeros) que el bus. Si se aumenta, los viajes se dejan como están.
+            self._trips.limit_capacity_of_open_trips(vehicle.id, vehicle.capacity)
         self._vehicles.save(vehicle)
         self._uow.commit()
         return vehicle

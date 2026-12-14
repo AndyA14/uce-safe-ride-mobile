@@ -179,6 +179,21 @@ class Trip(AggregateRoot):
         reservation.status = ReservationStatus.NO_SHOW
         reservation.finished_at = now or utc_now()
 
+    def limit_capacity(self, capacity: int) -> None:
+        """Baja la capacidad del viaje cuando el bus pierde asientos.
+
+        Rechaza el cambio si ya hay más pasajeros que los nuevos asientos.
+        """
+        if self.capacity <= capacity:
+            return
+        if self.occupied_seats > capacity:
+            departure = self.scheduled_departure.strftime("%d/%m %H:%M UTC")
+            raise BusinessRuleViolation(
+                f"El viaje del {departure} ya tiene {self.occupied_seats} reservas; "
+                f"no se puede bajar la capacidad a {capacity}"
+            )
+        self.capacity = capacity
+
     # ---------- Ciclo de vida ----------
     def start(self, now: datetime | None = None) -> None:
         now = now or utc_now()
