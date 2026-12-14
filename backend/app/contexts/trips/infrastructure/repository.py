@@ -144,6 +144,20 @@ class SqlAlchemyTripRepository(TripRepository):
         record = self._session.scalar(query)
         return _trip(record) if record else None
 
+    def expired_with_reservation_of(self, student_id: UUID, *, scheduled_before: datetime) -> list[Trip]:
+        query = (
+            select(TripRecord)
+            .join(ReservationRecord)
+            .where(
+                ReservationRecord.student_id == student_id,
+                ReservationRecord.status.in_(_ACTIVE_RESERVATION),
+                TripRecord.status == TripStatus.SCHEDULED.value,
+                TripRecord.scheduled_departure < scheduled_before,
+            )
+            .with_for_update(of=TripRecord)
+        )
+        return [_trip(r) for r in self._session.scalars(query).unique()]
+
     def trips_of_student(self, student_id: UUID, limit: int = 50) -> list[Trip]:
         query = (
             select(TripRecord)

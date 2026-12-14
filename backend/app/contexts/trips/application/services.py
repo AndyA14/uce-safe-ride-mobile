@@ -72,6 +72,7 @@ class TripService:
         other = self._active_trip_of(student_id)
         if other is not None and other.id != trip_id:
             raise BusinessRuleViolation("Ya tienes una reserva activa en otro viaje")
+        self._release_expired_reservations(student_id)
         trip = self._get(trip_id, for_update=True)
         reservation = trip.reserve(student_id, stop_id, self._routes.stops_of_route(trip.route_id))
         self._save(trip)
@@ -123,6 +124,7 @@ class TripService:
             raise BusinessRuleViolation(
                 "El estudiante tiene una reserva activa en otro viaje; debe cancelarla antes de abordar"
             )
+        self._release_expired_reservations(student_id)
         reservation = trip.board(student_id)
         self._save(trip)
         return reservation
@@ -164,6 +166,15 @@ class TripService:
 
     def _active_trip_of(self, student_id: UUID) -> Trip | None:
         return self._trips.with_active_reservation_of(student_id, scheduled_since=utc_now() - STALE_SCHEDULED_TRIP)
+
+    def _release_expired_reservations(self, student_id: UUID) -> None:
+        """Cierra las reservas del estudiante en viajes vencidos. La base solo admite una
+        reserva activa por estudiante, y esas reservas viejas la ocuparían para siempre.
+        Se guardan sin confirmar: se confirman junto con la nueva reserva o abordaje."""
+        now = utc_now()
+        for trip in self._trips.expired_with_reservation_of(student_id, scheduled_before=now - STALE_SCHEDULED_TRIP):
+            trip.release_expired_reservation(student_id, now)
+            self._trips.save(trip)
 
     def trips_of_driver_user(self, user_id: UUID, only_open: bool = True) -> list[Trip]:
         driver_id = self._fleet.driver_id_of_user(user_id)

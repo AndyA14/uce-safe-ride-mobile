@@ -166,6 +166,19 @@ class Trip(AggregateRoot):
         reservation.finished_at = now or utc_now()
         self.record(ReservationCancelled(trip_id=self.id, student_id=student_id))
 
+    def release_expired_reservation(self, student_id: UUID, now: datetime | None = None) -> None:
+        """Cierra como NO_SHOW la reserva de un viaje programado que nunca arrancó.
+
+        No publica eventos: el viaje no ocurrió, así que no se avisa "No abordaste tu viaje".
+        Libera al estudiante para que la regla de una sola reserva activa no lo bloquee.
+        """
+        self._ensure_status((TripStatus.SCHEDULED,), "liberar reservas de")
+        reservation = self.active_reservation_of(student_id)
+        if reservation is None or reservation.status != ReservationStatus.RESERVED:
+            return
+        reservation.status = ReservationStatus.NO_SHOW
+        reservation.finished_at = now or utc_now()
+
     # ---------- Ciclo de vida ----------
     def start(self, now: datetime | None = None) -> None:
         now = now or utc_now()
