@@ -8,6 +8,7 @@ from app.contexts.fleet.infrastructure.repository import (
     SqlAlchemyVehicleRepository,
 )
 from app.contexts.fleet.infrastructure.user_directory import IdentityUserDirectory
+from app.contexts.fleet.infrastructure.vehicle_trips import TripsVehicleTrips
 from app.shared.api.dependencies import UowDep
 
 
@@ -16,6 +17,7 @@ def get_fleet_service(uow: UowDep) -> FleetService:
         vehicles=SqlAlchemyVehicleRepository(uow.session),
         drivers=SqlAlchemyDriverRepository(uow.session),
         users=IdentityUserDirectory(uow.session),
+        trips=TripsVehicleTrips(uow.session),
         uow=uow,
     )
 
