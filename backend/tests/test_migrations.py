@@ -9,13 +9,15 @@ a un PostgreSQL de prueba) se ejecutan contra esa base, que se deja vacía al te
 
 import os
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect, select, text
 
 import app.infrastructure_models  # noqa: F401  (registra todas las tablas en Base.metadata)
 from app.shared.infrastructure.database import (
@@ -128,3 +130,53 @@ def test_migrate_twice_is_harmless(database: Database) -> None:
     database.migrate()
     database.migrate()
     assert _current_revision(database) == _head_revision()
+
+
+def test_active_reservation_index_keeps_only_the_latest_duplicate(database: Database) -> None:
+    """La migración 0003 deja una sola reserva activa por estudiante antes de crear el índice.
+
+    Simula una base con datos de antes del índice: un estudiante con reservas activas en dos
+    viajes (una de un viaje vencido). La más reciente sigue activa y la otra pasa a NO_SHOW.
+    """
+    with database.engine.begin() as connection:
+        command.upgrade(alembic_config(connection), "0002")
+
+    trips = Base.metadata.tables["trips_trips"]
+    reservations = Base.metadata.tables["trips_reservations"]
+    now = datetime.now(UTC)
+    student = uuid4()
+    old_trip, new_trip = uuid4(), uuid4()
+    old_reservation, new_reservation = uuid4(), uuid4()
+    with database.engine.begin() as connection:
+        for trip_id, departure in ((old_trip, now - timedelta(days=1)), (new_trip, now + timedelta(hours=1))):
+            connection.execute(
+                trips.insert().values(
+                    id=trip_id,
+                    route_id=uuid4(),
+                    driver_id=uuid4(),
+                    vehicle_id=uuid4(),
+                    capacity=10,
+                    scheduled_departure=departure,
+                    status="SCHEDULED",
+                    created_at=now,
+                )
+            )
+        for reservation_id, trip_id, reserved_at in (
+            (old_reservation, old_trip, now - timedelta(days=2)),
+            (new_reservation, new_trip, now),
+        ):
+            connection.execute(
+                reservations.insert().values(
+                    id=reservation_id,
+                    trip_id=trip_id,
+                    student_id=student,
+                    status="RESERVED",
+                    reserved_at=reserved_at,
+                )
+            )
+
+    database.migrate()
+
+    with database.engine.connect() as connection:
+        status = dict(connection.execute(select(reservations.c.id, reservations.c.status)).all())
+    assert status == {old_reservation: "NO_SHOW", new_reservation: "RESERVED"}

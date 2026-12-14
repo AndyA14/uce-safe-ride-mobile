@@ -1,10 +1,12 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Uuid
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.shared.infrastructure.database import Base
+
+ACTIVE_RESERVATION_INDEX = "uq_reservations_active_student"
 
 
 class TripRecord(Base):
@@ -34,7 +36,17 @@ class TripRecord(Base):
 
 class ReservationRecord(Base):
     __tablename__ = "trips_reservations"
-    __table_args__ = (Index("ix_reservations_student_status", "student_id", "status"),)
+    __table_args__ = (
+        Index("ix_reservations_student_status", "student_id", "status"),
+        # Una sola reserva activa por estudiante, aunque lleguen dos reservas a la vez.
+        Index(
+            ACTIVE_RESERVATION_INDEX,
+            "student_id",
+            unique=True,
+            postgresql_where=text("status IN ('RESERVED', 'BOARDED')"),
+            sqlite_where=text("status IN ('RESERVED', 'BOARDED')"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
     trip_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("trips_trips.id", ondelete="CASCADE"), index=True)
