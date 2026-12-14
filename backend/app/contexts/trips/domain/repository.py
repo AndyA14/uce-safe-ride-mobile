@@ -41,4 +41,9 @@ class TripRepository(ABC):
         estudiante tiene una reserva activa. Los programados más antiguos se consideran vencidos."""
 
     @abstractmethod
+    def expired_with_reservation_of(self, student_id: UUID, *, scheduled_before: datetime) -> list[Trip]:
+        """Viajes programados con salida anterior a ``scheduled_before`` (vencidos) donde el
+        estudiante sigue con una reserva activa. Se bloquean para actualizarlos."""
+
+    @abstractmethod
     def trips_of_student(self, student_id: UUID, limit: int = 50) -> list[Trip]: ...

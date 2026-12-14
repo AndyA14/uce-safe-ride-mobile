@@ -20,6 +20,13 @@ class AlreadyExists(DomainError):
     code = "already_exists"
 
 
+class ConcurrentWriteConflict(AlreadyExists):
+    """La base rechazó el cambio por una restricción única: otra petición simultánea
+    guardó antes un dato incompatible. Los servicios lo traducen a un mensaje de su regla."""
+
+    code = "concurrent_write_conflict"
+
+
 class BusinessRuleViolation(DomainError):
     code = "business_rule_violation"
 
