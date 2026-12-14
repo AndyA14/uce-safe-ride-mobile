@@ -33,6 +33,10 @@ class TripRepository(ABC):
         """Viajes abiertos del conductor o del vehículo con salida en [start, end]."""
 
     @abstractmethod
+    def open_trips_of_vehicle(self, vehicle_id: UUID) -> list[Trip]:
+        """Todos los viajes programados o en curso del vehículo, bloqueados para actualizarlos."""
+
+    @abstractmethod
     def in_progress_for_vehicle(self, vehicle_id: UUID) -> Trip | None: ...
 
     @abstractmethod

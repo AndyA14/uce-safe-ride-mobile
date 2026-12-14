@@ -116,6 +116,15 @@ class SqlAlchemyTripRepository(TripRepository):
         )
         return [_trip(r) for r in self._session.scalars(query)]
 
+    def open_trips_of_vehicle(self, vehicle_id: UUID) -> list[Trip]:
+        query = (
+            select(TripRecord)
+            .where(TripRecord.vehicle_id == vehicle_id, TripRecord.status.in_(_OPEN))
+            .order_by(TripRecord.scheduled_departure)
+            .with_for_update()
+        )
+        return [_trip(r) for r in self._session.scalars(query)]
+
     def in_progress_for_vehicle(self, vehicle_id: UUID) -> Trip | None:
         query = select(TripRecord).where(
             TripRecord.vehicle_id == vehicle_id,
