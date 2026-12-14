@@ -92,6 +92,14 @@ class TransitService:
     def set_route_active(self, route_id: UUID, active: bool) -> RouteDetail:
         route = self._get_route(route_id)
         if active:
+            # Mientras la ruta estuvo inactiva se pudieron desactivar sus paradas
+            # (deactivate_stop solo revisa rutas activas): no se reactiva con ellas.
+            stops = self._stops.get_many(route.stop_ids)
+            inactive = [stops[sid].name for sid in route.stop_ids if sid in stops and not stops[sid].active]
+            if inactive:
+                raise BusinessRuleViolation(
+                    "No se puede activar la ruta: tiene paradas inactivas: " + ", ".join(inactive)
+                )
             route.activate()
         else:
             route.deactivate()
