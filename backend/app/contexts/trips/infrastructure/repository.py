@@ -101,10 +101,11 @@ class SqlAlchemyTripRepository(TripRepository):
             query = query.where(TripRecord.vehicle_id == criteria.vehicle_id)
         if criteria.statuses:
             query = query.where(TripRecord.status.in_([s.value for s in criteria.statuses]))
+        # Las salidas se guardan en UTC; SQLite compara el texto y descartaría la zona del filtro.
         if criteria.departure_from:
-            query = query.where(TripRecord.scheduled_departure >= criteria.departure_from)
+            query = query.where(TripRecord.scheduled_departure >= as_utc(criteria.departure_from))
         if criteria.departure_to:
-            query = query.where(TripRecord.scheduled_departure <= criteria.departure_to)
+            query = query.where(TripRecord.scheduled_departure <= as_utc(criteria.departure_to))
         query = query.order_by(TripRecord.scheduled_departure).offset(criteria.offset).limit(criteria.limit)
         return [_trip(r) for r in self._session.scalars(query)]
 
