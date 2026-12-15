@@ -125,12 +125,17 @@ def world(client: TestClient) -> World:
     )
 
 
-def schedule_trip(client: TestClient, w: World, minutes_ahead: int = 30) -> str:
-    departure = (datetime.now(UTC) + timedelta(minutes=minutes_ahead)).isoformat()
+def schedule_trip(client: TestClient, w: World, minutes_ahead: int = 30, departure: datetime | None = None) -> str:
+    departure = departure or datetime.now(UTC) + timedelta(minutes=minutes_ahead)
     response = client.post(
         "/api/v1/trips",
         headers=auth(w.admin),
-        json={"route_id": w.route_id, "driver_id": w.driver_id, "vehicle_id": w.vehicle_id, "departure": departure},
+        json={
+            "route_id": w.route_id,
+            "driver_id": w.driver_id,
+            "vehicle_id": w.vehicle_id,
+            "departure": departure.isoformat(),
+        },
     )
     assert response.status_code == 201, response.text
     return response.json()["id"]
