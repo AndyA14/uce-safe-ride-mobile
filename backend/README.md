@@ -23,6 +23,18 @@ cp .env.example .env               # define BOOTSTRAP_ADMIN_PASSWORD (mínimo 12
 docker compose up --build
 ```
 
+### Datos de prueba
+Con la API corriendo, este comando crea paradas en Quito, dos rutas hacia la UCE, dos buses con su GPS, dos conductores, tres estudiantes y viajes programados desde mañana:
+```bash
+cd backend
+python -m scripts.seed_demo --base-url http://localhost:8000
+```
+- Usa la API como cualquier cliente, así que también sirve contra un servidor desplegado (`--base-url https://...`).
+- Entra con `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD` del `.env`, o con `--admin-email` y `--admin-password`.
+- Las cuentas de prueba usan la contraseña `SafeRideDemo2026` (cámbiala con `--password`).
+- Se puede ejecutar varias veces: no duplica nada. `--days` elige cuántos días de viajes crear.
+- Las claves de los GPS se muestran solo al crearlos; `--rotate-keys` genera claves nuevas.
+
 ### Pruebas y estilo
 ```bash
 pytest -q
