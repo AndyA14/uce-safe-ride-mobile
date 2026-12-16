@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
-from tests.conftest import World, auth
+from tests.conftest import World, auth, schedule_trip
 
 API = "/api/v1"
 QUITO = timezone(timedelta(hours=-5))
@@ -58,3 +58,18 @@ def test_position_with_positive_offset_is_readable(client: TestClient, world: Wo
     latest = client.get(f"{API}/tracking/trips/{trip_id}/position", headers=auth(w.student))
     assert latest.status_code == 200, latest.text
     assert parse(latest.json()["recorded_at"]) == recorded_at
+
+
+def test_trip_search_accepts_a_window_in_local_time(client: TestClient, world: World) -> None:
+    w = world
+    departure = (datetime.now(UTC) + timedelta(hours=2)).replace(second=0, microsecond=0)
+    trip_id = schedule_trip(client, w, departure=departure)
+
+    for zone in (UTC, QUITO):
+        window = {
+            "departure_from": (departure - timedelta(minutes=1)).astimezone(zone).isoformat(),
+            "departure_to": (departure + timedelta(minutes=1)).astimezone(zone).isoformat(),
+        }
+        r = client.get(f"{API}/trips", headers=auth(w.admin), params=window)
+        assert r.status_code == 200, r.text
+        assert [t["id"] for t in r.json()] == [trip_id], zone
