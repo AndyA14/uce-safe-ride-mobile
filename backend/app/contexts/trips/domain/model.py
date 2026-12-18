@@ -1,3 +1,4 @@
+import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -30,6 +31,48 @@ ANNOUNCEMENT_COOLDOWN = timedelta(minutes=2)
 MAX_DELAY_MINUTES = 120
 # Largo máximo del motivo de un retraso ("Choque en Av. América").
 MAX_DELAY_REASON_LENGTH = 140
+# Cantidad de dígitos del código de abordaje (el que aparece bajo el QR del boleto).
+BOARDING_CODE_DIGITS = 6
+# Prefijo y versión del texto que lleva el QR del boleto: "UCESR1:<id del viaje>:<código>".
+# Si algún día cambia el formato, se sube la versión (UCESR2) sin romper los boletos viejos.
+QR_PREFIX = "UCESR1"
+
+
+def new_boarding_code() -> str:
+    """Código aleatorio de 6 dígitos (con ceros a la izquierda) para validar el abordaje.
+
+    Usa ``secrets`` y no ``random`` porque el código funciona como un comprobante: no debe
+    poder adivinarse a partir de otros códigos.
+    """
+    return f"{secrets.randbelow(10**BOARDING_CODE_DIGITS):0{BOARDING_CODE_DIGITS}d}"
+
+
+def qr_payload(trip_id: UUID, code: str) -> str:
+    """Texto que se dibuja en el QR del boleto."""
+    return f"{QR_PREFIX}:{trip_id}:{code}"
+
+
+def parse_boarding_input(value: str) -> tuple[UUID | None, str]:
+    """Interpreta lo que envía el conductor: el texto del QR escaneado o el código tecleado.
+
+    Devuelve ``(id del viaje del boleto o None si se tecleó, código)``. Lanza InvalidValue si
+    no tiene ninguno de los dos formatos.
+    """
+    value = value.strip()
+    if value.startswith(f"{QR_PREFIX}:"):
+        parts = value.split(":")
+        if len(parts) != 3:
+            raise InvalidValue("El QR no es un boleto de UCE Safe Ride")
+        try:
+            trip_id = UUID(parts[1])
+        except ValueError:
+            raise InvalidValue("El QR no es un boleto de UCE Safe Ride") from None
+        value, ticket_trip = parts[2], trip_id
+    else:
+        ticket_trip = None
+    if len(value) != BOARDING_CODE_DIGITS or not value.isdigit():
+        raise InvalidValue(f"El código de abordaje tiene {BOARDING_CODE_DIGITS} dígitos")
+    return ticket_trip, value
 
 
 class BusStatus(StrEnum):
@@ -91,6 +134,12 @@ class Reservation(Entity):
     reserved_at: datetime = field(default_factory=utc_now)
     boarded_at: datetime | None = None
     finished_at: datetime | None = None
+    # Asiento asignado (1 a la capacidad del viaje). Nulo solo en reservas anteriores a esta
+    # función que ya terminaron.
+    seat_number: int | None = None
+    # Código de 6 dígitos del boleto; el conductor lo escanea (QR) o lo teclea para validar
+    # el abordaje. Solo lo ve el estudiante.
+    boarding_code: str | None = None
 
     @property
     def occupies_seat(self) -> bool:
@@ -190,7 +239,12 @@ class Trip(AggregateRoot):
         if stop_id is not None and stop_id not in route_stop_ids:
             raise BusinessRuleViolation("La parada elegida no pertenece a la ruta del viaje")
         self._ensure_seat_available()
-        reservation = Reservation(student_id=student_id, stop_id=stop_id)
+        reservation = Reservation(
+            student_id=student_id,
+            stop_id=stop_id,
+            seat_number=self._next_free_seat(),
+            boarding_code=self._new_unique_code(),
+        )
         self.reservations.append(reservation)
         self.record(
             SeatReserved(
@@ -239,6 +293,10 @@ class Trip(AggregateRoot):
                 f"no se puede bajar la capacidad a {capacity}"
             )
         self.capacity = capacity
+        # Los pasajeros que tenían un asiento que ya no existe pasan a uno libre.
+        for reservation in self.reservations:
+            if reservation.occupies_seat and (reservation.seat_number or 0) > capacity:
+                reservation.seat_number = self._next_free_seat()
 
     # ---------- Ciclo de vida ----------
     def start(self, now: datetime | None = None) -> None:
@@ -265,13 +323,35 @@ class Trip(AggregateRoot):
         reservation = self.active_reservation_of(student_id)
         if reservation is None:
             self._ensure_seat_available()
-            reservation = Reservation(student_id=student_id)
+            # Sube sin reserva: igual recibe asiento y código (por si se baja y vuelve a subir).
+            reservation = Reservation(
+                student_id=student_id,
+                seat_number=self._next_free_seat(),
+                boarding_code=self._new_unique_code(),
+            )
             self.reservations.append(reservation)
         elif reservation.status == ReservationStatus.BOARDED:
             raise BusinessRuleViolation("El estudiante ya está a bordo")
         reservation.status = ReservationStatus.BOARDED
         reservation.boarded_at = now or utc_now()
         self.record(PassengerBoarded(trip_id=self.id, route_id=self.route_id, student_id=student_id))
+        return reservation
+
+    def board_with_code(self, code_or_qr: str, now: datetime | None = None) -> Reservation:
+        """El conductor valida el boleto escaneando el QR o tecleando el código de 6 dígitos."""
+        ticket_trip, code = parse_boarding_input(code_or_qr)
+        if ticket_trip is not None and ticket_trip != self.id:
+            raise BusinessRuleViolation("Este boleto es de otro viaje")
+        reservation = next((r for r in self.reservations if r.occupies_seat and r.boarding_code == code), None)
+        if reservation is None:
+            raise NotFound("El código no corresponde a ninguna reserva de este viaje")
+        return self.board(reservation.student_id, now)
+
+    def ticket_of(self, student_id: UUID) -> Reservation:
+        """Reserva activa del estudiante, para mostrar su boleto (asiento, parada y QR)."""
+        reservation = self.active_reservation_of(student_id)
+        if reservation is None:
+            raise NotFound("No tienes una reserva activa en este viaje")
         return reservation
 
     def alight(self, student_id: UUID, now: datetime | None = None) -> None:
@@ -404,6 +484,19 @@ class Trip(AggregateRoot):
     def _ensure_status(self, allowed: tuple[TripStatus, ...], action: str) -> None:
         if self.status not in allowed:
             raise BusinessRuleViolation(f"No se puede {action}: el viaje está {self.status.value}")
+
+    def _next_free_seat(self) -> int:
+        """Asiento libre con el número más bajo (se llama después de verificar que hay cupo)."""
+        taken = {r.seat_number for r in self.reservations if r.occupies_seat}
+        return next(seat for seat in range(1, self.capacity + 1) if seat not in taken)
+
+    def _new_unique_code(self) -> str:
+        """Código de abordaje que no repite el de otra reserva activa del viaje."""
+        taken = {r.boarding_code for r in self.reservations if r.occupies_seat}
+        while True:
+            code = new_boarding_code()
+            if code not in taken:
+                return code
 
     def _ensure_seat_available(self) -> None:
         if self.available_seats <= 0:
