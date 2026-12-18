@@ -2,7 +2,13 @@ from collections.abc import Iterable
 from datetime import datetime
 from uuid import UUID
 
-from app.contexts.notifications.application.ports import DriverAccounts, PushGateway, PushMessage, RouteNames
+from app.contexts.notifications.application.ports import (
+    AdminAccounts,
+    DriverAccounts,
+    PushGateway,
+    PushMessage,
+    RouteNames,
+)
 from app.contexts.notifications.domain.model import DevicePlatform, Notification, NotificationKind, PushDevice
 from app.contexts.notifications.domain.repository import NotificationRepository, PushDeviceRepository
 from app.shared.application.unit_of_work import UnitOfWork
@@ -11,6 +17,26 @@ from app.shared.domain.errors import NotFound, PermissionDenied
 
 def _hhmm(when: datetime) -> str:
     return when.strftime("%d/%m %H:%M UTC")
+
+
+# Nombre en español de cada tipo de incidencia (los valores de IncidentKind del contexto
+# safety), para escribirlo en los avisos.
+INCIDENT_LABELS = {
+    "SOS": "Alerta SOS",
+    "TRAFFIC": "Tráfico",
+    "MECHANICAL": "Falla mecánica",
+    "PASSENGER": "Problema con un pasajero",
+    "ACCIDENT": "Accidente",
+    "WEATHER": "Clima",
+}
+
+# Cómo se nombra a quien reportó en el aviso a la central (valores de Role).
+REPORTER_LABELS = {"DRIVER": "El conductor", "STUDENT": "Un estudiante"}
+
+
+def _incident_label(kind: str) -> str:
+    """Nombre legible del tipo de incidencia (si llega uno nuevo, se usa tal cual)."""
+    return INCIDENT_LABELS.get(kind, kind)
 
 
 class NotificationService:
@@ -22,6 +48,7 @@ class NotificationService:
         routes: RouteNames | None = None,
         devices: PushDeviceRepository | None = None,
         push: PushGateway | None = None,
+        admins: AdminAccounts | None = None,
     ) -> None:
         self._notifications = notifications
         self._uow = uow
@@ -31,6 +58,8 @@ class NotificationService:
         # avisos funciona sin ellos (por ejemplo, en los endpoints que solo leen).
         self._devices = devices
         self._push = push
+        # Administradores que reciben los avisos de incidencias y SOS.
+        self._admins = admins
 
     # ---- Bandeja del usuario ----
     def inbox(self, user_id: UUID, unread_only: bool = False, limit: int = 50) -> list[Notification]:
@@ -65,7 +94,7 @@ class NotificationService:
             NotificationKind.TRIP_ASSIGNED,
             "Tienes un viaje asignado",
             f"Ruta {self._route(route_id)}, salida {_hhmm(departure)}.",
-            trip_id,
+            {"trip_id": str(trip_id)},
         )
 
     def notify_seat_reserved(self, student_id: UUID, trip_id: UUID, route_id: UUID, departure: datetime) -> None:
@@ -74,7 +103,7 @@ class NotificationService:
             NotificationKind.SEAT_RESERVED,
             "Reserva confirmada",
             f"Tu asiento en la ruta {self._route(route_id)} está reservado para {_hhmm(departure)}.",
-            trip_id,
+            {"trip_id": str(trip_id)},
         )
 
     def notify_trip_started(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID) -> None:
@@ -83,7 +112,7 @@ class NotificationService:
             NotificationKind.TRIP_STARTED,
             "Tu bus ya salió",
             f"El viaje de la ruta {self._route(route_id)} empezó. Sigue su ubicación en el mapa.",
-            trip_id,
+            {"trip_id": str(trip_id)},
         )
 
     def notify_trip_cancelled(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID, reason: str) -> None:
@@ -92,7 +121,7 @@ class NotificationService:
             NotificationKind.TRIP_CANCELLED,
             "Viaje cancelado",
             f"El viaje de la ruta {self._route(route_id)} se canceló: {reason}",
-            trip_id,
+            {"trip_id": str(trip_id)},
         )
 
     def notify_missed_trip(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID) -> None:
@@ -101,26 +130,79 @@ class NotificationService:
             NotificationKind.TRIP_MISSED,
             "No abordaste tu viaje",
             f"Tenías una reserva en la ruta {self._route(route_id)} y no se registró tu abordaje.",
-            trip_id,
+            {"trip_id": str(trip_id)},
         )
+
+    # ---- Reacciones a eventos de seguridad (incidencias y SOS) ----
+    def notify_incident_reported(
+        self, incident_id: UUID, kind: str, reporter_role: str, route_id: UUID | None, trip_id: UUID | None
+    ) -> None:
+        """Avisa a la central (todos los administradores activos) que llegó una incidencia."""
+        where = f" en la ruta {self._route(route_id)}" if route_id else ""
+        who = REPORTER_LABELS.get(reporter_role, "Un usuario")
+        if kind == "SOS":
+            title = "Alerta SOS"
+            body = f"{who} pidió ayuda{where}. Revisa su ubicación y comunícate de inmediato."
+        else:
+            title = f"Nueva incidencia: {_incident_label(kind)}"
+            body = f"{who} reportó una incidencia{where}."
+        self._send(self._admin_ids(), NotificationKind.SAFETY_ALERT, title, body, _incident_data(incident_id, trip_id))
+
+    def notify_incident_cancelled(self, incident_id: UUID, kind: str) -> None:
+        """Avisa a la central que quien reportó canceló la incidencia (ya no hace falta atenderla)."""
+        self._send(
+            self._admin_ids(),
+            NotificationKind.SAFETY_ALERT,
+            f"{_incident_label(kind)} cancelada",
+            "Quien la reportó indicó que ya no necesita ayuda.",
+            _incident_data(incident_id),
+        )
+
+    def notify_incident_acknowledged(self, reporter_id: UUID, incident_id: UUID, kind: str) -> None:
+        """Avisa a quien reportó que la central ya está atendiendo su incidencia."""
+        what = "tu alerta SOS" if kind == "SOS" else "tu reporte"
+        self._send(
+            [reporter_id],
+            NotificationKind.INCIDENT_UPDATE,
+            "La central te está atendiendo",
+            f"La central de transporte UCE recibió {what} y está actuando.",
+            _incident_data(incident_id),
+        )
+
+    def notify_incident_resolved(self, reporter_id: UUID, incident_id: UUID, kind: str, note: str) -> None:
+        """Avisa a quien reportó que la central cerró su incidencia, con la nota de cierre."""
+        self._send(
+            [reporter_id],
+            NotificationKind.INCIDENT_UPDATE,
+            f"{_incident_label(kind)} cerrada",
+            f"La central cerró tu reporte: {note}",
+            _incident_data(incident_id),
+        )
+
+    def _admin_ids(self) -> list[UUID]:
+        """Administradores activos; lista vacía si no se configuró el adaptador."""
+        return self._admins.active_admin_ids() if self._admins else []
 
     def _route(self, route_id: UUID) -> str:
         name = self._routes.name_of(route_id) if self._routes else None
         return name or "asignada"
 
-    def _send(self, recipients: Iterable[UUID], kind: NotificationKind, title: str, body: str, trip_id: UUID) -> None:
+    def _send(
+        self, recipients: Iterable[UUID], kind: NotificationKind, title: str, body: str, data: dict[str, str]
+    ) -> None:
+        """Guarda el aviso en la bandeja de cada destinatario y lo envía por push.
+
+        ``data`` son los ids que la app usa al tocar el aviso (``trip_id``, ``incident_id``).
+        """
         unique = list(dict.fromkeys(recipients))
         if not unique:
             return
         self._notifications.add_many(
-            [
-                Notification(recipient_id=r, kind=kind, title=title, body=body, data={"trip_id": str(trip_id)})
-                for r in unique
-            ]
+            [Notification(recipient_id=r, kind=kind, title=title, body=body, data=dict(data)) for r in unique]
         )
         self._uow.commit()
         # El aviso ya quedó guardado; ahora se avisa también al teléfono.
-        self._push_to_phones(unique, title, body, {"trip_id": str(trip_id), "kind": kind.value})
+        self._push_to_phones(unique, title, body, {**data, "kind": kind.value})
 
     def _push_to_phones(self, recipients: list[UUID], title: str, body: str, data: dict[str, str]) -> None:
         """Envía la notificación push a todos los teléfonos registrados de los destinatarios."""
@@ -133,6 +215,14 @@ class NotificationService:
             for token in tokens_by_user.get(user_id, [])
         ]
         self._push.push(messages)
+
+
+def _incident_data(incident_id: UUID, trip_id: UUID | None = None) -> dict[str, str]:
+    """Datos del aviso de una incidencia: la app abre su detalle con ``incident_id``."""
+    data = {"incident_id": str(incident_id)}
+    if trip_id:
+        data["trip_id"] = str(trip_id)
+    return data
 
 
 class PushDeviceService:
