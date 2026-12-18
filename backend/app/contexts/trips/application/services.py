@@ -140,6 +140,22 @@ class TripService:
             raise BusinessRuleViolation(reserved_elsewhere) from None
         return reservation
 
+    def board_with_code(self, actor: TokenClaims, trip_id: UUID, code_or_qr: str) -> tuple[Trip, Reservation]:
+        """El conductor asignado valida un boleto con el QR escaneado o el código de 6 dígitos.
+
+        Devuelve el viaje (para mostrar "10/30 a bordo") y la reserva validada.
+        """
+        trip = self._get(trip_id, for_update=True)
+        self._ensure_assigned_driver(actor, trip)
+        reservation = trip.board_with_code(code_or_qr)
+        self._save(trip)
+        return trip, reservation
+
+    def ticket(self, student_id: UUID, trip_id: UUID) -> tuple[Trip, Reservation]:
+        """Boleto del estudiante en un viaje: asiento, parada y código para el QR."""
+        trip = self._get(trip_id)
+        return trip, trip.ticket_of(student_id)
+
     def alight(self, actor: TokenClaims, trip_id: UUID, student_id: UUID) -> Trip:
         trip = self._get(trip_id, for_update=True)
         self._ensure_student_self_or_driver(actor, trip, student_id)
