@@ -16,6 +16,7 @@ from app.contexts.notifications.infrastructure.adapters import (
     IdentityAdminAccounts,
     RidersRouteFollowers,
     TransitRouteNames,
+    TransitStopNames,
 )
 from app.contexts.notifications.infrastructure.repository import (
     SqlAlchemyNotificationRepository,
@@ -35,7 +36,11 @@ from app.contexts.safety.domain.events import (
     IncidentReported,
     IncidentResolved,
 )
+from app.contexts.tracking.application.services import ArrivalWatcher
+from app.contexts.tracking.domain.events import BusApproachingStop, PositionRecorded
+from app.contexts.tracking.infrastructure.adapters import TransitStopLocator, TripsDirectoryAdapter
 from app.contexts.tracking.infrastructure.live_hub import LiveTripHub
+from app.contexts.tracking.infrastructure.repository import SqlAlchemyArrivalAlertRepository
 from app.contexts.trips.domain.events import (
     PassengerBoarded,
     SeatReserved,
@@ -80,6 +85,8 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
                 admins=IdentityAdminAccounts(session),
                 # Seguidores de cada ruta: reciben el aviso de salida.
                 followers=RidersRouteFollowers(session),
+                # Nombres de las paradas para el aviso de llegada.
+                stops=TransitStopNames(session),
             )
             action(service)
 
@@ -137,6 +144,26 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
         IncidentResolved,
         lambda e: with_notifications(
             lambda s: s.notify_incident_resolved(e.reporter_id, e.incident_id, e.kind, e.note)
+        ),
+    )
+
+    # ---- Bus por llegar a la parada ----
+    def on_position(event: PositionRecorded) -> None:
+        """Con cada posición del bus revisa si está a 5 minutos de algún estudiante que espera."""
+        with scope() as (session, uow):
+            ArrivalWatcher(
+                SqlAlchemyArrivalAlertRepository(session),
+                TripsDirectoryAdapter(session),
+                TransitStopLocator(session),
+                uow,
+            ).check(event)
+
+    bus.subscribe(PositionRecorded, on_position)
+    # El aviso de llegada se guarda en la bandeja del estudiante y se envía por push.
+    bus.subscribe(
+        BusApproachingStop,
+        lambda e: with_notifications(
+            lambda s: s.notify_bus_approaching(e.student_id, e.trip_id, e.route_id, e.stop_id, e.eta_seconds)
         ),
     )
 
