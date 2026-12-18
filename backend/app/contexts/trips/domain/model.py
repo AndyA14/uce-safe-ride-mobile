@@ -4,6 +4,8 @@ from enum import StrEnum
 from uuid import UUID
 
 from app.contexts.trips.domain.events import (
+    BusStatusChanged,
+    DriverAnnounced,
     PassengerAlighted,
     PassengerBoarded,
     ReservationCancelled,
@@ -21,6 +23,44 @@ from app.shared.domain.time import as_utc, utc_now
 EARLY_START_WINDOW = timedelta(minutes=60)
 # Margen para programar un viaje "ahora mismo".
 SCHEDULING_GRACE = timedelta(minutes=5)
+# Tiempo mínimo entre dos avisos iguales del conductor (evita mandar el mismo aviso varias
+# veces seguidas por tocar el botón de nuevo).
+ANNOUNCEMENT_COOLDOWN = timedelta(minutes=2)
+# Retraso máximo que se puede anunciar, en minutos.
+MAX_DELAY_MINUTES = 120
+# Largo máximo del motivo de un retraso ("Choque en Av. América").
+MAX_DELAY_REASON_LENGTH = 140
+
+
+class BusStatus(StrEnum):
+    """Estado del bus que el conductor marca en la pantalla "Estado y avisos".
+
+    Lo ven los estudiantes en el mapa (canal en vivo y detalle del viaje).
+    """
+
+    # A punto de salir de la terminal (se puede marcar antes de iniciar el viaje).
+    DEPARTING = "DEPARTING"
+    # Recorriendo la ruta.
+    ON_ROUTE = "ON_ROUTE"
+    # Quedan pocos asientos.
+    ALMOST_FULL = "ALMOST_FULL"
+    # Sin asientos libres.
+    FULL = "FULL"
+    # Llegó a la UCE.
+    AT_UCE = "AT_UCE"
+
+
+class AnnouncementKind(StrEnum):
+    """Avisos rápidos del conductor a los estudiantes de la ruta."""
+
+    # "Salida en 5 minutos".
+    DEPARTING_SOON = "DEPARTING_SOON"
+    # "Retraso por tráfico" (con minutos estimados y motivo).
+    DELAYED = "DELAYED"
+    # "Llegué a la UCE".
+    ARRIVED_UCE = "ARRIVED_UCE"
+    # "Último viaje de la noche".
+    LAST_TRIP = "LAST_TRIP"
 
 
 class TripStatus(StrEnum):
@@ -76,6 +116,12 @@ class Trip(AggregateRoot):
     cancel_reason: str | None = None
     reservations: list[Reservation] = field(default_factory=list)
     created_at: datetime = field(default_factory=utc_now)
+    # Estado del bus que marcó el conductor y cuándo (nulo hasta que marque uno).
+    bus_status: BusStatus | None = None
+    bus_status_at: datetime | None = None
+    # Último aviso que envió el conductor y cuándo (para no repetirlo seguido).
+    last_announcement: AnnouncementKind | None = None
+    last_announcement_at: datetime | None = None
 
     # ---------- Creación ----------
     @classmethod
@@ -285,6 +331,72 @@ class Trip(AggregateRoot):
                 route_id=self.route_id,
                 reason=reason,
                 affected_students=tuple(affected),
+            )
+        )
+
+    # ---------- Estado del bus y avisos del conductor ----------
+    def update_bus_status(self, status: BusStatus, now: datetime | None = None) -> None:
+        """El conductor marca el estado del bus.
+
+        Antes de iniciar el viaje solo tiene sentido "Saliendo"; el resto se marca en ruta.
+        """
+        if self.status == TripStatus.SCHEDULED:
+            if status != BusStatus.DEPARTING:
+                raise BusinessRuleViolation("Antes de iniciar el viaje solo puedes marcar que estás saliendo")
+        else:
+            self._ensure_status((TripStatus.IN_PROGRESS,), "cambiar el estado del bus")
+        self.bus_status = status
+        self.bus_status_at = now or utc_now()
+        # Lo difunde el canal en vivo del viaje.
+        self.record(BusStatusChanged(trip_id=self.id, status=status.value))
+
+    def announce(
+        self,
+        kind: AnnouncementKind,
+        delay_minutes: int | None = None,
+        reason: str | None = None,
+        now: datetime | None = None,
+    ) -> None:
+        """El conductor envía un aviso a los estudiantes de la ruta.
+
+        - "Salida en 5 minutos" solo antes de iniciar el viaje.
+        - "Llegué a la UCE" solo con el viaje en curso.
+        - "Retraso" necesita los minutos estimados (1 a 120).
+        - El mismo aviso no se puede repetir antes de 2 minutos.
+        """
+        now = now or utc_now()
+        if kind == AnnouncementKind.DEPARTING_SOON:
+            self._ensure_status((TripStatus.SCHEDULED,), "avisar la salida")
+        elif kind == AnnouncementKind.ARRIVED_UCE:
+            self._ensure_status((TripStatus.IN_PROGRESS,), "avisar la llegada")
+        else:
+            self._ensure_status(OPEN_STATUSES, "enviar avisos")
+        if kind == AnnouncementKind.DELAYED:
+            if delay_minutes is None or not 1 <= delay_minutes <= MAX_DELAY_MINUTES:
+                raise InvalidValue(f"Indica los minutos de retraso (1 a {MAX_DELAY_MINUTES})")
+            reason = (reason or "").strip() or None
+            if reason and len(reason) > MAX_DELAY_REASON_LENGTH:
+                raise InvalidValue(f"El motivo admite hasta {MAX_DELAY_REASON_LENGTH} caracteres")
+        else:
+            # Los minutos y el motivo solo aplican a los retrasos.
+            delay_minutes, reason = None, None
+        if (
+            self.last_announcement == kind
+            and self.last_announcement_at is not None
+            and now - self.last_announcement_at < ANNOUNCEMENT_COOLDOWN
+        ):
+            raise BusinessRuleViolation("Ya enviaste este aviso hace un momento")
+        self.last_announcement = kind
+        self.last_announcement_at = now
+        passengers = tuple(r.student_id for r in self.reservations if r.occupies_seat)
+        self.record(
+            DriverAnnounced(
+                trip_id=self.id,
+                route_id=self.route_id,
+                kind=kind.value,
+                delay_minutes=delay_minutes,
+                reason=reason,
+                passengers=passengers,
             )
         )
 

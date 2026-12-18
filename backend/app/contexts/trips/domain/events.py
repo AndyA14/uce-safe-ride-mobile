@@ -66,3 +66,27 @@ class TripCancelled(DomainEvent):
     route_id: UUID
     reason: str
     affected_students: tuple[UUID, ...] = field(default_factory=tuple)
+
+
+@dataclass(frozen=True, kw_only=True)
+class BusStatusChanged(DomainEvent):
+    """El conductor cambió el estado del bus (Saliendo, En ruta, Casi lleno, Lleno, En la UCE)."""
+
+    trip_id: UUID
+    # Valor de BusStatus (se guarda como texto para no importar el modelo aquí).
+    status: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class DriverAnnounced(DomainEvent):
+    """El conductor envió un aviso a los estudiantes de la ruta ("Salida en 5 minutos"...)."""
+
+    trip_id: UUID
+    route_id: UUID
+    # Valor de AnnouncementKind.
+    kind: str
+    # Solo en retrasos: minutos estimados y motivo opcional.
+    delay_minutes: int | None = None
+    reason: str | None = None
+    # Estudiantes con reserva activa (esperando o a bordo) en el momento del aviso.
+    passengers: tuple[UUID, ...] = field(default_factory=tuple)
