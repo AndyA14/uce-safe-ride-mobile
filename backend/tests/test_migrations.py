@@ -180,3 +180,63 @@ def test_active_reservation_index_keeps_only_the_latest_duplicate(database: Data
     with database.engine.connect() as connection:
         status = dict(connection.execute(select(reservations.c.id, reservations.c.status)).all())
     assert status == {old_reservation: "NO_SHOW", new_reservation: "RESERVED"}
+
+
+def test_existing_active_reservations_get_seat_and_code(database: Database) -> None:
+    """La migración 0007 da asiento y código a las reservas activas que ya existían.
+
+    Los asientos se numeran por orden de reserva dentro de cada viaje; las reservas ya
+    cerradas quedan sin asiento ni código.
+    """
+    with database.engine.begin() as connection:
+        command.upgrade(alembic_config(connection), "0006")
+
+    trips = Base.metadata.tables["trips_trips"]
+    reservations = Base.metadata.tables["trips_reservations"]
+    now = datetime.now(UTC)
+    trip_id = uuid4()
+    first, second, cancelled = uuid4(), uuid4(), uuid4()
+    with database.engine.begin() as connection:
+        connection.execute(
+            trips.insert().values(
+                id=trip_id,
+                route_id=uuid4(),
+                driver_id=uuid4(),
+                vehicle_id=uuid4(),
+                capacity=10,
+                scheduled_departure=now + timedelta(hours=1),
+                status="SCHEDULED",
+                created_at=now,
+            )
+        )
+        for reservation_id, status, minutes_ago in (
+            (first, "RESERVED", 30),
+            (second, "BOARDED", 10),
+            (cancelled, "CANCELLED", 20),
+        ):
+            connection.execute(
+                reservations.insert().values(
+                    id=reservation_id,
+                    trip_id=trip_id,
+                    student_id=uuid4(),
+                    status=status,
+                    reserved_at=now - timedelta(minutes=minutes_ago),
+                )
+            )
+
+    database.migrate()
+
+    with database.engine.connect() as connection:
+        rows = {
+            r.id: (r.seat_number, r.boarding_code)
+            for r in connection.execute(
+                select(reservations.c.id, reservations.c.seat_number, reservations.c.boarding_code)
+            )
+        }
+    assert rows[first][0] == 1
+    assert rows[second][0] == 2
+    assert rows[cancelled] == (None, None)
+    for reservation_id in (first, second):
+        code = rows[reservation_id][1]
+        assert code is not None and len(code) == 6 and code.isdigit()
+    assert rows[first][1] != rows[second][1]
