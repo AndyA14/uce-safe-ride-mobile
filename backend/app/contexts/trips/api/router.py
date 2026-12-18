@@ -6,6 +6,8 @@ from fastapi import APIRouter, Query, status
 
 from app.contexts.trips.api.dependencies import TripServiceDep
 from app.contexts.trips.api.schemas import (
+    AnnouncementIn,
+    BusStatusIn,
     CancelTripIn,
     MyTripOut,
     ReservationOut,
@@ -124,6 +126,26 @@ def complete_trip(trip_id: UUID, user: CurrentUser, service: TripServiceDep):
 @router.post("/{trip_id}/cancel", response_model=TripDetailOut)
 def cancel_trip(trip_id: UUID, payload: CancelTripIn, user: CurrentUser, service: TripServiceDep):
     return TripDetailOut.from_domain(service.cancel(user, trip_id, payload.reason))
+
+
+@router.put("/{trip_id}/bus-status", response_model=TripDetailOut)
+def update_bus_status(trip_id: UUID, payload: BusStatusIn, user: DriverUser, service: TripServiceDep):
+    """El conductor marca el estado del bus (Saliendo, En ruta, Casi lleno, Lleno, En la UCE).
+
+    Los estudiantes conectados al canal en vivo reciben ``{"type": "bus_status", ...}``.
+    """
+    return TripDetailOut.from_domain(service.update_bus_status(user, trip_id, payload.status))
+
+
+@router.post("/{trip_id}/announcements", response_model=TripDetailOut)
+def announce(trip_id: UUID, payload: AnnouncementIn, user: DriverUser, service: TripServiceDep):
+    """El conductor avisa a los estudiantes con reserva y a quienes siguen la ruta.
+
+    ``DEPARTING_SOON`` (antes de iniciar), ``DELAYED`` (con ``delay_minutes``),
+    ``ARRIVED_UCE`` (en curso) y ``LAST_TRIP``. El mismo aviso no se repite antes de 2 minutos.
+    """
+    trip = service.announce(user, trip_id, payload.kind, payload.delay_minutes, payload.reason)
+    return TripDetailOut.from_domain(trip)
 
 
 @router.post("/{trip_id}/passengers/{student_id}/board", response_model=ReservationOut)

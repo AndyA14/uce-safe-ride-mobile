@@ -14,7 +14,9 @@ from app.contexts.notifications.application.services import NotificationService
 from app.contexts.notifications.infrastructure.adapters import (
     FleetDriverAccounts,
     IdentityAdminAccounts,
+    RidersRouteFollowers,
     TransitRouteNames,
+    TransitStopNames,
 )
 from app.contexts.notifications.infrastructure.repository import (
     SqlAlchemyNotificationRepository,
@@ -34,8 +36,14 @@ from app.contexts.safety.domain.events import (
     IncidentReported,
     IncidentResolved,
 )
+from app.contexts.tracking.application.services import ArrivalWatcher
+from app.contexts.tracking.domain.events import BusApproachingStop, PositionRecorded
+from app.contexts.tracking.infrastructure.adapters import TransitStopLocator, TripsDirectoryAdapter
 from app.contexts.tracking.infrastructure.live_hub import LiveTripHub
+from app.contexts.tracking.infrastructure.repository import SqlAlchemyArrivalAlertRepository
 from app.contexts.trips.domain.events import (
+    BusStatusChanged,
+    DriverAnnounced,
     PassengerBoarded,
     SeatReserved,
     TripCancelled,
@@ -77,6 +85,10 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
                 push=push,
                 # Administradores activos: reciben los avisos de incidencias y SOS.
                 admins=IdentityAdminAccounts(session),
+                # Seguidores de cada ruta: reciben el aviso de salida.
+                followers=RidersRouteFollowers(session),
+                # Nombres de las paradas para el aviso de llegada.
+                stops=TransitStopNames(session),
             )
             action(service)
 
@@ -95,6 +107,11 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
         TripStarted,
         lambda e: with_notifications(lambda s: s.notify_trip_started(e.waiting_students, e.trip_id, e.route_id)),
     )
+    # La misma salida, para quienes tienen la ruta en favoritas y no reservaron.
+    bus.subscribe(
+        TripStarted,
+        lambda e: with_notifications(lambda s: s.notify_route_departed(e.trip_id, e.route_id, e.waiting_students)),
+    )
     bus.subscribe(
         TripCancelled,
         lambda e: with_notifications(
@@ -104,6 +121,16 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
     bus.subscribe(
         TripCompleted,
         lambda e: with_notifications(lambda s: s.notify_missed_trip(e.no_show_students, e.trip_id, e.route_id)),
+    )
+
+    # Avisos del conductor: a quienes tienen reserva y a quienes siguen la ruta.
+    bus.subscribe(
+        DriverAnnounced,
+        lambda e: with_notifications(
+            lambda s: s.notify_driver_announcement(
+                e.trip_id, e.route_id, e.kind, e.passengers, e.delay_minutes, e.reason
+            )
+        ),
     )
 
     # ---- Incidencias y alertas SOS ----
@@ -132,6 +159,26 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
         ),
     )
 
+    # ---- Bus por llegar a la parada ----
+    def on_position(event: PositionRecorded) -> None:
+        """Con cada posición del bus revisa si está a 5 minutos de algún estudiante que espera."""
+        with scope() as (session, uow):
+            ArrivalWatcher(
+                SqlAlchemyArrivalAlertRepository(session),
+                TripsDirectoryAdapter(session),
+                TransitStopLocator(session),
+                uow,
+            ).check(event)
+
+    bus.subscribe(PositionRecorded, on_position)
+    # El aviso de llegada se guarda en la bandeja del estudiante y se envía por push.
+    bus.subscribe(
+        BusApproachingStop,
+        lambda e: with_notifications(
+            lambda s: s.notify_bus_approaching(e.student_id, e.trip_id, e.route_id, e.stop_id, e.eta_seconds)
+        ),
+    )
+
     # ---- Estadísticas del estudiante ----
     def on_boarded(event: PassengerBoarded) -> None:
         with scope() as (session, uow):
@@ -157,3 +204,32 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
     bus.subscribe(TripStarted, lambda e: status_message(e, "IN_PROGRESS"))
     bus.subscribe(TripCompleted, lambda e: status_message(e, "COMPLETED"))
     bus.subscribe(TripCancelled, lambda e: status_message(e, "CANCELLED"))
+
+    # Estado del bus marcado por el conductor ("Lleno", "En la UCE"...).
+    bus.subscribe(
+        BusStatusChanged,
+        lambda e: hub.publish_threadsafe(
+            e.trip_id,
+            {
+                "type": "bus_status",
+                "data": {"trip_id": str(e.trip_id), "status": e.status, "at": e.occurred_at.isoformat()},
+            },
+        ),
+    )
+    # Aviso del conductor, también en el mapa de quien sigue el viaje en vivo.
+    bus.subscribe(
+        DriverAnnounced,
+        lambda e: hub.publish_threadsafe(
+            e.trip_id,
+            {
+                "type": "announcement",
+                "data": {
+                    "trip_id": str(e.trip_id),
+                    "kind": e.kind,
+                    "delay_minutes": e.delay_minutes,
+                    "reason": e.reason,
+                    "at": e.occurred_at.isoformat(),
+                },
+            },
+        ),
+    )

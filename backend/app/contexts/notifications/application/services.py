@@ -7,7 +7,9 @@ from app.contexts.notifications.application.ports import (
     DriverAccounts,
     PushGateway,
     PushMessage,
+    RouteFollowers,
     RouteNames,
+    StopNames,
 )
 from app.contexts.notifications.domain.model import DevicePlatform, Notification, NotificationKind, PushDevice
 from app.contexts.notifications.domain.repository import NotificationRepository, PushDeviceRepository
@@ -49,6 +51,8 @@ class NotificationService:
         devices: PushDeviceRepository | None = None,
         push: PushGateway | None = None,
         admins: AdminAccounts | None = None,
+        followers: RouteFollowers | None = None,
+        stops: StopNames | None = None,
     ) -> None:
         self._notifications = notifications
         self._uow = uow
@@ -60,6 +64,10 @@ class NotificationService:
         self._push = push
         # Administradores que reciben los avisos de incidencias y SOS.
         self._admins = admins
+        # Estudiantes que siguen cada ruta (favoritas): reciben los avisos de salida.
+        self._followers = followers
+        # Nombres de las paradas, para "llega a La Prensa".
+        self._stops = stops
 
     # ---- Bandeja del usuario ----
     def inbox(self, user_id: UUID, unread_only: bool = False, limit: int = 50) -> list[Notification]:
@@ -113,6 +121,76 @@ class NotificationService:
             "Tu bus ya salió",
             f"El viaje de la ruta {self._route(route_id)} empezó. Sigue su ubicación en el mapa.",
             {"trip_id": str(trip_id)},
+        )
+
+    def notify_route_departed(self, trip_id: UUID, route_id: UUID, already_notified: Iterable[UUID] = ()) -> None:
+        """Avisa a quienes tienen la ruta en favoritas que salió un bus.
+
+        ``already_notified`` son los estudiantes con reserva en el viaje: ya recibieron
+        "Tu bus ya salió" y no se les manda un segundo aviso.
+        """
+        if self._followers is None:
+            return
+        skip = set(already_notified)
+        recipients = [user_id for user_id in self._followers.of_route(route_id) if user_id not in skip]
+        self._send(
+            recipients,
+            NotificationKind.ROUTE_DEPARTED,
+            f"Salió la ruta {self._route(route_id)}",
+            "Un bus de tu ruta favorita está en camino. Sigue su ubicación en el mapa.",
+            {"trip_id": str(trip_id), "route_id": str(route_id)},
+        )
+
+    def notify_bus_approaching(
+        self, student_id: UUID, trip_id: UUID, route_id: UUID, stop_id: UUID, eta_seconds: int
+    ) -> None:
+        """Avisa al estudiante que su bus está por llegar a su parada."""
+        # Se redondea hacia arriba y como mínimo 1 minuto ("en 0 min" no tiene sentido).
+        minutes = max(1, -(-eta_seconds // 60))
+        stop = self._stops.name_of(stop_id) if self._stops else None
+        where = f"a {stop}" if stop else "a tu parada"
+        self._send(
+            [student_id],
+            NotificationKind.BUS_APPROACHING,
+            f"Tu bus está a {minutes} min",
+            f"El bus de la ruta {self._route(route_id)} llega {where} en unos {minutes} min. Acércate a la parada.",
+            {"trip_id": str(trip_id), "stop_id": str(stop_id)},
+        )
+
+    def notify_driver_announcement(
+        self,
+        trip_id: UUID,
+        route_id: UUID,
+        kind: str,
+        passengers: Iterable[UUID],
+        delay_minutes: int | None = None,
+        reason: str | None = None,
+    ) -> None:
+        """Reenvía el aviso del conductor a quienes tienen reserva y a quienes siguen la ruta.
+
+        ``kind`` es un valor de AnnouncementKind (contexto trips).
+        """
+        route = self._route(route_id)
+        if kind == "DEPARTING_SOON":
+            title, body = "Tu bus sale en 5 minutos", f"El bus de la ruta {route} está por salir. Ve a tu parada."
+        elif kind == "DELAYED":
+            title = f"Retraso en la ruta {route}"
+            body = f"El bus va con unos {delay_minutes} min de retraso" + (f": {reason}." if reason else ".")
+        elif kind == "ARRIVED_UCE":
+            title, body = "El bus llegó a la UCE", f"El bus de la ruta {route} llegó a la UCE."
+        elif kind == "LAST_TRIP":
+            title, body = "Último viaje de la noche", f"Este es el último bus de la ruta {route} por hoy."
+        else:
+            # Un tipo nuevo que todavía no tiene texto propio no se envía con un mensaje genérico.
+            return
+        followers = self._followers.of_route(route_id) if self._followers else []
+        # Primero los pasajeros del viaje y luego los seguidores; _send quita los repetidos.
+        self._send(
+            [*passengers, *followers],
+            NotificationKind.DRIVER_ANNOUNCEMENT,
+            title,
+            body,
+            {"trip_id": str(trip_id), "route_id": str(route_id), "announcement": kind},
         )
 
     def notify_trip_cancelled(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID, reason: str) -> None:

@@ -28,6 +28,12 @@ class TripRecord(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancel_reason: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Estado del bus que marcó el conductor (BusStatus) y cuándo.
+    bus_status: Mapped[str | None] = mapped_column(String(20))
+    bus_status_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Último aviso del conductor (AnnouncementKind) y cuándo; sirve para no repetirlo seguido.
+    last_announcement: Mapped[str | None] = mapped_column(String(20))
+    last_announcement_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     reservations: Mapped[list["ReservationRecord"]] = relationship(
         cascade="all, delete-orphan", order_by="ReservationRecord.reserved_at", lazy="selectin"

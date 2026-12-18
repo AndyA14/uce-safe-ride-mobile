@@ -4,6 +4,10 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, Field
 
 from app.contexts.trips.domain.model import (
+    MAX_DELAY_MINUTES,
+    MAX_DELAY_REASON_LENGTH,
+    AnnouncementKind,
+    BusStatus,
     Reservation,
     ReservationStatus,
     Trip,
@@ -25,6 +29,22 @@ class ReserveIn(BaseModel):
 
 class CancelTripIn(BaseModel):
     reason: str = Field(min_length=3, max_length=255)
+
+
+class BusStatusIn(BaseModel):
+    """Estado del bus elegido en la pantalla "Estado y avisos" del conductor."""
+
+    status: BusStatus
+
+
+class AnnouncementIn(BaseModel):
+    """Aviso rápido del conductor a los estudiantes de la ruta."""
+
+    kind: AnnouncementKind
+    # Solo para DELAYED: minutos estimados de retraso.
+    delay_minutes: int | None = Field(default=None, ge=1, le=MAX_DELAY_MINUTES)
+    # Solo para DELAYED: motivo opcional ("Choque en Av. América").
+    reason: str | None = Field(default=None, max_length=MAX_DELAY_REASON_LENGTH)
 
 
 class ReservationOut(BaseModel):
@@ -63,6 +83,9 @@ class TripOut(BaseModel):
     occupied_seats: int
     available_seats: int
     boarded_count: int
+    # Estado del bus que marcó el conductor (nulo si todavía no marcó ninguno) y cuándo.
+    bus_status: BusStatus | None
+    bus_status_at: datetime | None
 
     @classmethod
     def from_domain(cls, t: Trip) -> "TripOut":
@@ -80,6 +103,8 @@ class TripOut(BaseModel):
             occupied_seats=t.occupied_seats,
             available_seats=t.available_seats,
             boarded_count=t.boarded_count,
+            bus_status=t.bus_status,
+            bus_status_at=t.bus_status_at,
         )
 
 
