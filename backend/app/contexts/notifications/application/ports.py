@@ -17,6 +17,15 @@ class RouteNames(Protocol):
     def name_of(self, route_id: UUID) -> str | None: ...
 
 
+class AdminAccounts(Protocol):
+    """Cuentas de la central de transporte (administradores activos, contexto identity).
+
+    Reciben los avisos de incidencias y alertas SOS.
+    """
+
+    def active_admin_ids(self) -> list[UUID]: ...
+
+
 @dataclass(frozen=True, kw_only=True)
 class PushMessage:
     """Notificación push para un teléfono concreto (lo que se entrega a Expo)."""

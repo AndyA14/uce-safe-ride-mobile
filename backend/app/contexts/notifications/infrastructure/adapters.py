@@ -3,7 +3,9 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.contexts.fleet.infrastructure.repository import SqlAlchemyDriverRepository
+from app.contexts.identity.infrastructure.repository import SqlAlchemyUserRepository
 from app.contexts.transit.infrastructure.repository import SqlAlchemyRouteRepository
+from app.shared.domain.roles import Role
 
 
 class FleetDriverAccounts:
@@ -22,3 +24,14 @@ class TransitRouteNames:
     def name_of(self, route_id: UUID) -> str | None:
         route = self._routes.get(route_id)
         return route.name if route else None
+
+
+class IdentityAdminAccounts:
+    """Lee de identity los administradores activos (la central de transporte)."""
+
+    def __init__(self, session: Session) -> None:
+        self._users = SqlAlchemyUserRepository(session)
+
+    def active_admin_ids(self) -> list[UUID]:
+        # Las cuentas desactivadas no reciben avisos.
+        return [user.id for user in self._users.list(Role.ADMIN) if user.is_active]

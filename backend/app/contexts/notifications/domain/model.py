@@ -15,6 +15,10 @@ class NotificationKind(StrEnum):
     TRIP_STARTED = "TRIP_STARTED"
     TRIP_CANCELLED = "TRIP_CANCELLED"
     TRIP_MISSED = "TRIP_MISSED"
+    # Para la central (administradores): llegó una incidencia o un SOS, o se canceló.
+    SAFETY_ALERT = "SAFETY_ALERT"
+    # Para quien reportó: la central atendió o cerró su incidencia.
+    INCIDENT_UPDATE = "INCIDENT_UPDATE"
     GENERAL = "GENERAL"
 
 

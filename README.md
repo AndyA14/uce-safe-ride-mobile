@@ -21,7 +21,8 @@ Plataforma de movilidad segura para la comunidad de la Universidad Central del E
 | `trips` | Ciclo de vida de los viajes (programación, reservas, abordaje, finalización). |
 | `tracking` | Posiciones en tiempo real y ETA. |
 | `devices` | Registro de dispositivos IoT e ingesta de telemetría. |
-| `notifications` | Bandeja de avisos a los usuarios (push pendiente). |
+| `notifications` | Bandeja de avisos a los usuarios y notificaciones push con Expo. |
+| `safety` | Incidencias del viaje y alertas SOS que atiende la central de transporte. |
 
 Cada contexto sigue la misma estructura en capas:
 

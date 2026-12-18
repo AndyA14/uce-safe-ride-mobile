@@ -92,7 +92,8 @@ Reglas que sigue el código:
 | `tracking` | `PositionReport` | Posiciones GPS del celular del conductor o del sensor, historial, ETA a una parada y canal WebSocket en vivo. |
 | `devices` | `Device` | Dispositivos IoT por bus con clave propia (guardada como hash) e ingesta de ubicación. |
 | `riders` | `RiderProfile` | Perfil del estudiante: rutas favoritas, trayectos personales y rutas más usadas. |
-| `notifications` | `Notification`, `PushDevice` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, viaje cancelado, viaje perdido) y notificaciones push a los teléfonos con Expo. |
+| `notifications` | `Notification`, `PushDevice` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, viaje cancelado, viaje perdido, incidencias) y notificaciones push a los teléfonos con Expo. |
+| `safety` | `Incident` | Incidencias del viaje (tráfico, falla mecánica, pasajero, accidente, clima) y alertas SOS que atiende la central de transporte. |
 
 ### Roles
 - **STUDENT**: se registra solo, con correo `@uce.edu.ec`. Reserva, aborda, sigue el bus y gestiona su perfil.
@@ -106,6 +107,7 @@ Reglas que sigue el código:
 - Un conductor o bus no puede tener dos viajes con menos de 45 minutos de diferencia.
 - Un conductor con la licencia vencida no puede conectarse ni iniciar viajes.
 - Al terminar un viaje, quien reservó y no abordó queda como `NO_SHOW` y recibe un aviso.
+- Un estudiante solo puede enviar alertas SOS; los demás tipos de incidencia los reporta el conductor. Cada persona tiene como máximo un SOS activo.
 
 ## Tiempo real
 
@@ -128,6 +130,20 @@ Cada aviso que se guarda en la bandeja se envía también como notificación pus
 4. Si Expo responde que el teléfono ya no está registrado (`DeviceNotRegistered`, la app se desinstaló), el token se borra.
 
 Se activa con `PUSH_NOTIFICATIONS_ENABLED=true`. `EXPO_ACCESS_TOKEN` solo hace falta si en expo.dev se activa "Enhanced push security". Las pruebas no salen a internet: usan un servidor de Expo simulado.
+
+## Incidencias y alertas SOS
+
+Pantallas del prototipo que cubre: *Conductor/Reportar incidencia*, *Estudiante/Centro de seguridad*, *Estudiante/Alerta SOS enviada* y *Admin/Alertas*.
+
+1. El conductor o el estudiante envía `POST /safety/incidents` con `kind` (`SOS`, `TRAFFIC`, `MECHANICAL`, `PASSENGER`, `ACCIDENT`, `WEATHER`), `description` (obligatoria salvo en SOS) y `location` (opcional).
+2. El backend deduce el viaje: para el conductor, su viaje en curso; para el estudiante, el viaje donde tiene la reserva activa. Guarda el viaje, la ruta y el bus de ese momento. La app no envía el id del viaje, así nadie reporta sobre un bus en el que no va.
+3. Si el teléfono no manda ubicación (permiso denegado), se usa la última posición GPS del bus.
+4. Si la persona pulsa SOS otra vez con una alerta activa, se devuelve la misma (`200`) en lugar de crear otra (`201`).
+5. Todos los administradores activos reciben un aviso en la bandeja y por push (`kind: SAFETY_ALERT`, con `incident_id` y `trip_id` en `data`).
+6. La central atiende (`POST /safety/incidents/{id}/acknowledge`) y cierra con una nota (`POST /safety/incidents/{id}/resolve`). Quien reportó recibe un aviso en cada paso (`kind: INCIDENT_UPDATE`).
+7. Quien reportó puede anularla con `POST /safety/incidents/{id}/cancel` ("Estoy bien · cancelar alerta"). La central recibe el aviso.
+
+Estados: `OPEN` → `ACKNOWLEDGED` → `RESOLVED`, o `CANCELLED` desde los dos primeros. El panel (`GET /safety/incidents`) muestra primero los SOS activos y filtra por `status`, `kind` y `trip_id`.
 
 ## IoT
 
@@ -152,12 +168,13 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Dispositivos | `GET/POST /devices`, `PUT /devices/{id}/vehicle`, `PATCH /devices/{id}/status`, `POST /devices/{id}/rotate-key`, `POST /devices/telemetry/location` |
 | Perfil del estudiante | `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage` |
 | Avisos | `GET /notifications/me`, `POST /notifications/me/read-all`, `POST /notifications/{id}/read`, `POST/GET /notifications/me/devices`, `DELETE /notifications/me/devices/{id}` |
+| Seguridad | `POST /safety/incidents`, `GET /safety/incidents/me`, `POST /safety/incidents/{id}/cancel`, `GET /safety/incidents` (admin), `GET /safety/incidents/{id}`, `POST /safety/incidents/{id}/acknowledge`, `/resolve` (admin) |
 
 ## Qué cambió respecto al backend original (`uce-safe-ride`, rama `qa`)
 
 | Original | Ahora | Por qué |
 |---|---|---|
-| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 8 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
+| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 9 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
 | El registro aceptaba `role` desde el cliente | El registro público siempre crea `STUDENT` y exige correo institucional | Cualquiera podía crearse una cuenta de administrador. |
 | Iniciar un viaje no validaba su estado | Máquina de estados en el agregado `Trip` | Evita viajes iniciados dos veces o tras cancelarse. |
 | Contadores de pasajeros duplicados en dos servicios | El cupo se calcula desde las reservas del propio `Trip` | Los contadores se desincronizaban. |
@@ -174,3 +191,4 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 - **Revocación de tokens**: los JWT son de corta duración y sin estado; desactivar un usuario corta su acceso cuando su token vence.
 - **Datos de cámaras y sensores de velocidad**: los tipos de dispositivo ya existen, falta la ingesta de esos datos.
 - Las pruebas corren sobre SQLite; conviene correrlas también contra PostgreSQL en CI.
+- **Incidencias**: falta adjuntar foto y el clip de 30 s de la cámara del bus (necesita almacenamiento de archivos), contactos de confianza y compartir el viaje en vivo con ellos. La llamada al 911 la hace el teléfono, no el backend.

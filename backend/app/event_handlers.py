@@ -13,6 +13,7 @@ from app.contexts.notifications.application.ports import PushGateway
 from app.contexts.notifications.application.services import NotificationService
 from app.contexts.notifications.infrastructure.adapters import (
     FleetDriverAccounts,
+    IdentityAdminAccounts,
     TransitRouteNames,
 )
 from app.contexts.notifications.infrastructure.repository import (
@@ -26,6 +27,12 @@ from app.contexts.riders.infrastructure.adapters import (
 )
 from app.contexts.riders.infrastructure.repository import (
     SqlAlchemyRiderProfileRepository,
+)
+from app.contexts.safety.domain.events import (
+    IncidentAcknowledged,
+    IncidentCancelled,
+    IncidentReported,
+    IncidentResolved,
 )
 from app.contexts.tracking.infrastructure.live_hub import LiveTripHub
 from app.contexts.trips.domain.events import (
@@ -68,6 +75,8 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
                 routes=TransitRouteNames(session),
                 devices=SqlAlchemyPushDeviceRepository(session),
                 push=push,
+                # Administradores activos: reciben los avisos de incidencias y SOS.
+                admins=IdentityAdminAccounts(session),
             )
             action(service)
 
@@ -95,6 +104,32 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
     bus.subscribe(
         TripCompleted,
         lambda e: with_notifications(lambda s: s.notify_missed_trip(e.no_show_students, e.trip_id, e.route_id)),
+    )
+
+    # ---- Incidencias y alertas SOS ----
+    # Nueva incidencia o SOS: aviso (y push) a todos los administradores de la central.
+    bus.subscribe(
+        IncidentReported,
+        lambda e: with_notifications(
+            lambda s: s.notify_incident_reported(e.incident_id, e.kind, e.reporter_role, e.route_id, e.trip_id)
+        ),
+    )
+    # Quien reportó la canceló: la central deja de atenderla.
+    bus.subscribe(
+        IncidentCancelled,
+        lambda e: with_notifications(lambda s: s.notify_incident_cancelled(e.incident_id, e.kind)),
+    )
+    # La central la tomó: se avisa a quien reportó.
+    bus.subscribe(
+        IncidentAcknowledged,
+        lambda e: with_notifications(lambda s: s.notify_incident_acknowledged(e.reporter_id, e.incident_id, e.kind)),
+    )
+    # La central la cerró: se avisa a quien reportó con la nota de cierre.
+    bus.subscribe(
+        IncidentResolved,
+        lambda e: with_notifications(
+            lambda s: s.notify_incident_resolved(e.reporter_id, e.incident_id, e.kind, e.note)
+        ),
     )
 
     # ---- Estadísticas del estudiante ----
