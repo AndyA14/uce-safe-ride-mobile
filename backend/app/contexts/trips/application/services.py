@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from app.contexts.trips.application.ports import FleetOperations, RouteCatalog
-from app.contexts.trips.domain.model import OPEN_STATUSES, Reservation, Trip, TripStatus
+from app.contexts.trips.domain.model import OPEN_STATUSES, AnnouncementKind, BusStatus, Reservation, Trip, TripStatus
 from app.contexts.trips.domain.repository import TripFilter, TripRepository
 from app.shared.application.unit_of_work import UnitOfWork
 from app.shared.domain.errors import (
@@ -195,6 +195,30 @@ class TripService:
         return self._trips.find(TripFilter(driver_id=driver_id, statuses=statuses, limit=100))
 
     # ---------- Auxiliares ----------
+    # ---------- Estado del bus y avisos del conductor ----------
+    def update_bus_status(self, actor: TokenClaims, trip_id: UUID, status: BusStatus) -> Trip:
+        """El conductor asignado marca el estado del bus (se difunde por el canal en vivo)."""
+        trip = self._get(trip_id, for_update=True)
+        self._ensure_assigned_driver(actor, trip)
+        trip.update_bus_status(status)
+        self._save(trip)
+        return trip
+
+    def announce(
+        self,
+        actor: TokenClaims,
+        trip_id: UUID,
+        kind: AnnouncementKind,
+        delay_minutes: int | None = None,
+        reason: str | None = None,
+    ) -> Trip:
+        """El conductor asignado envía un aviso a los estudiantes de la ruta."""
+        trip = self._get(trip_id, for_update=True)
+        self._ensure_assigned_driver(actor, trip)
+        trip.announce(kind, delay_minutes, reason)
+        self._save(trip)
+        return trip
+
     def _get(self, trip_id: UUID, for_update: bool = False) -> Trip:
         trip = self._trips.get(trip_id, for_update=for_update)
         if trip is None:
