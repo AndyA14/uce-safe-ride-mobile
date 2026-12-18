@@ -92,7 +92,7 @@ Reglas que sigue el código:
 | `tracking` | `PositionReport` | Posiciones GPS del celular del conductor o del sensor, historial, ETA a una parada y canal WebSocket en vivo. |
 | `devices` | `Device` | Dispositivos IoT por bus con clave propia (guardada como hash) e ingesta de ubicación. |
 | `riders` | `RiderProfile` | Perfil del estudiante: rutas favoritas, trayectos personales y rutas más usadas. |
-| `notifications` | `Notification`, `PushDevice` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, viaje cancelado, viaje perdido, incidencias) y notificaciones push a los teléfonos con Expo. |
+| `notifications` | `Notification`, `PushDevice` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, bus por llegar, salida de la ruta favorita, avisos del conductor, viaje cancelado, viaje perdido, incidencias) y notificaciones push a los teléfonos con Expo. |
 | `safety` | `Incident` | Incidencias del viaje (tráfico, falla mecánica, pasajero, accidente, clima) y alertas SOS que atiende la central de transporte. |
 
 ### Roles
@@ -107,6 +107,7 @@ Reglas que sigue el código:
 - Un conductor o bus no puede tener dos viajes con menos de 45 minutos de diferencia.
 - Un conductor con la licencia vencida no puede conectarse ni iniciar viajes.
 - Al terminar un viaje, quien reservó y no abordó queda como `NO_SHOW` y recibe un aviso.
+- El conductor no puede repetir el mismo aviso antes de 2 minutos. "Salida en 5 minutos" solo se envía antes de iniciar el viaje y "Llegué a la UCE" solo con el viaje en curso.
 - Un estudiante solo puede enviar alertas SOS; los demás tipos de incidencia los reporta el conductor. Cada persona tiene como máximo un SOS activo.
 
 ## Tiempo real
@@ -117,6 +118,8 @@ El token va como parámetro porque los WebSocket de React Native no siempre perm
 ```json
 {"type": "position", "data": {"trip_id": "...", "location": {"latitude": -0.2, "longitude": -78.5}, "speed_kmh": 30, ...}}
 {"type": "trip_status", "data": {"trip_id": "...", "status": "IN_PROGRESS", "at": "..."}}
+{"type": "bus_status", "data": {"trip_id": "...", "status": "FULL", "at": "..."}}
+{"type": "announcement", "data": {"trip_id": "...", "kind": "DELAYED", "delay_minutes": 15, "reason": "...", "at": "..."}}
 ```
 Al conectarse se envía la última posición conocida. El cliente puede mandar cualquier texto como ping.
 
@@ -130,6 +133,26 @@ Cada aviso que se guarda en la bandeja se envía también como notificación pus
 4. Si Expo responde que el teléfono ya no está registrado (`DeviceNotRegistered`, la app se desinstaló), el token se borra.
 
 Se activa con `PUSH_NOTIFICATIONS_ENABLED=true`. `EXPO_ACCESS_TOKEN` solo hace falta si en expo.dev se activa "Enhanced push security". Las pruebas no salen a internet: usan un servidor de Expo simulado.
+
+## Avisos inteligentes
+
+| Aviso (`kind`) | Cuándo | Quién lo recibe |
+|---|---|---|
+| `ROUTE_DEPARTED` | El conductor inicia el viaje | Quienes tienen la ruta en favoritas y no reservaron (los que reservaron reciben `TRIP_STARTED`) |
+| `BUS_APPROACHING` | El GPS indica que el bus llega en 5 minutos o menos a la parada del estudiante | El estudiante con reserva que todavía no sube. Una sola vez por viaje |
+| `DRIVER_ANNOUNCEMENT` | El conductor toca un aviso en "Estado y avisos" | Estudiantes con reserva (esperando o a bordo) y quienes siguen la ruta |
+
+- **Bus por llegar**: cada posición GPS de un viaje en curso publica `PositionRecorded`. El contexto `tracking` calcula la llegada a la parada de cada estudiante que espera, con la misma fórmula de `GET /tracking/trips/{id}/eta`. La tabla `tracking_arrival_alerts` tiene un índice único por viaje y estudiante, así el aviso no se repite aunque lleguen varias posiciones a la vez.
+- **Avisos del conductor**: `POST /trips/{id}/announcements` con `kind`:
+  - `DEPARTING_SOON` ("Salida en 5 minutos").
+  - `DELAYED`, con `delay_minutes` de 1 a 120 y `reason` opcional.
+  - `ARRIVED_UCE` ("Llegué a la UCE").
+  - `LAST_TRIP` ("Último viaje de la noche").
+  
+  El aviso también se difunde por el canal en vivo del viaje.
+- **Estado del bus**: `PUT /trips/{id}/bus-status` con `DEPARTING`, `ON_ROUTE`, `ALMOST_FULL`, `FULL` o `AT_UCE`.
+  - Antes de iniciar el viaje solo se puede marcar `DEPARTING`.
+  - El estado aparece en el detalle del viaje (`bus_status`, `bus_status_at`) y se difunde por el canal en vivo.
 
 ## Incidencias y alertas SOS
 
@@ -163,7 +186,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Rutas | `GET/POST /routes`, `GET/PATCH /routes/{id}`, `PATCH /routes/{id}/status` |
 | Vehículos | `GET/POST /vehicles`, `GET/PATCH /vehicles/{id}`, `PATCH /vehicles/{id}/status` |
 | Conductores | `GET/PATCH /drivers/me`, `PUT /drivers/me/availability`, `GET/POST /drivers`, `GET/PATCH /drivers/{id}` |
-| Viajes | `POST/GET /trips`, `GET /trips/upcoming`, `GET /trips/me/student`, `GET /trips/me/driver`, `GET /trips/{id}`, `POST/DELETE /trips/{id}/reservations[/me]`, `POST /trips/{id}/board`, `/alight`, `/start`, `/complete`, `/cancel`, `POST /trips/{id}/passengers/{student_id}/board`, `/alight` |
+| Viajes | `POST/GET /trips`, `GET /trips/upcoming`, `GET /trips/me/student`, `GET /trips/me/driver`, `GET /trips/{id}`, `POST/DELETE /trips/{id}/reservations[/me]`, `POST /trips/{id}/board`, `/alight`, `/start`, `/complete`, `/cancel`, `POST /trips/{id}/passengers/{student_id}/board`, `/alight`, `PUT /trips/{id}/bus-status`, `POST /trips/{id}/announcements` |
 | Rastreo | `POST /tracking/trips/{id}/positions`, `GET /tracking/trips/{id}/position`, `/history`, `/eta?stop_id=`, `GET /tracking/vehicles/{id}/position`, `WS /tracking/trips/{id}/live` |
 | Dispositivos | `GET/POST /devices`, `PUT /devices/{id}/vehicle`, `PATCH /devices/{id}/status`, `POST /devices/{id}/rotate-key`, `POST /devices/telemetry/location` |
 | Perfil del estudiante | `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage` |
