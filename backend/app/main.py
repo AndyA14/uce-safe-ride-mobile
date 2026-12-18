@@ -21,6 +21,7 @@ from app.contexts.notifications.infrastructure.push_dispatcher import (
 )
 from app.contexts.notifications.infrastructure.repository import SqlAlchemyPushDeviceRepository
 from app.contexts.riders.api.router import router as riders_router
+from app.contexts.safety.api.router import router as safety_router
 from app.contexts.tracking.api.router import router as tracking_router
 from app.contexts.tracking.infrastructure.live_hub import LiveTripHub
 from app.contexts.transit.api.router import routes_router, stops_router
@@ -54,6 +55,8 @@ ROUTERS = (
     devices_router,
     riders_router,
     notifications_router,
+    # Incidencias y alertas SOS.
+    safety_router,
 )
 
 
