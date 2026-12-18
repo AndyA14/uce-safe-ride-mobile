@@ -26,6 +26,12 @@ class AdminAccounts(Protocol):
     def active_admin_ids(self) -> list[UUID]: ...
 
 
+class RouteFollowers(Protocol):
+    """Estudiantes que siguen una ruta (la tienen en favoritas, contexto riders)."""
+
+    def of_route(self, route_id: UUID) -> list[UUID]: ...
+
+
 @dataclass(frozen=True, kw_only=True)
 class PushMessage:
     """Notificación push para un teléfono concreto (lo que se entrega a Expo)."""

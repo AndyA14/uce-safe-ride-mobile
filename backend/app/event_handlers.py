@@ -14,6 +14,7 @@ from app.contexts.notifications.application.services import NotificationService
 from app.contexts.notifications.infrastructure.adapters import (
     FleetDriverAccounts,
     IdentityAdminAccounts,
+    RidersRouteFollowers,
     TransitRouteNames,
 )
 from app.contexts.notifications.infrastructure.repository import (
@@ -77,6 +78,8 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
                 push=push,
                 # Administradores activos: reciben los avisos de incidencias y SOS.
                 admins=IdentityAdminAccounts(session),
+                # Seguidores de cada ruta: reciben el aviso de salida.
+                followers=RidersRouteFollowers(session),
             )
             action(service)
 
@@ -94,6 +97,11 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
     bus.subscribe(
         TripStarted,
         lambda e: with_notifications(lambda s: s.notify_trip_started(e.waiting_students, e.trip_id, e.route_id)),
+    )
+    # La misma salida, para quienes tienen la ruta en favoritas y no reservaron.
+    bus.subscribe(
+        TripStarted,
+        lambda e: with_notifications(lambda s: s.notify_route_departed(e.trip_id, e.route_id, e.waiting_students)),
     )
     bus.subscribe(
         TripCancelled,

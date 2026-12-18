@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.contexts.fleet.infrastructure.repository import SqlAlchemyDriverRepository
 from app.contexts.identity.infrastructure.repository import SqlAlchemyUserRepository
+from app.contexts.riders.infrastructure.repository import SqlAlchemyRiderProfileRepository
 from app.contexts.transit.infrastructure.repository import SqlAlchemyRouteRepository
 from app.shared.domain.roles import Role
 
@@ -35,3 +36,13 @@ class IdentityAdminAccounts:
     def active_admin_ids(self) -> list[UUID]:
         # Las cuentas desactivadas no reciben avisos.
         return [user.id for user in self._users.list(Role.ADMIN) if user.is_active]
+
+
+class RidersRouteFollowers:
+    """Lee de riders qué estudiantes tienen una ruta en favoritas."""
+
+    def __init__(self, session: Session) -> None:
+        self._profiles = SqlAlchemyRiderProfileRepository(session)
+
+    def of_route(self, route_id: UUID) -> list[UUID]:
+        return self._profiles.followers_of_route(route_id)

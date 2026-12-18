@@ -15,6 +15,8 @@ class NotificationKind(StrEnum):
     TRIP_STARTED = "TRIP_STARTED"
     TRIP_CANCELLED = "TRIP_CANCELLED"
     TRIP_MISSED = "TRIP_MISSED"
+    # Para quien sigue una ruta (favorita): salió un bus de esa ruta.
+    ROUTE_DEPARTED = "ROUTE_DEPARTED"
     # Para la central (administradores): llegó una incidencia o un SOS, o se canceló.
     SAFETY_ALERT = "SAFETY_ALERT"
     # Para quien reportó: la central atendió o cerró su incidencia.
