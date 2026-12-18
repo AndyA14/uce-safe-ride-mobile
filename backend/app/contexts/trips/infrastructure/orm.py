@@ -7,6 +7,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.shared.infrastructure.database import Base
 
 ACTIVE_RESERVATION_INDEX = "uq_reservations_active_student"
+# Condición de "reserva activa" (ocupa asiento) que usan los índices únicos parciales.
+ACTIVE_CONDITION = "status IN ('RESERVED', 'BOARDED')"
+# Dos reservas activas del mismo viaje no pueden tener el mismo asiento ni el mismo código.
+ACTIVE_SEAT_INDEX = "uq_reservations_trip_seat_active"
+ACTIVE_CODE_INDEX = "uq_reservations_trip_code_active"
 
 
 class TripRecord(Base):
@@ -52,6 +57,23 @@ class ReservationRecord(Base):
             postgresql_where=text("status IN ('RESERVED', 'BOARDED')"),
             sqlite_where=text("status IN ('RESERVED', 'BOARDED')"),
         ),
+        # Respaldo en la base de la regla del agregado: asiento y código únicos por viaje.
+        Index(
+            ACTIVE_SEAT_INDEX,
+            "trip_id",
+            "seat_number",
+            unique=True,
+            postgresql_where=text(ACTIVE_CONDITION),
+            sqlite_where=text(ACTIVE_CONDITION),
+        ),
+        Index(
+            ACTIVE_CODE_INDEX,
+            "trip_id",
+            "boarding_code",
+            unique=True,
+            postgresql_where=text(ACTIVE_CONDITION),
+            sqlite_where=text(ACTIVE_CONDITION),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
@@ -62,3 +84,6 @@ class ReservationRecord(Base):
     reserved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     boarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Asiento asignado y código de 6 dígitos del boleto (nulos en reservas antiguas ya cerradas).
+    seat_number: Mapped[int | None] = mapped_column(Integer)
+    boarding_code: Mapped[str | None] = mapped_column(String(6))

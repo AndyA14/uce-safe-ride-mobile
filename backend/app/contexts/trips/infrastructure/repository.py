@@ -34,6 +34,8 @@ def _reservation(r: ReservationRecord) -> Reservation:
         reserved_at=as_utc(r.reserved_at),
         boarded_at=_opt(r.boarded_at),
         finished_at=_opt(r.finished_at),
+        seat_number=r.seat_number,
+        boarding_code=r.boarding_code,
     )
 
 
@@ -91,6 +93,8 @@ class SqlAlchemyTripRepository(TripRepository):
             row.reserved_at = reservation.reserved_at
             row.boarded_at = reservation.boarded_at
             row.finished_at = reservation.finished_at
+            row.seat_number = reservation.seat_number
+            row.boarding_code = reservation.boarding_code
         self._session.add(record)
 
     def get(self, trip_id: UUID, for_update: bool = False) -> Trip | None:
