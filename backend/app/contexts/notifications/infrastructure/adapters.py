@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.contexts.fleet.infrastructure.repository import SqlAlchemyDriverRepository
 from app.contexts.identity.infrastructure.repository import SqlAlchemyUserRepository
 from app.contexts.riders.infrastructure.repository import SqlAlchemyRiderProfileRepository
-from app.contexts.transit.infrastructure.repository import SqlAlchemyRouteRepository
+from app.contexts.transit.infrastructure.repository import SqlAlchemyRouteRepository, SqlAlchemyStopRepository
 from app.shared.domain.roles import Role
 
 
@@ -46,3 +46,14 @@ class RidersRouteFollowers:
 
     def of_route(self, route_id: UUID) -> list[UUID]:
         return self._profiles.followers_of_route(route_id)
+
+
+class TransitStopNames:
+    """Lee de transit el nombre de una parada."""
+
+    def __init__(self, session: Session) -> None:
+        self._stops = SqlAlchemyStopRepository(session)
+
+    def name_of(self, stop_id: UUID) -> str | None:
+        stop = self._stops.get(stop_id)
+        return stop.name if stop else None

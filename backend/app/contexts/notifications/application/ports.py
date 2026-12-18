@@ -26,6 +26,12 @@ class AdminAccounts(Protocol):
     def active_admin_ids(self) -> list[UUID]: ...
 
 
+class StopNames(Protocol):
+    """Obtiene el nombre de una parada (contexto transit) para escribirlo en el aviso."""
+
+    def name_of(self, stop_id: UUID) -> str | None: ...
+
+
 class RouteFollowers(Protocol):
     """Estudiantes que siguen una ruta (la tienen en favoritas, contexto riders)."""
 
