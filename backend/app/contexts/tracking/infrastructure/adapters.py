@@ -3,9 +3,9 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.contexts.fleet.infrastructure.repository import SqlAlchemyDriverRepository
-from app.contexts.tracking.application.ports import TripSnapshot
+from app.contexts.tracking.application.ports import TripSnapshot, WaitingPassenger
 from app.contexts.transit.infrastructure.repository import SqlAlchemyStopRepository
-from app.contexts.trips.domain.model import Trip, TripStatus
+from app.contexts.trips.domain.model import ReservationStatus, Trip, TripStatus
 from app.contexts.trips.infrastructure.repository import SqlAlchemyTripRepository
 from app.shared.domain.geo import GeoPoint
 
@@ -32,6 +32,17 @@ class TripsDirectoryAdapter:
     def in_progress_for_vehicle(self, vehicle_id: UUID) -> TripSnapshot | None:
         trip = self._trips.in_progress_for_vehicle(vehicle_id)
         return self._snapshot(trip) if trip else None
+
+    def waiting_passengers(self, trip_id: UUID) -> list[WaitingPassenger]:
+        trip = self._trips.get(trip_id)
+        if trip is None:
+            return []
+        # Solo reservas sin abordar y con parada elegida (sin parada no hay a dónde calcular).
+        return [
+            WaitingPassenger(student_id=r.student_id, stop_id=r.stop_id)
+            for r in trip.reservations
+            if r.status == ReservationStatus.RESERVED and r.stop_id is not None
+        ]
 
 
 class TransitStopLocator:

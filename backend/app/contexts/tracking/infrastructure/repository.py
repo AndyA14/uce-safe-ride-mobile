@@ -3,9 +3,9 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.contexts.tracking.domain.model import PositionReport, PositionSource
-from app.contexts.tracking.domain.repository import PositionRepository
-from app.contexts.tracking.infrastructure.orm import PositionRecord
+from app.contexts.tracking.domain.model import ArrivalAlert, PositionReport, PositionSource
+from app.contexts.tracking.domain.repository import ArrivalAlertRepository, PositionRepository
+from app.contexts.tracking.infrastructure.orm import ArrivalAlertRecord, PositionRecord
 from app.shared.domain.geo import GeoPoint
 from app.shared.domain.time import as_utc
 
@@ -72,3 +72,28 @@ class SqlAlchemyPositionRepository(PositionRepository):
             .limit(limit)
         )
         return list(reversed([_report(r) for r in self._session.scalars(query)]))
+
+
+class SqlAlchemyArrivalAlertRepository(ArrivalAlertRepository):
+    """Implementación con SQLAlchemy de los avisos de llegada."""
+
+    def __init__(self, session: Session) -> None:
+        # Sesión del manejador del evento; el commit lo hace la unidad de trabajo.
+        self._session = session
+
+    def add(self, alert: ArrivalAlert) -> None:
+        self._session.add(
+            ArrivalAlertRecord(
+                id=alert.id,
+                trip_id=alert.trip_id,
+                route_id=alert.route_id,
+                student_id=alert.student_id,
+                stop_id=alert.stop_id,
+                eta_seconds=alert.eta_seconds,
+                created_at=alert.created_at,
+            )
+        )
+
+    def students_alerted(self, trip_id: UUID) -> set[UUID]:
+        query = select(ArrivalAlertRecord.student_id).where(ArrivalAlertRecord.trip_id == trip_id)
+        return set(self._session.scalars(query))
