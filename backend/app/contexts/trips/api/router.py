@@ -7,12 +7,15 @@ from fastapi import APIRouter, Query, status
 from app.contexts.trips.api.dependencies import TripServiceDep
 from app.contexts.trips.api.schemas import (
     AnnouncementIn,
+    BoardingOut,
+    BoardWithCodeIn,
     BusStatusIn,
     CancelTripIn,
     MyTripOut,
     ReservationOut,
     ReserveIn,
     ScheduleTripIn,
+    TicketOut,
     TripDetailOut,
     TripOut,
 )
@@ -106,6 +109,13 @@ def board_myself(trip_id: UUID, user: StudentUser, service: TripServiceDep):
     return ReservationOut.from_domain(service.board(user, trip_id, user.user_id))
 
 
+@router.get("/{trip_id}/ticket", response_model=TicketOut)
+def my_ticket(trip_id: UUID, user: StudentUser, service: TripServiceDep):
+    """Boleto del estudiante: asiento, parada, código de 6 dígitos y texto del QR."""
+    trip, reservation = service.ticket(user.user_id, trip_id)
+    return TicketOut.from_domain(trip, reservation)
+
+
 @router.post("/{trip_id}/alight", response_model=MyTripOut)
 def alight_myself(trip_id: UUID, user: StudentUser, service: TripServiceDep):
     trip = service.alight(user, trip_id, user.user_id)
@@ -146,6 +156,21 @@ def announce(trip_id: UUID, payload: AnnouncementIn, user: DriverUser, service: 
     """
     trip = service.announce(user, trip_id, payload.kind, payload.delay_minutes, payload.reason)
     return TripDetailOut.from_domain(trip)
+
+
+@router.post("/{trip_id}/board-by-code", response_model=BoardingOut)
+def board_by_code(trip_id: UUID, payload: BoardWithCodeIn, user: DriverUser, service: TripServiceDep):
+    """El conductor valida el boleto escaneando el QR o tecleando el código de 6 dígitos.
+
+    409 si el boleto es de otro viaje o el estudiante ya está a bordo; 404 si el código no
+    corresponde a ninguna reserva activa del viaje.
+    """
+    trip, reservation = service.board_with_code(user, trip_id, payload.code)
+    return BoardingOut(
+        reservation=ReservationOut.from_domain(reservation),
+        boarded_count=trip.boarded_count,
+        capacity=trip.capacity,
+    )
 
 
 @router.post("/{trip_id}/passengers/{student_id}/board", response_model=ReservationOut)
