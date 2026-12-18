@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.contexts.trips.domain.model import (
     OPEN_STATUSES,
+    AnnouncementKind,
+    BusStatus,
     Reservation,
     ReservationStatus,
     Trip,
@@ -49,6 +51,10 @@ def _trip(r: TripRecord) -> Trip:
         cancel_reason=r.cancel_reason,
         reservations=[_reservation(x) for x in r.reservations],
         created_at=as_utc(r.created_at),
+        bus_status=BusStatus(r.bus_status) if r.bus_status else None,
+        bus_status_at=_opt(r.bus_status_at),
+        last_announcement=AnnouncementKind(r.last_announcement) if r.last_announcement else None,
+        last_announcement_at=_opt(r.last_announcement_at),
     )
 
 
@@ -68,6 +74,10 @@ class SqlAlchemyTripRepository(TripRepository):
         record.ended_at = trip.ended_at
         record.cancel_reason = trip.cancel_reason
         record.created_at = trip.created_at
+        record.bus_status = trip.bus_status.value if trip.bus_status else None
+        record.bus_status_at = trip.bus_status_at
+        record.last_announcement = trip.last_announcement.value if trip.last_announcement else None
+        record.last_announcement_at = trip.last_announcement_at
 
         existing = {r.id: r for r in record.reservations}
         for reservation in trip.reservations:
