@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, Field
 
 from app.contexts.trips.domain.model import (
+    BOARDING_CODE_DIGITS,
     MAX_DELAY_MINUTES,
     MAX_DELAY_REASON_LENGTH,
     AnnouncementKind,
@@ -12,6 +13,7 @@ from app.contexts.trips.domain.model import (
     ReservationStatus,
     Trip,
     TripStatus,
+    qr_payload,
 )
 
 
@@ -55,6 +57,8 @@ class ReservationOut(BaseModel):
     reserved_at: datetime
     boarded_at: datetime | None
     finished_at: datetime | None
+    # Asiento asignado. El código de abordaje no va aquí: solo lo ve el estudiante en su boleto.
+    seat_number: int | None
 
     @classmethod
     def from_domain(cls, r: Reservation) -> "ReservationOut":
@@ -66,6 +70,7 @@ class ReservationOut(BaseModel):
             reserved_at=r.reserved_at,
             boarded_at=r.boarded_at,
             finished_at=r.finished_at,
+            seat_number=r.seat_number,
         )
 
 
@@ -131,4 +136,53 @@ class MyTripOut(TripOut):
         return cls(
             **TripOut.from_domain(t).model_dump(),
             my_reservation=ReservationOut.from_domain(latest) if latest else None,
+        )
+
+
+class BoardWithCodeIn(BaseModel):
+    """Lo que envía la app del conductor al validar un boleto."""
+
+    # Texto del QR escaneado ("UCESR1:<viaje>:<código>") o el código de 6 dígitos tecleado.
+    code: str = Field(min_length=BOARDING_CODE_DIGITS, max_length=80, examples=["482913"])
+
+
+class BoardingOut(BaseModel):
+    """Resultado de validar un boleto (pantalla "Validar abordaje")."""
+
+    # Reserva validada (estudiante y asiento).
+    reservation: ReservationOut
+    # Cuántos van a bordo y cuántos asientos tiene el viaje ("10/30 a bordo").
+    boarded_count: int
+    capacity: int
+
+
+class TicketOut(BaseModel):
+    """Boleto del estudiante (pantalla "Reserva confirmada")."""
+
+    trip_id: UUID
+    route_id: UUID
+    vehicle_id: UUID
+    scheduled_departure: datetime
+    # Estado de la reserva (RESERVED antes de subir, BOARDED a bordo).
+    status: ReservationStatus
+    stop_id: UUID | None
+    seat_number: int | None
+    # Código de 6 dígitos que se muestra bajo el QR (por si el conductor no puede escanear).
+    boarding_code: str | None
+    # Texto que la app dibuja como QR.
+    qr_payload: str | None
+
+    @classmethod
+    def from_domain(cls, t: Trip, r: Reservation) -> "TicketOut":
+        """Arma el boleto con el viaje y la reserva del estudiante."""
+        return cls(
+            trip_id=t.id,
+            route_id=t.route_id,
+            vehicle_id=t.vehicle_id,
+            scheduled_departure=t.scheduled_departure,
+            status=r.status,
+            stop_id=r.stop_id,
+            seat_number=r.seat_number,
+            boarding_code=r.boarding_code,
+            qr_payload=qr_payload(t.id, r.boarding_code) if r.boarding_code else None,
         )
