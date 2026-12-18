@@ -42,6 +42,8 @@ from app.contexts.tracking.infrastructure.adapters import TransitStopLocator, Tr
 from app.contexts.tracking.infrastructure.live_hub import LiveTripHub
 from app.contexts.tracking.infrastructure.repository import SqlAlchemyArrivalAlertRepository
 from app.contexts.trips.domain.events import (
+    BusStatusChanged,
+    DriverAnnounced,
     PassengerBoarded,
     SeatReserved,
     TripCancelled,
@@ -121,6 +123,16 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
         lambda e: with_notifications(lambda s: s.notify_missed_trip(e.no_show_students, e.trip_id, e.route_id)),
     )
 
+    # Avisos del conductor: a quienes tienen reserva y a quienes siguen la ruta.
+    bus.subscribe(
+        DriverAnnounced,
+        lambda e: with_notifications(
+            lambda s: s.notify_driver_announcement(
+                e.trip_id, e.route_id, e.kind, e.passengers, e.delay_minutes, e.reason
+            )
+        ),
+    )
+
     # ---- Incidencias y alertas SOS ----
     # Nueva incidencia o SOS: aviso (y push) a todos los administradores de la central.
     bus.subscribe(
@@ -192,3 +204,32 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
     bus.subscribe(TripStarted, lambda e: status_message(e, "IN_PROGRESS"))
     bus.subscribe(TripCompleted, lambda e: status_message(e, "COMPLETED"))
     bus.subscribe(TripCancelled, lambda e: status_message(e, "CANCELLED"))
+
+    # Estado del bus marcado por el conductor ("Lleno", "En la UCE"...).
+    bus.subscribe(
+        BusStatusChanged,
+        lambda e: hub.publish_threadsafe(
+            e.trip_id,
+            {
+                "type": "bus_status",
+                "data": {"trip_id": str(e.trip_id), "status": e.status, "at": e.occurred_at.isoformat()},
+            },
+        ),
+    )
+    # Aviso del conductor, también en el mapa de quien sigue el viaje en vivo.
+    bus.subscribe(
+        DriverAnnounced,
+        lambda e: hub.publish_threadsafe(
+            e.trip_id,
+            {
+                "type": "announcement",
+                "data": {
+                    "trip_id": str(e.trip_id),
+                    "kind": e.kind,
+                    "delay_minutes": e.delay_minutes,
+                    "reason": e.reason,
+                    "at": e.occurred_at.isoformat(),
+                },
+            },
+        ),
+    )
