@@ -103,6 +103,7 @@ Reglas que sigue el código:
 ### Reglas de negocio principales
 - Nadie elige su rol al registrarse; el registro público siempre crea un estudiante.
 - Un estudiante tiene como máximo una reserva activa a la vez y nunca se supera la capacidad del viaje.
+- Cada reserva recibe el asiento libre con el número más bajo y un código de abordaje de 6 dígitos, únicos dentro del viaje.
 - Un viaje solo se puede iniciar desde 60 minutos antes de su salida y solo lo inicia el conductor asignado.
 - Un conductor o bus no puede tener dos viajes con menos de 45 minutos de diferencia.
 - Un conductor con la licencia vencida no puede conectarse ni iniciar viajes.
@@ -133,6 +134,21 @@ Cada aviso que se guarda en la bandeja se envía también como notificación pus
 4. Si Expo responde que el teléfono ya no está registrado (`DeviceNotRegistered`, la app se desinstaló), el token se borra.
 
 Se activa con `PUSH_NOTIFICATIONS_ENABLED=true`. `EXPO_ACCESS_TOKEN` solo hace falta si en expo.dev se activa "Enhanced push security". Las pruebas no salen a internet: usan un servidor de Expo simulado.
+
+## Boleto y abordaje con QR
+
+Pantallas del prototipo que cubre: *Reserva confirmada*, *Conductor/Abordaje QR* y *Contingencia/Cámara denegada*.
+
+1. Al reservar, el estudiante recibe:
+   - El asiento libre con el número más bajo. Si el bus pierde asientos, quien tenía uno que ya no existe pasa a uno libre.
+   - Un código aleatorio de 6 dígitos.
+2. `GET /trips/{id}/ticket` devuelve el boleto: asiento, parada, `boarding_code` y `qr_payload` (`UCESR1:<id del viaje>:<código>`). La app dibuja ese texto como QR y muestra el código debajo.
+3. El conductor valida con `POST /trips/{id}/board-by-code` (`{"code": "..."}`). Puede enviar el texto del QR escaneado o el código tecleado, si no hay cámara. La respuesta trae la reserva y el contador "10/30 a bordo".
+   - `409` si el QR es de otro viaje o el estudiante ya está a bordo.
+   - `404` si el código no es de una reserva activa del viaje (por ejemplo, una cancelada).
+4. El código solo lo ve el estudiante: la lista de pasajeros del conductor muestra el asiento, pero no el código.
+
+En la base, dos índices únicos parciales impiden repetir asiento o código entre las reservas activas de un viaje. La migración 0007 dio asiento y código a las reservas activas que ya existían.
 
 ## Avisos inteligentes
 
@@ -186,7 +202,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Rutas | `GET/POST /routes`, `GET/PATCH /routes/{id}`, `PATCH /routes/{id}/status` |
 | Vehículos | `GET/POST /vehicles`, `GET/PATCH /vehicles/{id}`, `PATCH /vehicles/{id}/status` |
 | Conductores | `GET/PATCH /drivers/me`, `PUT /drivers/me/availability`, `GET/POST /drivers`, `GET/PATCH /drivers/{id}` |
-| Viajes | `POST/GET /trips`, `GET /trips/upcoming`, `GET /trips/me/student`, `GET /trips/me/driver`, `GET /trips/{id}`, `POST/DELETE /trips/{id}/reservations[/me]`, `POST /trips/{id}/board`, `/alight`, `/start`, `/complete`, `/cancel`, `POST /trips/{id}/passengers/{student_id}/board`, `/alight`, `PUT /trips/{id}/bus-status`, `POST /trips/{id}/announcements` |
+| Viajes | `POST/GET /trips`, `GET /trips/upcoming`, `GET /trips/me/student`, `GET /trips/me/driver`, `GET /trips/{id}`, `POST/DELETE /trips/{id}/reservations[/me]`, `POST /trips/{id}/board`, `/alight`, `/start`, `/complete`, `/cancel`, `POST /trips/{id}/passengers/{student_id}/board`, `/alight`, `PUT /trips/{id}/bus-status`, `POST /trips/{id}/announcements`, `GET /trips/{id}/ticket`, `POST /trips/{id}/board-by-code` |
 | Rastreo | `POST /tracking/trips/{id}/positions`, `GET /tracking/trips/{id}/position`, `/history`, `/eta?stop_id=`, `GET /tracking/vehicles/{id}/position`, `WS /tracking/trips/{id}/live` |
 | Dispositivos | `GET/POST /devices`, `PUT /devices/{id}/vehicle`, `PATCH /devices/{id}/status`, `POST /devices/{id}/rotate-key`, `POST /devices/telemetry/location` |
 | Perfil del estudiante | `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage` |
