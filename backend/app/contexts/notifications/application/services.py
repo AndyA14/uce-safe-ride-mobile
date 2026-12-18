@@ -157,6 +157,42 @@ class NotificationService:
             {"trip_id": str(trip_id), "stop_id": str(stop_id)},
         )
 
+    def notify_driver_announcement(
+        self,
+        trip_id: UUID,
+        route_id: UUID,
+        kind: str,
+        passengers: Iterable[UUID],
+        delay_minutes: int | None = None,
+        reason: str | None = None,
+    ) -> None:
+        """Reenvía el aviso del conductor a quienes tienen reserva y a quienes siguen la ruta.
+
+        ``kind`` es un valor de AnnouncementKind (contexto trips).
+        """
+        route = self._route(route_id)
+        if kind == "DEPARTING_SOON":
+            title, body = "Tu bus sale en 5 minutos", f"El bus de la ruta {route} está por salir. Ve a tu parada."
+        elif kind == "DELAYED":
+            title = f"Retraso en la ruta {route}"
+            body = f"El bus va con unos {delay_minutes} min de retraso" + (f": {reason}." if reason else ".")
+        elif kind == "ARRIVED_UCE":
+            title, body = "El bus llegó a la UCE", f"El bus de la ruta {route} llegó a la UCE."
+        elif kind == "LAST_TRIP":
+            title, body = "Último viaje de la noche", f"Este es el último bus de la ruta {route} por hoy."
+        else:
+            # Un tipo nuevo que todavía no tiene texto propio no se envía con un mensaje genérico.
+            return
+        followers = self._followers.of_route(route_id) if self._followers else []
+        # Primero los pasajeros del viaje y luego los seguidores; _send quita los repetidos.
+        self._send(
+            [*passengers, *followers],
+            NotificationKind.DRIVER_ANNOUNCEMENT,
+            title,
+            body,
+            {"trip_id": str(trip_id), "route_id": str(route_id), "announcement": kind},
+        )
+
     def notify_trip_cancelled(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID, reason: str) -> None:
         self._send(
             students,

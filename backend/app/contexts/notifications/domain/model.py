@@ -19,6 +19,8 @@ class NotificationKind(StrEnum):
     ROUTE_DEPARTED = "ROUTE_DEPARTED"
     # Para el estudiante con reserva: su bus está a 5 minutos o menos de su parada.
     BUS_APPROACHING = "BUS_APPROACHING"
+    # Aviso del conductor a la ruta (salida en 5 min, retraso, llegada a la UCE, último viaje).
+    DRIVER_ANNOUNCEMENT = "DRIVER_ANNOUNCEMENT"
     # Para la central (administradores): llegó una incidencia o un SOS, o se canceló.
     SAFETY_ALERT = "SAFETY_ALERT"
     # Para quien reportó: la central atendió o cerró su incidencia.
