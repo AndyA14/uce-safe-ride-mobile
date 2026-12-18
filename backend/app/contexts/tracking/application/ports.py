@@ -14,10 +14,24 @@ class TripSnapshot:
     in_progress: bool
 
 
+@dataclass(frozen=True)
+class WaitingPassenger:
+    """Estudiante con reserva que todavía no sube al bus."""
+
+    # Cuenta del estudiante.
+    student_id: UUID
+    # Parada donde lo espera.
+    stop_id: UUID
+
+
 class TripDirectory(Protocol):
     def snapshot(self, trip_id: UUID) -> TripSnapshot | None: ...
 
     def in_progress_for_vehicle(self, vehicle_id: UUID) -> TripSnapshot | None: ...
+
+    def waiting_passengers(self, trip_id: UUID) -> list[WaitingPassenger]:
+        """Reservas del viaje que siguen esperando en una parada (no han abordado)."""
+        ...
 
 
 class StopLocator(Protocol):
