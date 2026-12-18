@@ -65,6 +65,16 @@ class SqlAlchemyRiderProfileRepository(RiderProfileRepository):
         record = self._session.scalar(select(RiderProfileRecord).where(RiderProfileRecord.user_id == user_id))
         return _profile(record) if record else None
 
+    def followers_of_route(self, route_id: UUID) -> list[UUID]:
+        # Une favoritas con perfiles para devolver la cuenta de usuario de cada estudiante.
+        query = (
+            select(RiderProfileRecord.user_id)
+            .join(FavouriteRecord, FavouriteRecord.profile_id == RiderProfileRecord.id)
+            .where(FavouriteRecord.route_id == route_id)
+            .order_by(RiderProfileRecord.user_id)
+        )
+        return list(self._session.scalars(query))
+
     @staticmethod
     def _sync_favourites(record: RiderProfileRecord, profile: RiderProfile) -> None:
         wanted = {f.route_id: (i, f) for i, f in enumerate(profile.favourites)}
