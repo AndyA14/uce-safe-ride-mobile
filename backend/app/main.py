@@ -9,8 +9,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.contexts.devices.api.router import router as devices_router
 from app.contexts.fleet.api.router import drivers_router, vehicles_router
 from app.contexts.identity.api.router import auth_router, users_router
+from app.contexts.identity.application.ports import PasswordResetMailer
 from app.contexts.identity.application.services import IdentityService
 from app.contexts.identity.infrastructure.account_status import is_account_active
+from app.contexts.identity.infrastructure.mailer import LogPasswordResetMailer, SmtpPasswordResetMailer
 from app.contexts.identity.infrastructure.repository import SqlAlchemyUserRepository
 from app.contexts.notifications.api.router import router as notifications_router
 from app.contexts.notifications.application.ports import PushGateway
@@ -119,8 +121,30 @@ def _check_production_settings(settings: Settings) -> None:
         )
 
 
-def create_app(settings: Settings | None = None, push_gateway: PushGateway | None = None) -> FastAPI:
-    """Arma la aplicación. ``push_gateway`` permite que las pruebas reemplacen el envío a Expo."""
+def _build_mailer(settings: Settings) -> PasswordResetMailer:
+    """Crea el envío de correos: SMTP si está configurado; si no, uno que solo escribe en el log."""
+    if not settings.smtp_host:
+        return LogPasswordResetMailer(show_link=settings.environment == "development")
+    return SmtpPasswordResetMailer(
+        host=settings.smtp_host,
+        port=settings.smtp_port,
+        sender=settings.mail_from,
+        username=settings.smtp_username,
+        password=settings.smtp_password,
+        starttls=settings.smtp_starttls,
+    )
+
+
+def create_app(
+    settings: Settings | None = None,
+    push_gateway: PushGateway | None = None,
+    mailer: PasswordResetMailer | None = None,
+) -> FastAPI:
+    """Arma la aplicación.
+
+    ``push_gateway`` y ``mailer`` permiten que las pruebas reemplacen el envío a Expo y el
+    envío de correos.
+    """
     settings = settings or get_settings()
     _check_production_settings(settings)
 
@@ -151,6 +175,8 @@ def create_app(settings: Settings | None = None, push_gateway: PushGateway | Non
     app.state.event_bus = event_bus
     app.state.live_hub = live_hub
     app.state.push = push
+    # Envío del correo para recuperar la contraseña.
+    app.state.mailer = mailer or _build_mailer(settings)
     app.state.token_service = JwtTokenService(
         secret=settings.jwt_secret_key,
         algorithm=settings.jwt_algorithm,

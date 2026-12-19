@@ -27,6 +27,20 @@ class ChangePasswordIn(BaseModel):
     new_password: str = Password
 
 
+class ForgotPasswordIn(BaseModel):
+    """Correo institucional de la pantalla "Recuperar acceso"."""
+
+    email: EmailStr
+
+
+class ResetPasswordIn(BaseModel):
+    """Contraseña nueva elegida desde el enlace del correo."""
+
+    # Token que trae el enlace (``?token=...``).
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Password
+
+
 class CreateUserIn(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=3, max_length=150)

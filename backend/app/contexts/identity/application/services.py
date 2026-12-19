@@ -1,12 +1,21 @@
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
-from app.contexts.identity.application.ports import PasswordHasher, TokenIssuer
-from app.contexts.identity.domain.model import Email, User
-from app.contexts.identity.domain.repository import UserRepository
+from app.contexts.identity.application.ports import PasswordHasher, PasswordResetMail, TokenIssuer
+from app.contexts.identity.domain.model import (
+    MAX_RESET_REQUESTS,
+    PASSWORD_RESET_TTL,
+    Email,
+    PasswordReset,
+    User,
+    hash_reset_token,
+)
+from app.contexts.identity.domain.repository import PasswordResetRepository, UserRepository
 from app.shared.application.unit_of_work import UnitOfWork
-from app.shared.domain.errors import AlreadyExists, AuthenticationFailed, NotFound
+from app.shared.domain.errors import AlreadyExists, AuthenticationFailed, InvalidValue, NotFound
 from app.shared.domain.roles import Role
+from app.shared.domain.time import utc_now
 
 
 @dataclass(frozen=True)
@@ -100,3 +109,74 @@ class IdentityService:
         self._uow.track(user)
         self._uow.commit()
         return user
+
+
+class PasswordRecoveryService:
+    """Recuperar el acceso sin conocer la contraseña (pantalla "Auth/Recuperar contraseña").
+
+    1. ``request_reset``: arma el correo con un enlace de un solo uso que vence en 15 minutos.
+    2. ``reset_password``: con el token del enlace se elige una contraseña nueva.
+    """
+
+    def __init__(
+        self,
+        users: UserRepository,
+        resets: PasswordResetRepository,
+        uow: UnitOfWork,
+        hasher: PasswordHasher,
+        reset_url: str,
+    ) -> None:
+        self._users = users
+        self._resets = resets
+        self._uow = uow
+        self._hasher = hasher
+        self._reset_url = reset_url
+
+    def request_reset(self, email: str, now: datetime | None = None) -> PasswordResetMail | None:
+        """Prepara el correo de recuperación; devuelve None si no corresponde enviar nada.
+
+        No envía el correo: lo hace la API en segundo plano, así la respuesta tarda lo mismo
+        exista o no la cuenta. Tampoco avisa si la cuenta no existe, está desactivada o pidió
+        demasiados enlaces: la respuesta al usuario es siempre la misma, para no revelar qué
+        correos están registrados.
+        """
+        now = now or utc_now()
+        user = self._users.get_by_email(Email(email))
+        if user is None or not user.is_active:
+            return None
+        if self._resets.count_since(user.id, now - PASSWORD_RESET_TTL) >= MAX_RESET_REQUESTS:
+            return None
+        # Solo el último enlace enviado sirve: los anteriores se anulan.
+        for previous in self._resets.open_of(user.id):
+            previous.revoke(now)
+            self._resets.save(previous)
+        reset, token = PasswordReset.issue(user.id, now)
+        self._resets.add(reset)
+        self._uow.commit()
+        return PasswordResetMail(
+            to=user.email.value,
+            full_name=user.full_name,
+            link=self._link(token),
+            expires_in_minutes=int(PASSWORD_RESET_TTL.total_seconds() // 60),
+        )
+
+    def reset_password(self, token: str, new_password: str, now: datetime | None = None) -> None:
+        """Cambia la contraseña con el token del enlace. El enlace queda usado."""
+        now = now or utc_now()
+        reset = self._resets.by_token_hash(hash_reset_token(token), for_update=True)
+        invalid = InvalidValue("El enlace no es válido o ya venció. Pide uno nuevo.")
+        if reset is None:
+            raise invalid
+        user = self._users.get(reset.user_id)
+        if user is None or not user.is_active:
+            raise invalid
+        reset.use(now)
+        user.change_password(self._hasher.hash(new_password))
+        self._resets.save(reset)
+        self._users.save(user)
+        self._uow.commit()
+
+    def _link(self, token: str) -> str:
+        """Agrega el token al enlace configurado (respeta si ya trae otros parámetros)."""
+        separator = "&" if "?" in self._reset_url else "?"
+        return f"{self._reset_url}{separator}token={token}"

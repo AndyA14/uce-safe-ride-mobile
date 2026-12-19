@@ -1,13 +1,15 @@
 from uuid import UUID
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, BackgroundTasks, status
 
-from app.contexts.identity.api.dependencies import IdentityServiceDep
+from app.contexts.identity.api.dependencies import IdentityServiceDep, MailerDep, RecoveryServiceDep
 from app.contexts.identity.api.schemas import (
     ChangePasswordIn,
     CreateUserIn,
+    ForgotPasswordIn,
     LoginIn,
     RegisterIn,
+    ResetPasswordIn,
     TokenOut,
     UserOut,
     UserStatusIn,
@@ -44,6 +46,27 @@ def me(user: CurrentUser, service: IdentityServiceDep) -> UserOut:
 @auth_router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
 def change_password(payload: ChangePasswordIn, user: CurrentUser, service: IdentityServiceDep):
     service.change_password(user.user_id, payload.current_password, payload.new_password)
+
+
+@auth_router.post("/password/forgot", status_code=status.HTTP_202_ACCEPTED)
+def forgot_password(
+    payload: ForgotPasswordIn, service: RecoveryServiceDep, mailer: MailerDep, background: BackgroundTasks
+) -> dict[str, str]:
+    """Pide el enlace para recuperar la contraseña ("Enviar enlace").
+
+    Responde siempre 202 con el mismo mensaje, exista o no la cuenta, para no revelar qué
+    correos están registrados. El correo se envía en segundo plano, después de responder.
+    """
+    mail = service.request_reset(payload.email)
+    if mail is not None:
+        background.add_task(mailer.send, mail)
+    return {"detail": "Si el correo está registrado, te enviamos un enlace que vence en 15 minutos."}
+
+
+@auth_router.post("/password/reset", status_code=status.HTTP_204_NO_CONTENT)
+def reset_password(payload: ResetPasswordIn, service: RecoveryServiceDep) -> None:
+    """Elige una contraseña nueva con el token del enlace. 422 si el enlace no sirve o venció."""
+    service.reset_password(payload.token, payload.new_password)
 
 
 @users_router.get("", response_model=list[UserOut])
