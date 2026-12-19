@@ -20,6 +20,7 @@ from app.contexts.notifications.infrastructure.push_dispatcher import (
     DisabledPushDispatcher,
 )
 from app.contexts.notifications.infrastructure.repository import SqlAlchemyPushDeviceRepository
+from app.contexts.ratings.api.router import router as ratings_router
 from app.contexts.riders.api.router import router as riders_router
 from app.contexts.safety.api.router import router as safety_router
 from app.contexts.tracking.api.router import router as tracking_router
@@ -57,6 +58,8 @@ ROUTERS = (
     notifications_router,
     # Incidencias y alertas SOS.
     safety_router,
+    # Calificaciones de los viajes y nota de los conductores.
+    ratings_router,
 )
 
 
