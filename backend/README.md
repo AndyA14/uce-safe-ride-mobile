@@ -94,6 +94,7 @@ Reglas que sigue el código:
 | `riders` | `RiderProfile` | Perfil del estudiante: rutas favoritas, trayectos personales y rutas más usadas. |
 | `notifications` | `Notification`, `PushDevice` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, bus por llegar, salida de la ruta favorita, avisos del conductor, viaje cancelado, viaje perdido, incidencias) y notificaciones push a los teléfonos con Expo. |
 | `safety` | `Incident` | Incidencias del viaje (tráfico, falla mecánica, pasajero, accidente, clima) y alertas SOS que atiende la central de transporte. |
+| `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
 
 ### Roles
 - **STUDENT**: se registra solo, con correo `@uce.edu.ec`. Reserva, aborda, sigue el bus y gestiona su perfil.
@@ -170,6 +171,20 @@ En la base, dos índices únicos parciales impiden repetir asiento o código ent
   - Antes de iniciar el viaje solo se puede marcar `DEPARTING`.
   - El estado aparece en el detalle del viaje (`bus_status`, `bus_status_at`) y se difunde por el canal en vivo.
 
+## Calificaciones
+
+Pantallas del prototipo que cubre: *Estudiante/Calificar viaje* y la nota en *Perfil del conductor*.
+
+1. Cuando su viaje termina, el estudiante envía `POST /ratings/trips/{id}` con:
+   - `stars`, de 1 a 5. La app muestra el texto bajo las estrellas: "Malo", "Regular", "Bueno", "Muy bueno" o "Excelente".
+   - `highlights`, opcional, con lo que destaca: `PUNCTUAL`, `SAFE_DRIVING`, `FRIENDLY` o `CLEAN_BUS`.
+   - `comment`, opcional, de hasta 280 caracteres para el conductor.
+2. Solo puede calificar quien subió al bus y ya terminó su viaje: se bajó, o seguía a bordo cuando el conductor finalizó el viaje. Quien no se presentó no califica.
+3. Cada estudiante califica un viaje una sola vez, y como máximo 7 días después de terminarlo. La base de datos impide guardar dos calificaciones del mismo estudiante para el mismo viaje, aunque lleguen a la vez.
+4. `GET /ratings/trips/{id}/me` devuelve la calificación que ya dio, o `404` si todavía no calificó. La app lo usa para saber si debe mostrar la pantalla.
+5. `GET /ratings/drivers/{driver_id}` devuelve la nota del conductor: promedio con un decimal, cantidad, calificaciones por estrella y cuántas veces destacaron cada cosa. `GET /ratings/drivers/me` devuelve lo mismo para el conductor que consulta.
+6. Los comentarios (`recent`) solo los ven el propio conductor y los administradores, y nunca dicen qué estudiante los escribió.
+
 ## Incidencias y alertas SOS
 
 Pantallas del prototipo que cubre: *Conductor/Reportar incidencia*, *Estudiante/Centro de seguridad*, *Estudiante/Alerta SOS enviada* y *Admin/Alertas*.
@@ -207,6 +222,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Dispositivos | `GET/POST /devices`, `PUT /devices/{id}/vehicle`, `PATCH /devices/{id}/status`, `POST /devices/{id}/rotate-key`, `POST /devices/telemetry/location` |
 | Perfil del estudiante | `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage` |
 | Avisos | `GET /notifications/me`, `POST /notifications/me/read-all`, `POST /notifications/{id}/read`, `POST/GET /notifications/me/devices`, `DELETE /notifications/me/devices/{id}` |
+| Calificaciones | `POST /ratings/trips/{id}`, `GET /ratings/trips/{id}/me`, `GET /ratings/drivers/me` (conductor), `GET /ratings/drivers/{driver_id}` |
 | Seguridad | `POST /safety/incidents`, `GET /safety/incidents/me`, `POST /safety/incidents/{id}/cancel`, `GET /safety/incidents` (admin), `GET /safety/incidents/{id}`, `POST /safety/incidents/{id}/acknowledge`, `/resolve` (admin) |
 
 ## Qué cambió respecto al backend original (`uce-safe-ride`, rama `qa`)
@@ -231,3 +247,4 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 - **Datos de cámaras y sensores de velocidad**: los tipos de dispositivo ya existen, falta la ingesta de esos datos.
 - Las pruebas corren sobre SQLite; conviene correrlas también contra PostgreSQL en CI.
 - **Incidencias**: falta adjuntar foto y el clip de 30 s de la cámara del bus (necesita almacenamiento de archivos), contactos de confianza y compartir el viaje en vivo con ellos. La llamada al 911 la hace el teléfono, no el backend.
+- **Calificaciones**: falta el aviso al estudiante para que califique al terminar el viaje y el reporte de satisfacción del panel de administración (*Admin/Reportes*).
