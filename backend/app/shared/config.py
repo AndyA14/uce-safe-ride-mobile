@@ -28,6 +28,20 @@ class Settings(BaseSettings):
     # Access token de Expo: solo hace falta si se activa "Enhanced push security" en expo.dev.
     expo_access_token: str | None = None
 
+    # Correo saliente (recuperar contraseña). Sin SMTP_HOST no se envía ningún correo; en
+    # desarrollo el enlace se escribe en el log para poder probar el flujo.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    # STARTTLS en el puerto 587 (lo normal). En false la conexión va sin cifrar: solo para
+    # servidores de prueba locales como Mailpit.
+    smtp_starttls: bool = True
+    # Remitente que verá el estudiante.
+    mail_from: str = "UCE Safe Ride <no-reply@uce.edu.ec>"
+    # Dirección que abre la app en la pantalla "Nueva contraseña"; se le agrega ?token=...
+    password_reset_url: str = "ucesaferide://restablecer-contrasena"
+
     # CORS (lista separada por comas). La app móvil no lo necesita, el panel web sí.
     cors_origins: str = "*"
 
