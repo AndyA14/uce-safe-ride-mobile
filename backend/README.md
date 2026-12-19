@@ -85,7 +85,7 @@ Reglas que sigue el código:
 
 | Contexto | Agregados | Qué resuelve |
 |---|---|---|
-| `identity` | `User` | Registro de estudiantes con correo institucional, inicio de sesión con JWT, cuentas de conductor y administrador. |
+| `identity` | `User`, `PasswordReset` | Registro de estudiantes con correo institucional, inicio de sesión con JWT, recuperar la contraseña por correo, cuentas de conductor y administrador. |
 | `transit` | `Stop`, `Route` | Paradas georreferenciadas y rutas con paradas ordenadas (mínimo dos para operar). |
 | `fleet` | `Vehicle`, `Driver` | Buses con placa ecuatoriana, conductores con cédula validada, licencia vigente y disponibilidad. |
 | `trips` | `Trip` (con `Reservation`) | Programación, reservas con cupo, abordaje (también sin reserva), inicio, fin y cancelación. |
@@ -135,6 +135,23 @@ Cada aviso que se guarda en la bandeja se envía también como notificación pus
 4. Si Expo responde que el teléfono ya no está registrado (`DeviceNotRegistered`, la app se desinstaló), el token se borra.
 
 Se activa con `PUSH_NOTIFICATIONS_ENABLED=true`. `EXPO_ACCESS_TOKEN` solo hace falta si en expo.dev se activa "Enhanced push security". Las pruebas no salen a internet: usan un servidor de Expo simulado.
+
+## Recuperar la contraseña
+
+Pantalla del prototipo que cubre: *Auth/Recuperar contraseña* ("Te enviaremos un enlace seguro que vence en 15 minutos").
+
+1. La app envía `POST /auth/password/forgot` con `{"email": "..."}`. La respuesta es siempre `202` con el mismo mensaje, para no revelar qué correos están registrados.
+2. Si la cuenta existe y está activa, el backend envía en segundo plano un correo con el enlace `PASSWORD_RESET_URL?token=...` (por defecto `ucesaferide://restablecer-contrasena?token=...`), que abre la app en "Nueva contraseña". Como el envío ocurre después de responder, el tiempo de respuesta tampoco delata si la cuenta existe.
+3. La app envía `POST /auth/password/reset` con `{"token": "...", "new_password": "..."}` y recibe `204`. Si el enlace venció, ya se usó o fue reemplazado por uno más nuevo, recibe `422`.
+
+Reglas:
+- El enlace vence en 15 minutos y sirve una sola vez.
+- Pedir otro enlace anula los anteriores.
+- Una cuenta recibe como máximo 3 enlaces cada 15 minutos; los pedidos de más se ignoran sin avisar.
+- En la base solo se guarda la huella SHA-256 del token: quien lea la base no puede usar los enlaces pendientes.
+- Las cuentas desactivadas no reciben enlace, y los enlaces que tenían pendientes dejan de servir.
+
+El correo se envía por SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS`, `MAIL_FROM`). Sin `SMTP_HOST` no se envía nada: en desarrollo el enlace aparece en el log para probar el flujo, y en otros entornos solo se registra que no se envió. Para probar en local con un buzón real se puede usar Mailpit (`SMTP_HOST=localhost`, `SMTP_PORT=1025`, `SMTP_STARTTLS=false`).
 
 ## Boleto y abordaje con QR
 
@@ -211,7 +228,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 
 | Área | Endpoints |
 |---|---|
-| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/me/password` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/me/password`, `POST /auth/password/forgot`, `POST /auth/password/reset` |
 | Usuarios (admin) | `GET/POST /users`, `GET /users/{id}`, `PATCH /users/{id}/status` |
 | Paradas | `GET/POST /stops`, `GET/PATCH/DELETE /stops/{id}` |
 | Rutas | `GET/POST /routes`, `GET/PATCH /routes/{id}`, `PATCH /routes/{id}/status` |
@@ -243,7 +260,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 - **Notificaciones push en la app móvil**: el backend ya guarda los tokens y envía; falta que la app pida el permiso y registre su token.
 - **Recibos de Expo**: hoy solo se revisa la respuesta inmediata de Expo. Para saber si Apple o Google entregaron la notificación se consultan los recibos (`/push/getReceipts`) unos minutos después.
 - **Varias réplicas de la API**: el canal en vivo funciona en un solo proceso; para escalar se cambia por Redis Pub/Sub o MQTT con la misma interfaz.
-- **Revocación de tokens**: los JWT son de corta duración y sin estado; desactivar un usuario corta su acceso cuando su token vence.
+- **Revocación de tokens**: los JWT son de corta duración y sin estado; desactivar un usuario o restablecer su contraseña corta su acceso cuando su token vence (como máximo `ACCESS_TOKEN_EXPIRE_MINUTES`).
 - **Datos de cámaras y sensores de velocidad**: los tipos de dispositivo ya existen, falta la ingesta de esos datos.
 - Las pruebas corren sobre SQLite; conviene correrlas también contra PostgreSQL en CI.
 - **Incidencias**: falta adjuntar foto y el clip de 30 s de la cámara del bus (necesita almacenamiento de archivos), contactos de confianza y compartir el viaje en vivo con ellos. La llamada al 911 la hace el teléfono, no el backend.
