@@ -1,10 +1,12 @@
-"""Puerto de persistencia de las incidencias (la implementación está en infrastructure)."""
+"""Puertos de persistencia del contexto de seguridad (la implementación está en infrastructure)."""
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from app.contexts.safety.domain.model import Incident, IncidentKind, IncidentStatus
+from app.contexts.safety.domain.sharing import TripShare, TrustedContact
 
 
 @dataclass(frozen=True)
@@ -45,3 +47,30 @@ class IncidentRepository(ABC):
     @abstractmethod
     def active_sos_of(self, reporter_id: UUID) -> Incident | None:
         """Alerta SOS todavía activa del usuario, si tiene una."""
+
+
+class TrustedContactRepository(ABC):
+    @abstractmethod
+    def save(self, contact: TrustedContact) -> None: ...
+
+    @abstractmethod
+    def delete(self, contact: TrustedContact) -> None: ...
+
+    @abstractmethod
+    def get(self, contact_id: UUID) -> TrustedContact | None: ...
+
+    @abstractmethod
+    def of_owner(self, owner_id: UUID) -> list[TrustedContact]:
+        """Contactos del estudiante en el orden en que los agregó."""
+
+
+class TripShareRepository(ABC):
+    @abstractmethod
+    def save(self, share: TripShare) -> None: ...
+
+    @abstractmethod
+    def by_token_hash(self, token_hash: str) -> TripShare | None: ...
+
+    @abstractmethod
+    def active_of(self, owner_id: UUID, trip_id: UUID, now: datetime) -> list[TripShare]:
+        """Enlaces sin cortar ni vencer del estudiante para ese viaje."""
