@@ -12,7 +12,7 @@ from app.contexts.monitoring.infrastructure.adapters import TripsActiveTrips
 from app.contexts.monitoring.infrastructure.repository import SqlAlchemyVehicleAlertRepository
 from app.shared.domain.errors import BusinessRuleViolation
 from app.shared.infrastructure.unit_of_work import SqlAlchemyUnitOfWork
-from tests.conftest import World, auth, schedule_trip
+from tests.conftest import World, auth, pass_pre_trip_check, schedule_trip
 
 # Prefijo de la API.
 API = "/api/v1"
@@ -29,6 +29,7 @@ def start(client: TestClient, w: World) -> str:
     """Programa e inicia un viaje."""
     trip_id = schedule_trip(client, w, minutes_ahead=10)
     client.put(f"{API}/drivers/me/availability", headers=auth(w.driver), json={"online": True})
+    pass_pre_trip_check(client, w.driver, trip_id)
     assert client.post(f"{API}/trips/{trip_id}/start", headers=auth(w.driver)).status_code == 200
     return trip_id
 

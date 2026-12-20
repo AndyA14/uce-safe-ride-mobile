@@ -18,7 +18,15 @@ from app.contexts.trips.domain.model import (
     qr_payload,
 )
 from app.shared.domain.errors import InvalidValue
-from tests.conftest import World, auth, create_driver, register_student, schedule_trip, valid_cedula
+from tests.conftest import (
+    World,
+    auth,
+    create_driver,
+    pass_pre_trip_check,
+    register_student,
+    schedule_trip,
+    valid_cedula,
+)
 
 # Prefijo de la API.
 API = "/api/v1"
@@ -47,6 +55,7 @@ def start(client: TestClient, w: World, trip_id: str) -> None:
     """El conductor se conecta e inicia el viaje."""
     r = client.put(f"{API}/drivers/me/availability", headers=auth(w.driver), json={"online": True})
     assert r.status_code == 200, r.text
+    pass_pre_trip_check(client, w.driver, trip_id)
     r = client.post(f"{API}/trips/{trip_id}/start", headers=auth(w.driver))
     assert r.status_code == 200, r.text
 

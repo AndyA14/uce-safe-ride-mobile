@@ -2,7 +2,15 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from tests.conftest import World, auth, create_driver, register_student, schedule_trip, valid_cedula
+from tests.conftest import (
+    World,
+    auth,
+    create_driver,
+    pass_pre_trip_check,
+    register_student,
+    schedule_trip,
+    valid_cedula,
+)
 
 API = "/api/v1"
 
@@ -28,6 +36,7 @@ def test_full_trip_flow_with_live_tracking(client: TestClient, world: World) -> 
         client.put(f"{API}/drivers/me/availability", headers=auth(w.driver), json={"online": True}).status_code == 200
     )
     with client.websocket_connect(f"{API}/tracking/trips/{trip_id}/live?token={w.student}") as ws:
+        pass_pre_trip_check(client, w.driver, trip_id)
         r = client.post(f"{API}/trips/{trip_id}/start", headers=auth(w.driver))
         assert r.status_code == 200, r.text
         status_message = ws.receive_json()
@@ -108,6 +117,7 @@ def test_permissions_between_roles(client: TestClient, world: World) -> None:
 
     _, other_id = register_student(client, "luis@uce.edu.ec", "Luis Mora")
     client.put(f"{API}/drivers/me/availability", headers=auth(w.driver), json={"online": True})
+    pass_pre_trip_check(client, w.driver, trip_id)
     client.post(f"{API}/trips/{trip_id}/start", headers=auth(w.driver))
     r = client.post(f"{API}/trips/{trip_id}/passengers/{other_id}/board", headers=auth(w.student))
     assert r.status_code == 403
@@ -239,6 +249,7 @@ def test_iot_device_reports_location_for_running_trip(client: TestClient, world:
 
     trip_id = schedule_trip(client, w)
     client.put(f"{API}/drivers/me/availability", headers=auth(w.driver), json={"online": True})
+    pass_pre_trip_check(client, w.driver, trip_id)
     client.post(f"{API}/trips/{trip_id}/start", headers=auth(w.driver))
 
     payload = {"location": {"latitude": -0.23, "longitude": -78.51}, "speed_kmh": 25}
