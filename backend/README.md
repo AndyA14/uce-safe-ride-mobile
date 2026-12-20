@@ -15,6 +15,7 @@ uvicorn app.main:app --reload
 ```
 - Documentación interactiva: http://localhost:8000/docs
 - Estado: `GET /health`
+- Para el equipo de la app: [Guía de la API](GUIA_API.md) (sesión, errores, flujos por rol y canal en vivo).
 
 ### Docker (PostgreSQL)
 ```bash
