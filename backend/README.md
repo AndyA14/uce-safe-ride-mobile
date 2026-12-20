@@ -91,7 +91,7 @@ Reglas que sigue el código:
 | `trips` | `Trip` (con `Reservation`) | Programación, reservas con cupo, abordaje (también sin reserva), inicio, fin y cancelación. |
 | `tracking` | `PositionReport` | Posiciones GPS del celular del conductor o del sensor, historial, ETA a una parada y canal WebSocket en vivo. |
 | `devices` | `Device` | Dispositivos IoT por bus con clave propia (guardada como hash) e ingesta de ubicación. |
-| `riders` | `RiderProfile` | Perfil del estudiante: rutas favoritas, trayectos personales y rutas más usadas. |
+| `riders` | `RiderProfile`, `TripReminder` | Perfil del estudiante: rutas favoritas, trayectos personales, rutas más usadas y recordatorios de viaje. |
 | `notifications` | `Notification`, `PushDevice` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, bus por llegar, salida de la ruta favorita, avisos del conductor, viaje cancelado, viaje perdido, incidencias) y notificaciones push a los teléfonos con Expo. |
 | `safety` | `Incident`, `TrustedContact`, `TripShare` | Incidencias del viaje (tráfico, falla mecánica, pasajero, accidente, clima) y alertas SOS que atiende la central de transporte. Centro de seguridad: contactos de confianza y enlace para compartir el viaje en vivo. |
 | `inspections` | `PreTripCheck` | Chequeo previo del bus antes de cada viaje: sensores revisados solos y revisión visual del conductor. Sin un chequeo aprobado el viaje no inicia. |
@@ -137,6 +137,16 @@ Cada aviso que se guarda en la bandeja se envía también como notificación pus
 4. Si Expo responde que el teléfono ya no está registrado (`DeviceNotRegistered`, la app se desinstaló), el token se borra.
 
 Se activa con `PUSH_NOTIFICATIONS_ENABLED=true`. `EXPO_ACCESS_TOKEN` solo hace falta si en expo.dev se activa "Enhanced push security". Las pruebas no salen a internet: usan un servidor de Expo simulado.
+
+## Recordatorios de viaje
+
+Pantalla del prototipo que cubre: *Estudiante/Programar recordatorio*.
+
+- **Qué guarda:** el estudiante elige ruta, parada, sentido (`TO_UCE` para "Ida a la UCE", `FROM_UCE` para "Salida de la UCE") y la hora local a la que toma el bus. El aviso llega `lead_minutes` antes, 10 por defecto y entre 5 y 60.
+- **Repetición:** con "Repetir cada semana" (`repeat_weekly`) avisa los días elegidos (`weekdays`, 0 = lunes; lunes a viernes por defecto). Sin repetir, avisa una sola vez, en la próxima ocasión, y se apaga.
+- **Envío:** una tarea en segundo plano revisa los recordatorios cada `REMINDER_CHECK_INTERVAL_SECONDS` (60 por defecto) y envía el aviso "Tu bus sale pronto" (`kind: TRIP_REMINDER`) a la bandeja y por push. Nunca avisa dos veces el mismo día. Si el servidor estuvo apagado en el minuto exacto, avisa al volver, siempre que el bus todavía no haya pasado.
+- **Endpoints:** `GET/POST /riders/me/reminders` y `PATCH/DELETE /riders/me/reminders/{id}`, hasta 10 por estudiante. `active: false` lo apaga sin borrarlo. La parada tiene que pertenecer a la ruta. La respuesta incluye un `summary` listo para la tarjeta, por ejemplo "Lunes a viernes · aviso 10 min antes".
+- **Calificar el viaje:** al terminar un viaje, quienes lo hicieron completo reciben "¿Cómo estuvo tu viaje?" (`kind: RATE_TRIP`, con `trip_id`).
 
 ## Sesión y bloqueo de la cuenta
 
@@ -296,7 +306,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Viajes | `POST/GET /trips`, `GET /trips/upcoming`, `GET /trips/me/student`, `GET /trips/me/driver`, `GET /trips/{id}`, `POST/DELETE /trips/{id}/reservations[/me]`, `POST /trips/{id}/board`, `/alight`, `/start`, `/complete`, `/cancel`, `POST /trips/{id}/passengers/{student_id}/board`, `/alight`, `PUT /trips/{id}/bus-status`, `POST /trips/{id}/announcements`, `GET /trips/{id}/ticket`, `POST /trips/{id}/board-by-code` |
 | Rastreo | `POST /tracking/trips/{id}/positions`, `GET /tracking/trips/{id}/position`, `/history`, `/eta?stop_id=`, `GET /tracking/vehicles/{id}/position`, `WS /tracking/trips/{id}/live` |
 | Dispositivos | `GET/POST /devices`, `PUT /devices/{id}/vehicle`, `PATCH /devices/{id}/status`, `POST /devices/{id}/rotate-key`, `POST /devices/telemetry/location`, `POST /devices/telemetry/heartbeat` |
-| Perfil del estudiante | `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage` |
+| Perfil del estudiante | `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage`, `GET/POST /riders/me/reminders`, `PATCH/DELETE /riders/me/reminders/{id}` |
 | Avisos | `GET /notifications/me`, `POST /notifications/me/read-all`, `POST /notifications/{id}/read`, `POST/GET /notifications/me/devices`, `DELETE /notifications/me/devices/{id}` |
 | Calificaciones | `POST /ratings/trips/{id}`, `GET /ratings/trips/{id}/me`, `GET /ratings/drivers/me` (conductor), `GET /ratings/drivers/{driver_id}` |
 | Chequeo previo | `GET /inspections/trips/{trip_id}`, `POST /inspections/trips/{trip_id}` (conductor), `GET /inspections` (admin) |
@@ -326,4 +336,3 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 - **Datos de cámaras y sensores de puerta**: los tipos de dispositivo ya existen, falta la ingesta de esos datos. Con ella se agregan las alertas "puerta abierta en marcha" y "cámara desconectada" de *Admin/Alertas*. La velocidad y la batería ya llegan con la posición GPS.
 - Las pruebas corren sobre SQLite; conviene correrlas también contra PostgreSQL en CI.
 - **Incidencias**: falta adjuntar foto y el clip de 30 s de la cámara del bus (necesita almacenamiento de archivos). Los mensajes a los contactos de confianza quedan en el log hasta contratar un proveedor de SMS o WhatsApp. La llamada al 911 la hace el teléfono, no el backend.
-- **Calificaciones**: falta el aviso al estudiante para que califique al terminar el viaje y el reporte de satisfacción del panel de administración (*Admin/Reportes*).
