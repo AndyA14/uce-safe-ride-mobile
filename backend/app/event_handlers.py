@@ -9,6 +9,7 @@ from contextlib import contextmanager
 
 from sqlalchemy.orm import Session
 
+from app.contexts.inspections.domain.events import PreTripCheckFailed
 from app.contexts.monitoring.application.services import AlertDetector, PositionReading
 from app.contexts.monitoring.domain.events import VehicleAlertRaised
 from app.contexts.monitoring.infrastructure.repository import SqlAlchemyVehicleAlertRepository
@@ -190,6 +191,13 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
             )
 
     bus.subscribe(PositionRecorded, on_position_alerts)
+    # Un bus que no pasó el chequeo previo: la central debe buscar otra unidad.
+    bus.subscribe(
+        PreTripCheckFailed,
+        lambda e: with_notifications(
+            lambda s: s.notify_pre_trip_check_failed(e.check_id, e.trip_id, e.vehicle_id, e.failed_items)
+        ),
+    )
     # Cada alerta nueva llega a la central (bandeja y push de los administradores).
     bus.subscribe(
         VehicleAlertRaised,

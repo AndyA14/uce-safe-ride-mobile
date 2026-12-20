@@ -5,6 +5,7 @@ from fastapi import Depends
 from app.contexts.trips.application.services import TripService
 from app.contexts.trips.infrastructure.adapters import (
     FleetOperationsAdapter,
+    InspectionsDepartureClearance,
     TransitRouteCatalog,
 )
 from app.contexts.trips.infrastructure.repository import SqlAlchemyTripRepository
@@ -17,6 +18,7 @@ def get_trip_service(uow: UowDep) -> TripService:
         routes=TransitRouteCatalog(uow.session),
         fleet=FleetOperationsAdapter(uow.session),
         uow=uow,
+        clearance=InspectionsDepartureClearance(uow.session),
     )
 
 

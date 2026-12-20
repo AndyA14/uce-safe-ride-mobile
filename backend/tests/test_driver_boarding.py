@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
 
-from tests.conftest import World, auth, create_driver, schedule_trip, valid_cedula
+from tests.conftest import World, auth, create_driver, pass_pre_trip_check, schedule_trip, valid_cedula
 
 API = "/api/v1"
 
@@ -27,6 +27,7 @@ def _trip_with_other_driver(client: TestClient, w: World) -> tuple[str, str]:
     assert r.status_code == 201, r.text
     trip_id = r.json()["id"]
     client.put(f"{API}/drivers/me/availability", headers=auth(driver), json={"online": True})
+    pass_pre_trip_check(client, driver, trip_id)
     r = client.post(f"{API}/trips/{trip_id}/start", headers=auth(driver))
     assert r.status_code == 200, r.text
     return trip_id, driver

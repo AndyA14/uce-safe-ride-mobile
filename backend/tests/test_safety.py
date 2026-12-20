@@ -16,7 +16,15 @@ from app.main import create_app
 from app.shared.config import Settings
 from app.shared.domain.errors import BusinessRuleViolation, InvalidValue, PermissionDenied
 from app.shared.domain.roles import Role
-from tests.conftest import ADMIN_EMAIL, ADMIN_PASSWORD, World, auth, register_student, schedule_trip
+from tests.conftest import (
+    ADMIN_EMAIL,
+    ADMIN_PASSWORD,
+    World,
+    auth,
+    pass_pre_trip_check,
+    register_student,
+    schedule_trip,
+)
 
 # Prefijo de la API.
 API = "/api/v1"
@@ -77,6 +85,7 @@ def start_trip_with_student(client: TestClient, w: World) -> str:
     assert r.status_code == 201, r.text
     r = client.put(f"{API}/drivers/me/availability", headers=auth(w.driver), json={"online": True})
     assert r.status_code == 200, r.text
+    pass_pre_trip_check(client, w.driver, trip_id)
     r = client.post(f"{API}/trips/{trip_id}/start", headers=auth(w.driver))
     assert r.status_code == 200, r.text
     r = client.post(

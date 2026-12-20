@@ -8,7 +8,15 @@ from fastapi.testclient import TestClient
 
 from app.contexts.ratings.domain.model import RATING_WINDOW, Highlight, RiddenTrip, TripRating
 from app.shared.domain.errors import BusinessRuleViolation, InvalidValue
-from tests.conftest import World, auth, create_driver, register_student, schedule_trip, valid_cedula
+from tests.conftest import (
+    World,
+    auth,
+    create_driver,
+    pass_pre_trip_check,
+    register_student,
+    schedule_trip,
+    valid_cedula,
+)
 
 # Prefijo de la API.
 API = "/api/v1"
@@ -28,6 +36,7 @@ def ride(client: TestClient, w: World, students: tuple[str, ...] = ()) -> str:
         assert r.status_code == 201, r.text
     r = client.put(f"{API}/drivers/me/availability", headers=auth(w.driver), json={"online": True})
     assert r.status_code == 200, r.text
+    pass_pre_trip_check(client, w.driver, trip_id)
     assert client.post(f"{API}/trips/{trip_id}/start", headers=auth(w.driver)).status_code == 200
     for token in tokens:
         assert client.post(f"{API}/trips/{trip_id}/board", headers=auth(token)).status_code == 200
@@ -117,6 +126,7 @@ def test_student_who_alighted_can_rate_before_trip_ends(client: TestClient, worl
     trip_id = schedule_trip(client, world, minutes_ahead=10)
     client.post(f"{API}/trips/{trip_id}/reservations", headers=auth(world.student), json={})
     client.put(f"{API}/drivers/me/availability", headers=auth(world.driver), json={"online": True})
+    pass_pre_trip_check(client, world.driver, trip_id)
     client.post(f"{API}/trips/{trip_id}/start", headers=auth(world.driver))
     client.post(f"{API}/trips/{trip_id}/board", headers=auth(world.student))
 
@@ -131,6 +141,7 @@ def test_cannot_rate_trip_not_taken(client: TestClient, world: World) -> None:
     trip_id = schedule_trip(client, world, minutes_ahead=10)
     client.post(f"{API}/trips/{trip_id}/reservations", headers=auth(world.student), json={})
     client.put(f"{API}/drivers/me/availability", headers=auth(world.driver), json={"online": True})
+    pass_pre_trip_check(client, world.driver, trip_id)
     client.post(f"{API}/trips/{trip_id}/start", headers=auth(world.driver))
     client.post(f"{API}/trips/{trip_id}/complete", headers=auth(world.driver))
 
