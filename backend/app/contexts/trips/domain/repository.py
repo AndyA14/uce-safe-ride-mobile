@@ -50,4 +50,9 @@ class TripRepository(ABC):
         estudiante sigue con una reserva activa. Se bloquean para actualizarlos."""
 
     @abstractmethod
+    def stale_scheduled(self, *, scheduled_before: datetime, limit: int = 100) -> list[Trip]:
+        """Viajes que siguen programados con salida anterior a ``scheduled_before`` (nunca
+        iniciaron). Se bloquean para cerrarlos."""
+
+    @abstractmethod
     def trips_of_student(self, student_id: UUID, limit: int = 50) -> list[Trip]: ...
