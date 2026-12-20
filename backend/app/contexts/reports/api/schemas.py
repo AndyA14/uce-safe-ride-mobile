@@ -123,7 +123,8 @@ class DriverTripOut(BaseModel):
         arrived = local_hhmm(t.ended_at)
         timing = timing_label(t.delay_minutes)
         if arrived:
-            detail = f"{t.passengers} pasajeros · llegó {arrived}" + (f" (salió {timing})" if timing else "")
+            riders = f"{t.passengers} pasajero" + ("" if t.passengers == 1 else "s")
+            detail = f"{riders} · llegó {arrived}" + (f" (salió {timing})" if timing else "")
         elif t.status == "IN_PROGRESS":
             detail = "En curso"
         else:
