@@ -11,6 +11,7 @@
 """
 
 import hashlib
+import math
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -49,8 +50,9 @@ class LoginThrottle(AggregateRoot):
         """Lanza TooManyAttempts si el correo sigue bloqueado."""
         now = now or utc_now()
         if self.locked_until is not None and now < self.locked_until:
-            seconds = int((self.locked_until - now).total_seconds()) + 1
-            minutes = -(-seconds // 60)
+            # Redondeo hacia arriba: nunca decir "0 min" si todavía falta un poco.
+            seconds = math.ceil((self.locked_until - now).total_seconds())
+            minutes = math.ceil(seconds / 60)
             raise TooManyAttempts(
                 f"Demasiados intentos fallidos. Intenta de nuevo en {minutes} min o recupera tu contraseña.",
                 retry_after_seconds=seconds,
