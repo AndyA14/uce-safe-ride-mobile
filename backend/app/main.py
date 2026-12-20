@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.background_jobs import gps_watchdog_loop, reminders_loop
+from app.contexts.conduct.api.router import router as conduct_router
 from app.contexts.devices.api.router import router as devices_router
 from app.contexts.fleet.api.router import drivers_router, vehicles_router
 from app.contexts.identity.api.router import auth_router, users_router
@@ -77,6 +78,7 @@ ROUTERS = (
     ratings_router,
     # Panel y reportes del administrador.
     reports_router,
+    conduct_router,
 )
 
 
