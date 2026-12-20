@@ -15,6 +15,16 @@ from app.contexts.notifications.domain.model import DevicePlatform, Notification
 from app.contexts.notifications.domain.repository import NotificationRepository, PushDeviceRepository
 from app.shared.application.unit_of_work import UnitOfWork
 from app.shared.domain.errors import NotFound, PermissionDenied
+from app.shared.domain.time import LOCAL_TZ
+
+# Motivos de los reportes de pasajeros, como se leen en los avisos.
+_REASONS = {
+    "DRUNK": "estado etílico",
+    "AGGRESSION": "agresión",
+    "HARASSMENT": "acoso",
+    "DAMAGE": "daños",
+    "OTHER": "mala conducta",
+}
 
 
 def _hhmm(when: datetime) -> str:
@@ -224,6 +234,67 @@ class NotificationService:
             "¿Cómo estuvo tu viaje?",
             f"Califica tu viaje en la ruta {self._route(route_id)}: tu opinión ayuda a mejorar el servicio.",
             {"trip_id": str(trip_id)},
+        )
+
+    def notify_passenger_reported(self, report_id: UUID, reason: str, boarding_denied: bool) -> None:
+        """Avisa a Seguridad que hay un reporte de pasajero por revisar."""
+        label = _REASONS.get(reason, "mala conducta")
+        boarding = "no lo dejó subir" if boarding_denied else "lo dejó subir"
+        self._send(
+            self._admin_ids(),
+            NotificationKind.PASSENGER_REPORTED,
+            "Nuevo reporte de pasajero",
+            f"Un conductor reportó a un pasajero por {label} y {boarding}. Revísalo en Reportes de pasajeros.",
+            {"report_id": str(report_id)},
+        )
+
+    def notify_conduct_warning(self, student_id: UUID, report_id: UUID, reason: str) -> None:
+        """Advertencia al estudiante (sin suspensión)."""
+        label = _REASONS.get(reason, "mala conducta")
+        self._send(
+            [student_id],
+            NotificationKind.CONDUCT_WARNING,
+            "Advertencia de Seguridad UCE",
+            f"Recibimos un reporte por {label} en el bus. Esta vez es una advertencia; si se repite, "
+            "tu cuenta puede ser suspendida.",
+            {"report_id": str(report_id)},
+        )
+
+    def notify_account_suspended(self, student_id: UUID, suspension_id: UUID, reason: str, ends_at: datetime) -> None:
+        """Suspensión de la cuenta: hasta cuándo, por qué y que puede apelar."""
+        label = _REASONS.get(reason, "mala conducta")
+        until = ends_at.astimezone(LOCAL_TZ).strftime("%d/%m/%Y")
+        self._send(
+            [student_id],
+            NotificationKind.ACCOUNT_SUSPENDED,
+            "Tu cuenta está suspendida",
+            f"Por un reporte de {label}, no puedes reservar hasta el {until}. Si crees que es un error, apela.",
+            {"suspension_id": str(suspension_id)},
+        )
+
+    def notify_appeal_submitted(self, appeal_id: UUID) -> None:
+        """Avisa a Seguridad que hay una apelación que revisar en 48 horas."""
+        self._send(
+            self._admin_ids(),
+            NotificationKind.APPEAL_SUBMITTED,
+            "Nueva apelación",
+            "Un estudiante apeló su suspensión. Hay que revisarla en 48 horas como máximo.",
+            {"appeal_id": str(appeal_id)},
+        )
+
+    def notify_appeal_resolved(self, student_id: UUID, appeal_id: UUID, accepted: bool) -> None:
+        """Resultado de la apelación."""
+        body = (
+            "Aceptamos tu apelación: tu suspensión se levantó y ya puedes reservar."
+            if accepted
+            else "Revisamos tu apelación y la suspensión se mantiene. Puedes ver el detalle en Tu cuenta."
+        )
+        self._send(
+            [student_id],
+            NotificationKind.APPEAL_RESOLVED,
+            "Respuesta a tu apelación",
+            body,
+            {"appeal_id": str(appeal_id), "accepted": "true" if accepted else "false"},
         )
 
     def notify_missed_trip(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID) -> None:

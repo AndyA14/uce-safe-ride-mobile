@@ -2,6 +2,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.contexts.conduct.infrastructure.repository import SqlAlchemySuspensionRepository
 from app.contexts.fleet.infrastructure.repository import (
     SqlAlchemyDriverRepository,
     SqlAlchemyVehicleRepository,
@@ -10,7 +11,7 @@ from app.contexts.inspections.domain.model import CHECK_VALIDITY, CheckResult
 from app.contexts.inspections.infrastructure.repository import SqlAlchemyPreTripCheckRepository
 from app.contexts.transit.infrastructure.repository import SqlAlchemyRouteRepository
 from app.shared.domain.errors import BusinessRuleViolation, NotFound
-from app.shared.domain.time import utc_now
+from app.shared.domain.time import LOCAL_TZ, utc_now
 
 
 class TransitRouteCatalog:
@@ -98,3 +99,18 @@ class InspectionsDepartureClearance:
         if not check.allows_departure():
             minutes = int(CHECK_VALIDITY.total_seconds() // 60)
             raise BusinessRuleViolation(f"El chequeo previo venció (vale {minutes} minutos): repítelo")
+
+
+class ConductRiderEligibility:
+    """Consulta en conduct si el estudiante tiene una suspensión vigente."""
+
+    def __init__(self, session: Session) -> None:
+        self._suspensions = SqlAlchemySuspensionRepository(session)
+
+    def ensure_can_reserve(self, student_id: UUID) -> None:
+        suspension = self._suspensions.active_of(student_id, utc_now())
+        if suspension is not None:
+            until = suspension.ends_at.astimezone(LOCAL_TZ).strftime("%d/%m/%Y %H:%M")
+            raise BusinessRuleViolation(
+                f"Tu cuenta está suspendida hasta el {until}: puedes ver rutas y horarios, pero no reservar"
+            )

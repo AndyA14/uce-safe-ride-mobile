@@ -1,5 +1,6 @@
 """Registra en ``Base.metadata`` las tablas de todos los contextos."""
 
+from app.contexts.conduct.infrastructure import orm as conduct_orm  # noqa: F401
 from app.contexts.devices.infrastructure import orm as devices_orm  # noqa: F401
 from app.contexts.fleet.infrastructure import orm as fleet_orm  # noqa: F401
 from app.contexts.identity.infrastructure import orm as identity_orm  # noqa: F401

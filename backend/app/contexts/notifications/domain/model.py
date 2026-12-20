@@ -33,6 +33,16 @@ class NotificationKind(StrEnum):
     TRIP_REMINDER = "TRIP_REMINDER"
     # Para el estudiante: terminó su viaje, puede calificarlo.
     RATE_TRIP = "RATE_TRIP"
+    # Para la central: un conductor reportó a un pasajero.
+    PASSENGER_REPORTED = "PASSENGER_REPORTED"
+    # Para el estudiante: Seguridad lo advirtió por un reporte.
+    CONDUCT_WARNING = "CONDUCT_WARNING"
+    # Para el estudiante: su cuenta fue suspendida.
+    ACCOUNT_SUSPENDED = "ACCOUNT_SUSPENDED"
+    # Para la central: un estudiante apeló su suspensión.
+    APPEAL_SUBMITTED = "APPEAL_SUBMITTED"
+    # Para el estudiante: se resolvió su apelación.
+    APPEAL_RESOLVED = "APPEAL_RESOLVED"
     GENERAL = "GENERAL"
 
 
