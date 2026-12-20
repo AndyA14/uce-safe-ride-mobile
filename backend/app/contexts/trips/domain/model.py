@@ -114,6 +114,8 @@ class TripStatus(StrEnum):
 
 
 OPEN_STATUSES = (TripStatus.SCHEDULED, TripStatus.IN_PROGRESS)
+# Motivo con el que se cierran los viajes programados que nunca iniciaron.
+EXPIRED_TRIP_REASON = "El viaje no inició a tiempo"
 
 
 class ReservationStatus(StrEnum):
@@ -416,6 +418,22 @@ class Trip(AggregateRoot):
                 affected_students=tuple(affected),
             )
         )
+
+    def expire(self, now: datetime | None = None) -> None:
+        """Cierra un viaje programado que nunca inició: queda cancelado y libera sus reservas.
+
+        No publica eventos: los avisos llegarían horas después de la salida. Las reservas pasan a
+        CANCELLED y no a NO_SHOW, porque el viaje no ocurrió y no es culpa del estudiante.
+        """
+        self._ensure_status((TripStatus.SCHEDULED,), "cerrar por vencido")
+        now = now or utc_now()
+        for reservation in self.reservations:
+            if reservation.occupies_seat:
+                reservation.status = ReservationStatus.CANCELLED
+                reservation.finished_at = now
+        self.status = TripStatus.CANCELLED
+        self.ended_at = now
+        self.cancel_reason = EXPIRED_TRIP_REASON
 
     # ---------- Estado del bus y avisos del conductor ----------
     def update_bus_status(self, status: BusStatus, now: datetime | None = None) -> None:
