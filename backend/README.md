@@ -94,6 +94,7 @@ Reglas que sigue el código:
 | `riders` | `RiderProfile` | Perfil del estudiante: rutas favoritas, trayectos personales y rutas más usadas. |
 | `notifications` | `Notification`, `PushDevice` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, bus por llegar, salida de la ruta favorita, avisos del conductor, viaje cancelado, viaje perdido, incidencias) y notificaciones push a los teléfonos con Expo. |
 | `safety` | `Incident` | Incidencias del viaje (tráfico, falla mecánica, pasajero, accidente, clima) y alertas SOS que atiende la central de transporte. |
+| `inspections` | `PreTripCheck` | Chequeo previo del bus antes de cada viaje: sensores revisados solos y revisión visual del conductor. Sin un chequeo aprobado el viaje no inicia. |
 | `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
 | `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
 
@@ -217,6 +218,23 @@ Pantallas del prototipo que cubre: *Conductor/Reportar incidencia*, *Estudiante/
 
 Estados: `OPEN` → `ACKNOWLEDGED` → `RESOLVED`, o `CANCELLED` desde los dos primeros. El panel (`GET /safety/incidents`) muestra primero los SOS activos y filtra por `status`, `kind` y `trip_id`.
 
+## Chequeo previo del bus
+
+Pantalla del prototipo que cubre: *Conductor/Chequeo previo* ("4 de 5 listos").
+
+1. Al abrir la pantalla, la app pide `GET /inspections/trips/{trip_id}`. Recibe el estado de cada sensor en ese momento, el último chequeo del viaje y los contadores `ready`/`total`.
+2. El conductor revisa frenos, luces y llantas y envía `POST /inspections/trips/{trip_id}` con `{"brakes_ok", "lights_ok", "tires_ok", "note"}`.
+3. Para "Desliza para iniciar viaje", `POST /trips/{id}/start` exige que el último chequeo del viaje esté **aprobado** y tenga **menos de 60 minutos**. Si no, responde `409` y explica el motivo.
+
+| Elemento | Cómo se revisa | Si falla |
+|---|---|---|
+| GPS, cámara de cabina, sensor de velocidad, conectividad 4G | Solos: el sensor está `OK` si su equipo IoT dio señal en los últimos 10 minutos. Si el bus no tiene ese equipo, queda `NOT_INSTALLED`. | Queda como advertencia (`warnings`) y **no** impide salir: el celular del conductor también envía la posición. |
+| Revisión visual (frenos, luces y llantas) | La confirma el conductor | El chequeo queda `REJECTED`, el viaje no puede iniciar y la central recibe el aviso "Bus no apto para salir" (`kind: PRE_TRIP_CHECK_FAILED`). |
+
+- **Se puede repetir:** después de cambiar una luz, el conductor repite el chequeo y cuenta el último. Todos quedan guardados con la foto de los sensores de ese momento.
+- **Quién lo hace:** solo el conductor asignado al viaje, y solo con el viaje programado. La central ve el estado de cada viaje y el historial en `GET /inspections?vehicle_id=&result=REJECTED`.
+- **Señal de los equipos:** los equipos que no envían posición (cámara, sensor de velocidad, gateway 4G) avisan que siguen conectados con `POST /devices/telemetry/heartbeat` y el encabezado `X-Device-Key`. El GPS se da por conectado con cada posición que envía.
+
 ## Alertas automáticas de la flota
 
 Pantalla del prototipo que cubre: *Admin/Alertas* (Monitoreo 24/7). Nadie las reporta: el sistema las detecta con los datos que envía cada bus.
@@ -239,6 +257,7 @@ Pantalla del prototipo que cubre: *Admin/Alertas* (Monitoreo 24/7). Nadie las re
 1. El administrador registra el dispositivo con `POST /api/v1/devices` y recibe su `api_key` **una sola vez**.
 2. El dispositivo envía `POST /api/v1/devices/telemetry/location` con el encabezado `X-Device-Key`.
 3. Si el bus tiene un viaje en curso, la posición se asocia a ese viaje y se difunde por WebSocket.
+4. Los equipos que no envían posición mandan cada pocos minutos `POST /api/v1/devices/telemetry/heartbeat` (también con `X-Device-Key`). El chequeo previo usa esa señal para saber qué sensores están conectados.
 
 El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) para cuando se agreguen esos datos.
 
@@ -254,10 +273,11 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Conductores | `GET/PATCH /drivers/me`, `PUT /drivers/me/availability`, `GET/POST /drivers`, `GET/PATCH /drivers/{id}` |
 | Viajes | `POST/GET /trips`, `GET /trips/upcoming`, `GET /trips/me/student`, `GET /trips/me/driver`, `GET /trips/{id}`, `POST/DELETE /trips/{id}/reservations[/me]`, `POST /trips/{id}/board`, `/alight`, `/start`, `/complete`, `/cancel`, `POST /trips/{id}/passengers/{student_id}/board`, `/alight`, `PUT /trips/{id}/bus-status`, `POST /trips/{id}/announcements`, `GET /trips/{id}/ticket`, `POST /trips/{id}/board-by-code` |
 | Rastreo | `POST /tracking/trips/{id}/positions`, `GET /tracking/trips/{id}/position`, `/history`, `/eta?stop_id=`, `GET /tracking/vehicles/{id}/position`, `WS /tracking/trips/{id}/live` |
-| Dispositivos | `GET/POST /devices`, `PUT /devices/{id}/vehicle`, `PATCH /devices/{id}/status`, `POST /devices/{id}/rotate-key`, `POST /devices/telemetry/location` |
+| Dispositivos | `GET/POST /devices`, `PUT /devices/{id}/vehicle`, `PATCH /devices/{id}/status`, `POST /devices/{id}/rotate-key`, `POST /devices/telemetry/location`, `POST /devices/telemetry/heartbeat` |
 | Perfil del estudiante | `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage` |
 | Avisos | `GET /notifications/me`, `POST /notifications/me/read-all`, `POST /notifications/{id}/read`, `POST/GET /notifications/me/devices`, `DELETE /notifications/me/devices/{id}` |
 | Calificaciones | `POST /ratings/trips/{id}`, `GET /ratings/trips/{id}/me`, `GET /ratings/drivers/me` (conductor), `GET /ratings/drivers/{driver_id}` |
+| Chequeo previo | `GET /inspections/trips/{trip_id}`, `POST /inspections/trips/{trip_id}` (conductor), `GET /inspections` (admin) |
 | Alertas de la flota (admin) | `GET /monitoring/alerts`, `GET /monitoring/alerts/{id}`, `POST /monitoring/alerts/{id}/resolve` |
 | Seguridad | `POST /safety/incidents`, `GET /safety/incidents/me`, `POST /safety/incidents/{id}/cancel`, `GET /safety/incidents` (admin), `GET /safety/incidents/{id}`, `POST /safety/incidents/{id}/acknowledge`, `/resolve` (admin) |
 
@@ -265,7 +285,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 
 | Original | Ahora | Por qué |
 |---|---|---|
-| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 11 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
+| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 12 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
 | El registro aceptaba `role` desde el cliente | El registro público siempre crea `STUDENT` y exige correo institucional | Cualquiera podía crearse una cuenta de administrador. |
 | Iniciar un viaje no validaba su estado | Máquina de estados en el agregado `Trip` | Evita viajes iniciados dos veces o tras cancelarse. |
 | Contadores de pasajeros duplicados en dos servicios | El cupo se calcula desde las reservas del propio `Trip` | Los contadores se desincronizaban. |
