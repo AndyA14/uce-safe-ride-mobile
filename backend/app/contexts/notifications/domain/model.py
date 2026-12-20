@@ -25,6 +25,8 @@ class NotificationKind(StrEnum):
     SAFETY_ALERT = "SAFETY_ALERT"
     # Para quien reportó: la central atendió o cerró su incidencia.
     INCIDENT_UPDATE = "INCIDENT_UPDATE"
+    # Para la central: el sistema detectó un problema en un bus (velocidad, GPS, batería).
+    VEHICLE_ALERT = "VEHICLE_ALERT"
     GENERAL = "GENERAL"
 
 
