@@ -6,7 +6,9 @@ from fastapi import Depends, Request
 from app.contexts.identity.application.ports import PasswordResetMailer
 from app.contexts.identity.application.services import IdentityService, PasswordRecoveryService
 from app.contexts.identity.application.sessions import SessionService
+from app.contexts.identity.domain.access_log import ClientInfo
 from app.contexts.identity.infrastructure.repository import (
+    SqlAlchemyAccessLogRepository,
     SqlAlchemyLoginThrottleRepository,
     SqlAlchemyPasswordResetRepository,
     SqlAlchemyRefreshTokenRepository,
@@ -39,6 +41,12 @@ def get_session_service(request: Request, uow: UowDep) -> SessionService:
         hasher=BcryptPasswordHasher(),
         tokens=request.app.state.token_service,
         refresh_lifetime=timedelta(days=request.app.state.settings.refresh_token_expire_days),
+        access_log=SqlAlchemyAccessLogRepository(uow.session),
+        # IP de la conexión (no se usa X-Forwarded-For: cualquiera puede inventarlo).
+        client=ClientInfo(
+            ip=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent"),
+        ),
     )
 
 
