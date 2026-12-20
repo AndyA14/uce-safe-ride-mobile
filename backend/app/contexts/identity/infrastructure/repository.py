@@ -4,8 +4,10 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app.contexts.identity.domain.access_log import AccessEvent, AccessLogEntry
 from app.contexts.identity.domain.model import Email, PasswordReset, User
 from app.contexts.identity.domain.repository import (
+    AccessLogRepository,
     LoginThrottleRepository,
     PasswordResetRepository,
     RefreshTokenRepository,
@@ -13,6 +15,7 @@ from app.contexts.identity.domain.repository import (
 )
 from app.contexts.identity.domain.sessions import LoginThrottle, RefreshToken
 from app.contexts.identity.infrastructure.orm import (
+    AccessLogRecord,
     LoginThrottleRecord,
     PasswordResetRecord,
     RefreshTokenRecord,
@@ -76,6 +79,14 @@ class SqlAlchemyUserRepository(UserRepository):
     def exists_with_role(self, role: Role) -> bool:
         query = select(UserRecord.id).where(UserRecord.role == role.value).limit(1)
         return self._session.scalar(query) is not None
+
+    def count_by_role(self) -> dict[Role, int]:
+        rows = self._session.execute(
+            select(UserRecord.role, func.count(UserRecord.id))
+            .where(UserRecord.is_active.is_(True))
+            .group_by(UserRecord.role)
+        )
+        return {Role(role): count for role, count in rows}
 
 
 def _reset_to_domain(r: PasswordResetRecord) -> PasswordReset:
@@ -226,3 +237,49 @@ class SqlAlchemyRefreshTokenRepository(RefreshTokenRepository):
             .where(RefreshTokenRecord.user_id == user_id, RefreshTokenRecord.revoked_at.is_(None))
             .values(revoked_at=now)
         )
+
+
+class SqlAlchemyAccessLogRepository(AccessLogRepository):
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def append(self, entry: AccessLogEntry) -> None:
+        self._session.add(
+            AccessLogRecord(
+                id=entry.id,
+                event=entry.event.value,
+                email=entry.email,
+                user_id=entry.user_id,
+                ip=entry.ip,
+                user_agent=entry.user_agent,
+                occurred_at=entry.occurred_at,
+            )
+        )
+
+    def list(
+        self,
+        *,
+        user_id: UUID | None = None,
+        email: str | None = None,
+        event: AccessEvent | None = None,
+        limit: int = 100,
+    ) -> list[AccessLogEntry]:
+        query = select(AccessLogRecord).order_by(AccessLogRecord.occurred_at.desc()).limit(limit)
+        if user_id is not None:
+            query = query.where(AccessLogRecord.user_id == user_id)
+        if email is not None:
+            query = query.where(AccessLogRecord.email == email.strip().lower())
+        if event is not None:
+            query = query.where(AccessLogRecord.event == event.value)
+        return [
+            AccessLogEntry(
+                id=r.id,
+                event=AccessEvent(r.event),
+                email=r.email,
+                user_id=r.user_id,
+                ip=r.ip,
+                user_agent=r.user_agent,
+                occurred_at=as_utc(r.occurred_at),
+            )
+            for r in self._session.scalars(query)
+        ]

@@ -11,6 +11,7 @@ from app.contexts.conduct.api.router import router as conduct_router
 from app.contexts.devices.api.router import router as devices_router
 from app.contexts.fleet.api.router import drivers_router, vehicles_router
 from app.contexts.identity.api.router import auth_router, users_router
+from app.contexts.identity.api.security_router import router as security_router
 from app.contexts.identity.application.ports import PasswordResetMailer
 from app.contexts.identity.application.services import IdentityService
 from app.contexts.identity.infrastructure.account_status import is_account_active
@@ -81,6 +82,7 @@ ROUTERS = (
     reports_router,
     driver_summary_router,
     conduct_router,
+    security_router,
 )
 
 

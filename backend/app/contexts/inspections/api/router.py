@@ -9,7 +9,7 @@ from app.contexts.inspections.api.dependencies import PreTripCheckServiceDep
 from app.contexts.inspections.api.schemas import PreTripCheckIn, PreTripCheckOut, PreTripCheckStatusOut
 from app.contexts.inspections.domain.model import CheckResult
 from app.contexts.inspections.domain.repository import CheckFilter
-from app.shared.api.dependencies import AdminUser, CurrentUser, DriverUser
+from app.shared.api.dependencies import CurrentUser, DriverUser, StaffReader
 
 router = APIRouter(prefix="/inspections", tags=["inspections"])
 
@@ -34,7 +34,7 @@ def perform_pre_trip_check(
 
 @router.get("", response_model=list[PreTripCheckOut])
 def list_pre_trip_checks(
-    _: AdminUser,
+    _: StaffReader,
     service: PreTripCheckServiceDep,
     vehicle_id: UUID | None = None,
     result: CheckResult | None = None,

@@ -60,5 +60,7 @@ def require_roles(*roles: Role) -> Callable[[TokenClaims], TokenClaims]:
 
 
 AdminUser = Annotated[TokenClaims, Depends(require_roles(Role.ADMIN))]
+# Lectura del panel: administradores y Soporte (que solo consulta, no modifica).
+StaffReader = Annotated[TokenClaims, Depends(require_roles(Role.ADMIN, Role.SUPPORT))]
 StudentUser = Annotated[TokenClaims, Depends(require_roles(Role.STUDENT))]
 DriverUser = Annotated[TokenClaims, Depends(require_roles(Role.DRIVER))]

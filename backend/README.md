@@ -109,12 +109,13 @@ Reglas que sigue el código:
 | `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
 | `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
 | `conduct` | `PassengerReport`, `Suspension`, `Appeal` | Reportes de pasajeros que hacen los conductores, revisión de Seguridad UCE (advertir, suspender o descartar), bloqueo de reservas durante la suspensión y apelaciones. |
-| `reports` | — (solo lectura) | Panel del administrador, reportes de viajes, puntualidad y satisfacción con descarga en CSV, y resumen del día del conductor. |
+| `reports` | — (solo lectura) | Panel del administrador, reportes de viajes, puntualidad y satisfacción con descarga en CSV y PDF, y resumen del día del conductor. |
 
 ### Roles
 - **STUDENT**: se registra solo, con correo `@uce.edu.ec`. Reserva, aborda, sigue el bus y gestiona su perfil.
 - **DRIVER**: lo crea un administrador (`POST /users` y luego `POST /drivers`). Se conecta, inicia y termina sus viajes, envía su ubicación y registra abordajes.
 - **ADMIN**: el primero se crea al arrancar con `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD`. Gestiona paradas, rutas, flota, viajes y dispositivos.
+- **SUPPORT**: lo crea un administrador (`POST /users` con `role: SUPPORT`). Personal de la central que consulta todo (panel, cuentas, viajes, alertas, incidencias, reportes de pasajeros) pero no puede modificar nada. Las consultas del panel usan la dependencia `StaffReader` (administrador o Soporte).
 
 ### Reglas de negocio principales
 - Nadie elige su rol al registrarse; el registro público siempre crea un estudiante.
@@ -180,6 +181,24 @@ Pantalla del prototipo que cubre: *Estudiante/Programar recordatorio*.
 - **Envío:** una tarea en segundo plano revisa los recordatorios cada `REMINDER_CHECK_INTERVAL_SECONDS` (60 por defecto) y envía el aviso "Tu bus sale pronto" (`kind: TRIP_REMINDER`) a la bandeja y por push. Nunca avisa dos veces el mismo día. Si el servidor estuvo apagado en el minuto exacto, avisa al volver, siempre que el bus todavía no haya pasado.
 - **Endpoints:** `GET/POST /riders/me/reminders` y `PATCH/DELETE /riders/me/reminders/{id}`, hasta 10 por estudiante. `active: false` lo apaga sin borrarlo. La parada tiene que pertenecer a la ruta. La respuesta incluye un `summary` listo para la tarjeta, por ejemplo "Lunes a viernes · aviso 10 min antes".
 - **Calificar el viaje:** al terminar un viaje, quienes lo hicieron completo reciben "¿Cómo estuvo tu viaje?" (`kind: RATE_TRIP`, con `trip_id`).
+
+## Roles y registro de accesos
+
+Pantalla del prototipo que cubre: *Admin/Roles y accesos*.
+
+- **Roles:** `GET /security/roles` devuelve cada rol con sus cuentas activas, la lista de sus permisos y un resumen para la tarjeta ("1.180 usuarios · ver rutas, reservar, check-in").
+  - Los permisos están en `identity/domain/permissions.py` y describen lo que la API ya aplica.
+  - El administrador tiene todo lo de Soporte y además puede modificar.
+- **Políticas activas:** duración del token de acceso, bloqueo tras 5 intentos y dominio de los estudiantes, leídos de la configuración ("JWT 15 min · bloqueo tras 5 intentos · solo @uce.edu.ec para estudiantes.").
+- **Registro de accesos:** `GET /security/access-log` (solo administradores) lista, lo más reciente primero, cada uno de estos eventos:
+  - inicio de sesión (`LOGIN_SUCCEEDED`);
+  - contraseña incorrecta (`LOGIN_FAILED`);
+  - bloqueo por intentos (`LOGIN_BLOCKED`);
+  - cierre de sesión (`LOGOUT`);
+  - reuso de un token de renovación ya canjeado (`SESSION_REUSE_DETECTED`, posible robo).
+- **Datos guardados:** el correo, la cuenta, la IP de la conexión, el navegador o app (`User-Agent`) y la hora. Nunca guarda contraseñas ni tokens.
+- **Filtros:** `user_id`, `email`, `event` y `limit` (hasta 500).
+- **IP:** se toma de la conexión y no de `X-Forwarded-For`, porque cualquiera puede inventar ese encabezado. Detrás de un proxy hay que configurar uvicorn con `--proxy-headers`.
 
 ## Sesión y bloqueo de la cuenta
 
@@ -273,7 +292,7 @@ Pantallas del prototipo que cubre: *Admin/Panel* (Centro de control) y *Admin/Re
   - Satisfacción: promedio de estrellas de las calificaciones del periodo.
   - Pasajeros transportados.
 - `GET /reports/summary.csv?period=...` descarga el mismo reporte en CSV para abrirlo en Excel o Google Sheets.
-- `GET /reports/summary.pdf?period=...` descarga el reporte en PDF (botón "Exportar PDF"), listo para imprimir o adjuntar: indicadores, gráfico de barras de viajes por día y tabla diaria. Los indicadores sin datos dicen "Sin datos" en lugar de un 0 engañoso. Se genera con `fpdf2`, en Python puro, sin dependencias del sistema.
+- `GET /reports/summary.pdf?period=...` (administrador o Soporte) descarga el reporte en PDF (botón "Exportar PDF"), listo para imprimir o adjuntar: indicadores, gráfico de barras de viajes por día y tabla diaria. Los indicadores sin datos dicen "Sin datos" en lugar de un 0 engañoso. Se genera con `fpdf2`, en Python puro, sin dependencias del sistema.
 
 Si no hay datos, un indicador vale `null` (por ejemplo, la puntualidad de una semana sin viajes) en lugar de mostrar un 0 % engañoso.
 
@@ -363,6 +382,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 
 | Área | Endpoints |
 |---|---|
+| Roles y accesos | `GET /security/roles` (admin y Soporte), `GET /security/access-log` (admin) |
 | Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/me/password`, `POST /auth/password/forgot`, `POST /auth/password/reset` |
 | Usuarios (admin) | `GET/POST /users`, `GET /users/{id}`, `PATCH /users/{id}/status` |
 | Paradas | `GET/POST /stops`, `GET/PATCH/DELETE /stops/{id}` |
@@ -403,4 +423,3 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 - **Datos de cámaras y sensores de puerta**: los tipos de dispositivo ya existen, falta la ingesta de esos datos. Con ella se agregan las alertas "puerta abierta en marcha" y "cámara desconectada" de *Admin/Alertas*. La velocidad y la batería ya llegan con la posición GPS.
 - Las pruebas corren sobre SQLite; conviene correrlas también contra PostgreSQL en CI.
 - **Incidencias**: falta adjuntar foto y el clip de 30 s de la cámara del bus (necesita almacenamiento de archivos). Los mensajes a los contactos de confianza quedan en el log hasta contratar un proveedor de SMS o WhatsApp. La llamada al 911 la hace el teléfono, no el backend.
-- **Calificaciones**: falta el aviso al estudiante para que califique al terminar el viaje.

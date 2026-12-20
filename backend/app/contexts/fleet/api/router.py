@@ -15,7 +15,7 @@ from app.contexts.fleet.api.schemas import (
     VehicleUpdateIn,
 )
 from app.contexts.fleet.domain.model import DriverStatus, VehicleStatus
-from app.shared.api.dependencies import AdminUser, CurrentUser, DriverUser
+from app.shared.api.dependencies import AdminUser, CurrentUser, DriverUser, StaffReader
 
 vehicles_router = APIRouter(prefix="/vehicles", tags=["fleet"])
 drivers_router = APIRouter(prefix="/drivers", tags=["fleet"])
@@ -67,7 +67,7 @@ def set_my_availability(payload: DriverAvailabilityIn, user: DriverUser, service
 
 
 @drivers_router.get("", response_model=list[DriverOut])
-def list_drivers(_: AdminUser, service: FleetServiceDep, status: DriverStatus | None = None):
+def list_drivers(_: StaffReader, service: FleetServiceDep, status: DriverStatus | None = None):
     return [DriverOut.from_domain(d) for d in service.list_drivers(status)]
 
 
@@ -77,7 +77,7 @@ def register_driver(payload: DriverIn, _: AdminUser, service: FleetServiceDep) -
 
 
 @drivers_router.get("/{driver_id}", response_model=DriverOut)
-def get_driver(driver_id: UUID, _: AdminUser, service: FleetServiceDep) -> DriverOut:
+def get_driver(driver_id: UUID, _: StaffReader, service: FleetServiceDep) -> DriverOut:
     return DriverOut.from_domain(service.get_driver(driver_id))
 
 

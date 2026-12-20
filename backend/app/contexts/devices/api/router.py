@@ -17,13 +17,13 @@ from app.contexts.tracking.api.schemas import (
     PositionOut,
     live_position_message,
 )
-from app.shared.api.dependencies import AdminUser
+from app.shared.api.dependencies import AdminUser, StaffReader
 
 router = APIRouter(prefix="/devices", tags=["devices (IoT)"])
 
 
 @router.get("", response_model=list[DeviceOut])
-def list_devices(_: AdminUser, service: DeviceServiceDep, vehicle_id: UUID | None = None):
+def list_devices(_: StaffReader, service: DeviceServiceDep, vehicle_id: UUID | None = None):
     return [DeviceOut.from_domain(d) for d in service.list(vehicle_id)]
 
 

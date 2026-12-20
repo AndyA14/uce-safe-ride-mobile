@@ -21,7 +21,7 @@ from app.contexts.trips.api.schemas import (
 )
 from app.contexts.trips.domain.model import TripStatus
 from app.contexts.trips.domain.repository import TripFilter
-from app.shared.api.dependencies import AdminUser, CurrentUser, DriverUser, StudentUser
+from app.shared.api.dependencies import AdminUser, CurrentUser, DriverUser, StaffReader, StudentUser
 from app.shared.domain.roles import Role
 
 router = APIRouter(prefix="/trips", tags=["trips"])
@@ -36,7 +36,7 @@ def schedule_trip(payload: ScheduleTripIn, _: AdminUser, service: TripServiceDep
 
 @router.get("", response_model=list[TripOut])
 def search_trips(
-    _: AdminUser,
+    _: StaffReader,
     service: TripServiceDep,
     route_id: UUID | None = None,
     driver_id: UUID | None = None,

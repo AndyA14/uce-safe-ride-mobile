@@ -9,14 +9,14 @@ from app.contexts.monitoring.api.dependencies import AlertServiceDep
 from app.contexts.monitoring.api.schemas import AlertOut, ResolveAlertIn
 from app.contexts.monitoring.domain.model import AlertKind, AlertStatus
 from app.contexts.monitoring.domain.repository import AlertFilter
-from app.shared.api.dependencies import AdminUser
+from app.shared.api.dependencies import AdminUser, StaffReader
 
 router = APIRouter(prefix="/monitoring", tags=["monitoring"])
 
 
 @router.get("/alerts", response_model=list[AlertOut])
 def list_alerts(
-    _: AdminUser,
+    _: StaffReader,
     service: AlertServiceDep,
     status: AlertStatus | None = None,
     kind: AlertKind | None = None,
@@ -32,7 +32,7 @@ def list_alerts(
 
 
 @router.get("/alerts/{alert_id}", response_model=AlertOut)
-def get_alert(alert_id: UUID, _: AdminUser, service: AlertServiceDep) -> AlertOut:
+def get_alert(alert_id: UUID, _: StaffReader, service: AlertServiceDep) -> AlertOut:
     return AlertOut.from_domain(*service.get(alert_id))
 
 

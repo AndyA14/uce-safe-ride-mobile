@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from uuid import UUID
 
+from app.contexts.identity.domain.access_log import AccessEvent, AccessLogEntry
 from app.contexts.identity.domain.model import Email, PasswordReset, User
 from app.contexts.identity.domain.sessions import LoginThrottle, RefreshToken
 from app.shared.domain.roles import Role
@@ -25,6 +26,10 @@ class UserRepository(ABC):
 
     @abstractmethod
     def exists_with_role(self, role: Role) -> bool: ...
+
+    @abstractmethod
+    def count_by_role(self) -> dict[Role, int]:
+        """Cuántas cuentas activas hay de cada rol."""
 
 
 class PasswordResetRepository(ABC):
@@ -73,3 +78,19 @@ class RefreshTokenRepository(ABC):
     @abstractmethod
     def revoke_all_of(self, user_id: UUID, now: datetime) -> None:
         """Corta todas las sesiones de un usuario (cambio de contraseña, cuenta desactivada)."""
+
+
+class AccessLogRepository(ABC):
+    @abstractmethod
+    def append(self, entry: AccessLogEntry) -> None: ...
+
+    @abstractmethod
+    def list(
+        self,
+        *,
+        user_id: UUID | None = None,
+        email: str | None = None,
+        event: AccessEvent | None = None,
+        limit: int = 100,
+    ) -> list[AccessLogEntry]:
+        """Entradas filtradas, las más recientes primero."""
