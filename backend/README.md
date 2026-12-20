@@ -97,6 +97,7 @@ Reglas que sigue el código:
 | `inspections` | `PreTripCheck` | Chequeo previo del bus antes de cada viaje: sensores revisados solos y revisión visual del conductor. Sin un chequeo aprobado el viaje no inicia. |
 | `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
 | `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
+| `conduct` | `PassengerReport`, `Suspension`, `Appeal` | Reportes de pasajeros que hacen los conductores, revisión de Seguridad UCE (advertir, suspender o descartar), bloqueo de reservas durante la suspensión y apelaciones. |
 | `reports` | — (solo lectura) | Panel del administrador y reportes de viajes, puntualidad y satisfacción, con descarga en CSV. |
 
 ### Roles
@@ -138,6 +139,25 @@ Cada aviso que se guarda en la bandeja se envía también como notificación pus
 4. Si Expo responde que el teléfono ya no está registrado (`DeviceNotRegistered`, la app se desinstaló), el token se borra.
 
 Se activa con `PUSH_NOTIFICATIONS_ENABLED=true`. `EXPO_ACCESS_TOKEN` solo hace falta si en expo.dev se activa "Enhanced push security". Las pruebas no salen a internet: usan un servidor de Expo simulado.
+
+## Reportes de pasajeros, suspensiones y apelaciones
+
+Pantallas del prototipo que cubre: *Conductor/Reportar pasajero*, *Admin/Reportes de pasajeros* y *Estudiante/Cuenta suspendida*.
+
+- **Conductor:** antes de decidir si un pasajero sube, `GET /conduct/trips/{trip_id}/passengers/{student_id}` muestra su nombre, ruta, asiento y reportes previos.
+  - `POST /conduct/trips/{trip_id}/reports` lo reporta con un motivo: `DRUNK` (estado etílico), `AGGRESSION`, `HARASSMENT`, `DAMAGE` u `OTHER`. Con `OTHER` la nota es obligatoria.
+  - `boarding_denied` indica si no lo dejó subir.
+  - Solo puede reportar el conductor asignado al viaje, y solo a pasajeros con reserva en él. Hay un reporte por pasajero y viaje.
+- **IA y privacidad:** la IA del celular solo sugiere un motivo. Al backend llegan la sugerencia y su confianza (`ai_suggestion`, `ai_confidence`); la imagen nunca se envía ni se guarda.
+- **Seguridad UCE (administrador):** recibe el aviso "Nuevo reporte de pasajero".
+  - `GET /conduct/overview` cuenta los reportes por revisar y las suspensiones activas.
+  - `GET /conduct/reports?status_filter=PENDING` lista los reportes con textos listos ("Ana Pérez · Estado etílico", "IA: confianza media · primer reporte").
+  - Cada reporte se revisa una sola vez: `/warn` advierte, `/suspend` suspende de 1 a 30 días (7 por defecto) y `/dismiss` descarta.
+- **Ninguna suspensión es automática:** la decide una persona y se avisa al estudiante. Mientras dura, el estudiante ve rutas y horarios, pero `POST /trips/{id}/reservations` responde 409.
+- **Estudiante:** `GET /conduct/me` muestra si está suspendido, hasta cuándo, por qué reporte y el estado de su apelación.
+  - `POST /conduct/me/appeal` apela una sola vez por suspensión, con 20 a 1000 caracteres.
+  - Seguridad recibe el aviso y la revisa en 48 horas como máximo (`review_due_at`).
+  - `POST /conduct/appeals/{id}/resolve` acepta, lo que levanta la suspensión, o rechaza. El estudiante recibe la respuesta.
 
 ## Recordatorios de viaje
 
@@ -334,13 +354,14 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Chequeo previo | `GET /inspections/trips/{trip_id}`, `POST /inspections/trips/{trip_id}` (conductor), `GET /inspections` (admin) |
 | Alertas de la flota (admin) | `GET /monitoring/alerts`, `GET /monitoring/alerts/{id}`, `POST /monitoring/alerts/{id}/resolve` |
 | Centro de seguridad (estudiante) | `GET /safety/center`, `GET/POST /safety/contacts`, `PATCH/DELETE /safety/contacts/{id}`, `POST/DELETE /safety/trips/{trip_id}/share`, `GET /safety/shared/{token}` (público) |
+| Conducta | `GET /conduct/trips/{trip_id}/passengers/{student_id}`, `POST /conduct/trips/{trip_id}/reports` (conductor), `GET /conduct/overview`, `GET /conduct/reports`, `POST /conduct/reports/{id}/warn`, `/suspend`, `/dismiss`, `GET /conduct/appeals`, `POST /conduct/appeals/{id}/resolve` (admin), `GET /conduct/me`, `POST /conduct/me/appeal` (estudiante) |
 | Seguridad | `POST /safety/incidents`, `GET /safety/incidents/me`, `POST /safety/incidents/{id}/cancel`, `GET /safety/incidents` (admin), `GET /safety/incidents/{id}`, `POST /safety/incidents/{id}/acknowledge`, `/resolve` (admin) |
 
 ## Qué cambió respecto al backend original (`uce-safe-ride`, rama `qa`)
 
 | Original | Ahora | Por qué |
 |---|---|---|
-| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 13 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
+| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 14 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
 | El registro aceptaba `role` desde el cliente | El registro público siempre crea `STUDENT` y exige correo institucional | Cualquiera podía crearse una cuenta de administrador. |
 | Iniciar un viaje no validaba su estado | Máquina de estados en el agregado `Trip` | Evita viajes iniciados dos veces o tras cancelarse. |
 | Contadores de pasajeros duplicados en dos servicios | El cupo se calcula desde las reservas del propio `Trip` | Los contadores se desincronizaban. |
