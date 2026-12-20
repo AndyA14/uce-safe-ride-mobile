@@ -103,7 +103,7 @@ Reglas que sigue el código:
 | `tracking` | `PositionReport` | Posiciones GPS del celular del conductor o del sensor, historial, ETA a una parada y canal WebSocket en vivo. |
 | `devices` | `Device` | Dispositivos IoT por bus con clave propia (guardada como hash) e ingesta de ubicación. |
 | `riders` | `RiderProfile`, `TripReminder` | Perfil del estudiante: rutas favoritas, trayectos personales, rutas más usadas y recordatorios de viaje. |
-| `notifications` | `Notification`, `PushDevice` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, bus por llegar, salida de la ruta favorita, avisos del conductor, viaje cancelado, viaje perdido, incidencias) y notificaciones push a los teléfonos con Expo. |
+| `notifications` | `Notification`, `PushDevice`, `MessageTemplate` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, bus por llegar, salida de la ruta favorita, avisos del conductor, viaje cancelado, viaje perdido, incidencias) y notificaciones push a los teléfonos con Expo. |
 | `safety` | `Incident`, `TrustedContact`, `TripShare` | Incidencias del viaje (tráfico, falla mecánica, pasajero, accidente, clima) y alertas SOS que atiende la central de transporte. Centro de seguridad: contactos de confianza y enlace para compartir el viaje en vivo. |
 | `inspections` | `PreTripCheck` | Chequeo previo del bus antes de cada viaje: sensores revisados solos y revisión visual del conductor. Sin un chequeo aprobado el viaje no inicia. |
 | `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
@@ -181,6 +181,26 @@ Pantalla del prototipo que cubre: *Estudiante/Programar recordatorio*.
 - **Envío:** una tarea en segundo plano revisa los recordatorios cada `REMINDER_CHECK_INTERVAL_SECONDS` (60 por defecto) y envía el aviso "Tu bus sale pronto" (`kind: TRIP_REMINDER`) a la bandeja y por push. Nunca avisa dos veces el mismo día. Si el servidor estuvo apagado en el minuto exacto, avisa al volver, siempre que el bus todavía no haya pasado.
 - **Endpoints:** `GET/POST /riders/me/reminders` y `PATCH/DELETE /riders/me/reminders/{id}`, hasta 10 por estudiante. `active: false` lo apaga sin borrarlo. La parada tiene que pertenecer a la ruta. La respuesta incluye un `summary` listo para la tarjeta, por ejemplo "Lunes a viernes · aviso 10 min antes".
 - **Calificar el viaje:** al terminar un viaje, quienes lo hicieron completo reciben "¿Cómo estuvo tu viaje?" (`kind: RATE_TRIP`, con `trip_id`).
+
+## Plantillas de avisos
+
+Pantallas del prototipo que cubre: *Admin/Plantillas* y *Editar plantilla*.
+
+- **Qué se personaliza:** el texto de los avisos automáticos a los estudiantes: bus por llegar, salida del bus, salida de la ruta favorita, reserva confirmada, viaje cancelado, recordatorio de viaje y calificar el viaje. Las alertas de la central (SOS, incidencias, flota) no se editan.
+- **Variables:** cada plantilla dice cuáles puede usar, con su descripción y un valor de ejemplo.
+  - `{ruta}`, `{parada}`, `{minutos}`, `{hora}`, `{motivo}` y `{sentido}`, según el aviso.
+  - Una variable que ese aviso no tiene se rechaza con `422` y el mensaje dice cuáles sirven.
+  - `{bus}` todavía no existe: los avisos no conocen la placa del bus.
+- **Borrador y publicación:**
+  - `PUT /notifications/templates/{tipo}` guarda el borrador (título de hasta 65 caracteres y mensaje de hasta 180, para que se lean completos en la pantalla bloqueada).
+  - Lo que se envía no cambia hasta `POST .../publish`; desde ese momento todos los avisos de ese tipo salen con el texto nuevo.
+  - `POST .../unpublish` vuelve al texto de siempre y conserva el borrador.
+  - Sin plantilla publicada se usa el texto de siempre, que está en `notifications/domain/templates.py`.
+- **Probar antes de publicar:**
+  - `POST .../preview` muestra cómo se ve un texto con valores de ejemplo, sin guardarlo (para la vista previa mientras se escribe).
+  - `POST .../test` envía el borrador solo a quien lo prueba, a su bandeja y a su teléfono, con el título marcado "[Prueba]".
+- **Quién:** Soporte puede ver las plantillas; solo el administrador las edita, prueba y publica.
+- **Canal:** por ahora las plantillas son para la bandeja y las notificaciones push. Los avisos por correo quedan para cuando se envíen correos reales.
 
 ## Roles y registro de accesos
 
@@ -382,6 +402,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 
 | Área | Endpoints |
 |---|---|
+| Plantillas de avisos | `GET /notifications/templates`, `GET /notifications/templates/{tipo}`, `POST /notifications/templates/{tipo}/preview` (admin y Soporte), `PUT /notifications/templates/{tipo}`, `POST .../test`, `POST .../publish`, `POST .../unpublish` (admin) |
 | Roles y accesos | `GET /security/roles` (admin y Soporte), `GET /security/access-log` (admin) |
 | Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/me/password`, `POST /auth/password/forgot`, `POST /auth/password/reset` |
 | Usuarios (admin) | `GET/POST /users`, `GET /users/{id}`, `PATCH /users/{id}/status` |
