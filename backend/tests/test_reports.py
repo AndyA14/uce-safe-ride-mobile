@@ -17,7 +17,7 @@ from app.contexts.reports.domain.model import (
     percentage,
     trend,
 )
-from tests.conftest import World, auth, register_student, schedule_trip
+from tests.conftest import World, auth, pass_pre_trip_check, register_student, schedule_trip
 
 # Prefijo de la API.
 API = "/api/v1"
@@ -154,6 +154,7 @@ def finish_trip(client: TestClient, w: World) -> str:
     trip_id = schedule_trip(client, w, minutes_ahead=10)
     client.post(f"{API}/trips/{trip_id}/reservations", headers=auth(w.student), json={})
     client.put(f"{API}/drivers/me/availability", headers=auth(w.driver), json={"online": True})
+    pass_pre_trip_check(client, w.driver, trip_id)
     assert client.post(f"{API}/trips/{trip_id}/start", headers=auth(w.driver)).status_code == 200
     assert client.post(f"{API}/trips/{trip_id}/board", headers=auth(w.student)).status_code == 200
     assert client.post(f"{API}/trips/{trip_id}/complete", headers=auth(w.driver)).status_code == 200
@@ -165,6 +166,7 @@ def finish_trip(client: TestClient, w: World) -> str:
 def test_dashboard_counts(client: TestClient, world: World) -> None:
     trip_id = schedule_trip(client, world, minutes_ahead=10)
     client.put(f"{API}/drivers/me/availability", headers=auth(world.driver), json={"online": True})
+    pass_pre_trip_check(client, world.driver, trip_id)
     assert client.post(f"{API}/trips/{trip_id}/start", headers=auth(world.driver)).status_code == 200
     r = client.post(f"{API}/safety/incidents", headers=auth(world.student), json={"kind": "SOS"})
     assert r.status_code == 201, r.text

@@ -9,6 +9,10 @@ from contextlib import contextmanager
 
 from sqlalchemy.orm import Session
 
+from app.contexts.inspections.domain.events import PreTripCheckFailed
+from app.contexts.monitoring.application.services import AlertDetector, PositionReading
+from app.contexts.monitoring.domain.events import VehicleAlertRaised
+from app.contexts.monitoring.infrastructure.repository import SqlAlchemyVehicleAlertRepository
 from app.contexts.notifications.application.ports import PushGateway
 from app.contexts.notifications.application.services import NotificationService
 from app.contexts.notifications.infrastructure.adapters import (
@@ -171,6 +175,36 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
             ).check(event)
 
     bus.subscribe(PositionRecorded, on_position)
+
+    # ---- Alertas automáticas de la flota ----
+    def on_position_alerts(event: PositionRecorded) -> None:
+        """Con cada posición revisa la velocidad, la batería y si el GPS volvió."""
+        with scope() as (session, uow):
+            AlertDetector(SqlAlchemyVehicleAlertRepository(session), uow).check(
+                PositionReading(
+                    vehicle_id=event.vehicle_id,
+                    trip_id=event.trip_id,
+                    location=event.location,
+                    speed_kmh=event.speed_kmh,
+                    battery_pct=event.battery_pct,
+                )
+            )
+
+    bus.subscribe(PositionRecorded, on_position_alerts)
+    # Un bus que no pasó el chequeo previo: la central debe buscar otra unidad.
+    bus.subscribe(
+        PreTripCheckFailed,
+        lambda e: with_notifications(
+            lambda s: s.notify_pre_trip_check_failed(e.check_id, e.trip_id, e.vehicle_id, e.failed_items)
+        ),
+    )
+    # Cada alerta nueva llega a la central (bandeja y push de los administradores).
+    bus.subscribe(
+        VehicleAlertRaised,
+        lambda e: with_notifications(
+            lambda s: s.notify_vehicle_alert(e.alert_id, e.vehicle_id, e.trip_id, e.kind, e.value)
+        ),
+    )
     # El aviso de llegada se guarda en la bandeja del estudiante y se envía por push.
     bus.subscribe(
         BusApproachingStop,

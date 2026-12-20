@@ -226,6 +226,38 @@ class NotificationService:
             body = f"{who} reportó una incidencia{where}."
         self._send(self._admin_ids(), NotificationKind.SAFETY_ALERT, title, body, _incident_data(incident_id, trip_id))
 
+    def notify_vehicle_alert(
+        self, alert_id: UUID, vehicle_id: UUID, trip_id: UUID | None, kind: str, value: float
+    ) -> None:
+        """Avisa a la central que se abrió una alerta automática de un bus."""
+        texts = {
+            "SPEEDING": ("Exceso de velocidad", f"Un bus va a {value:.0f} km/h. Comunícate con el conductor."),
+            "GPS_LOST": ("GPS sin señal", f"Un bus en viaje no envía su posición hace {value:.0f} min."),
+            "LOW_BATTERY": ("GPS con batería baja", f"Al equipo GPS de un bus le queda {value:.0f} % de batería."),
+        }
+        if kind not in texts:
+            return
+        title, body = texts[kind]
+        data = {"alert_id": str(alert_id), "vehicle_id": str(vehicle_id)}
+        if trip_id:
+            data["trip_id"] = str(trip_id)
+        self._send(self._admin_ids(), NotificationKind.VEHICLE_ALERT, title, body, data)
+
+    def notify_pre_trip_check_failed(
+        self, check_id: UUID, trip_id: UUID, vehicle_id: UUID, failed_items: tuple[str, ...]
+    ) -> None:
+        """Avisa a la central que un bus no pasó el chequeo previo (no puede salir)."""
+        names = {"BRAKES": "frenos", "LIGHTS": "luces", "TIRES": "llantas"}
+        failures = [names.get(item, item.lower()) for item in failed_items]
+        listed = failures[0] if len(failures) == 1 else ", ".join(failures[:-1]) + " y " + failures[-1]
+        self._send(
+            self._admin_ids(),
+            NotificationKind.PRE_TRIP_CHECK_FAILED,
+            "Bus no apto para salir",
+            f"El conductor reportó fallas en {listed}. El viaje no puede iniciar hasta corregirlas.",
+            {"check_id": str(check_id), "trip_id": str(trip_id), "vehicle_id": str(vehicle_id)},
+        )
+
     def notify_incident_cancelled(self, incident_id: UUID, kind: str) -> None:
         """Avisa a la central que quien reportó canceló la incidencia (ya no hace falta atenderla)."""
         self._send(

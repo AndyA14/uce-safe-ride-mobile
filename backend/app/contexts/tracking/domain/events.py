@@ -22,6 +22,8 @@ class PositionRecorded(DomainEvent):
     # Dónde estaba el bus y a qué velocidad iba (km/h, puede faltar).
     location: GeoPoint
     speed_kmh: float | None = None
+    # Batería del equipo que envió la posición (0 a 100), si la informó.
+    battery_pct: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

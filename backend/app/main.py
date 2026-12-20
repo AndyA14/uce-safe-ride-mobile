@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.background_jobs import gps_watchdog_loop
 from app.contexts.devices.api.router import router as devices_router
 from app.contexts.fleet.api.router import drivers_router, vehicles_router
 from app.contexts.identity.api.router import auth_router, users_router
@@ -14,6 +15,8 @@ from app.contexts.identity.application.services import IdentityService
 from app.contexts.identity.infrastructure.account_status import is_account_active
 from app.contexts.identity.infrastructure.mailer import LogPasswordResetMailer, SmtpPasswordResetMailer
 from app.contexts.identity.infrastructure.repository import SqlAlchemyUserRepository
+from app.contexts.inspections.api.router import router as inspections_router
+from app.contexts.monitoring.api.router import router as monitoring_router
 from app.contexts.notifications.api.router import router as notifications_router
 from app.contexts.notifications.application.ports import PushGateway
 from app.contexts.notifications.infrastructure.expo_push import ExpoPushClient
@@ -61,6 +64,10 @@ ROUTERS = (
     notifications_router,
     # Incidencias y alertas SOS.
     safety_router,
+    # Alertas automáticas de la flota.
+    monitoring_router,
+    # Chequeo previo del bus antes de cada viaje.
+    inspections_router,
     # Calificaciones de los viajes y nota de los conductores.
     ratings_router,
     # Panel y reportes del administrador.
@@ -155,7 +162,15 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.live_hub.bind_loop(asyncio.get_running_loop())
         _bootstrap_admin(app)
+        # Revisión periódica de buses sin señal GPS (alertas automáticas).
+        watchdog = None
+        if settings.gps_watchdog_interval_seconds > 0:
+            watchdog = asyncio.create_task(
+                gps_watchdog_loop(app.state.database, app.state.event_bus, settings.gps_watchdog_interval_seconds)
+            )
         yield
+        if watchdog is not None:
+            watchdog.cancel()
         # Al apagar: espera los envíos push pendientes y cierra sus conexiones.
         app.state.push.close()
 

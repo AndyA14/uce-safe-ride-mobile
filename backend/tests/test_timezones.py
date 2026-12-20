@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
-from tests.conftest import World, auth, schedule_trip
+from tests.conftest import World, auth, pass_pre_trip_check, schedule_trip
 
 API = "/api/v1"
 QUITO = timezone(timedelta(hours=-5))
@@ -45,6 +45,7 @@ def test_position_with_positive_offset_is_readable(client: TestClient, world: Wo
     assert trip.status_code == 201, trip.text
     trip_id = trip.json()["id"]
     client.put(f"{API}/drivers/me/availability", headers=auth(w.driver), json={"online": True})
+    pass_pre_trip_check(client, w.driver, trip_id)
     assert client.post(f"{API}/trips/{trip_id}/start", headers=auth(w.driver)).status_code == 200
 
     recorded_at = datetime.now(UTC).astimezone(EAST).replace(microsecond=0)

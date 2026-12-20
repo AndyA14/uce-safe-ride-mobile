@@ -67,6 +67,17 @@ class Device(AggregateRoot):
     def enable(self) -> None:
         self.enabled = True
 
+    def heartbeat(self, now: datetime) -> None:
+        """El equipo avisa que sigue encendido y conectado (lo usa el chequeo previo).
+
+        Sirve para los equipos que no envían posición: cámara, sensor de velocidad y gateway.
+        """
+        if not self.enabled:
+            raise BusinessRuleViolation("El dispositivo está deshabilitado")
+        if self.vehicle_id is None:
+            raise BusinessRuleViolation("El dispositivo no está instalado en ningún vehículo")
+        self.last_seen_at = now
+
     def accept_location_report(self, now: datetime) -> UUID:
         """Valida que el dispositivo pueda reportar ubicación y devuelve su vehículo."""
         if not self.enabled:

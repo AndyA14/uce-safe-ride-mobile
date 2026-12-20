@@ -139,3 +139,13 @@ def schedule_trip(client: TestClient, w: World, minutes_ahead: int = 30, departu
     )
     assert response.status_code == 201, response.text
     return response.json()["id"]
+
+
+def pass_pre_trip_check(client: TestClient, driver_token: str, trip_id: str) -> None:
+    """El conductor hace el chequeo previo sin fallas (requisito para iniciar el viaje)."""
+    response = client.post(
+        f"/api/v1/inspections/trips/{trip_id}",
+        headers=auth(driver_token),
+        json={"brakes_ok": True, "lights_ok": True, "tires_ok": True},
+    )
+    assert response.status_code == 201, response.text

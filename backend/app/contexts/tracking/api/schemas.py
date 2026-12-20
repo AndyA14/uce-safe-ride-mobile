@@ -13,6 +13,7 @@ class PositionIn(BaseModel):
     speed_kmh: float | None = Field(default=None, ge=0, le=160)
     heading: float | None = Field(default=None, ge=0, lt=360)
     recorded_at: AwareDatetime | None = Field(default=None, description="Hora del GPS; por defecto, ahora")
+    battery_pct: int | None = Field(default=None, ge=0, le=100, description="Batería del equipo que envía (0 a 100)")
 
     def to_input(self) -> PositionInput:
         return PositionInput(
@@ -20,6 +21,7 @@ class PositionIn(BaseModel):
             speed_kmh=self.speed_kmh,
             heading=self.heading,
             recorded_at=self.recorded_at,
+            battery_pct=self.battery_pct,
         )
 
 

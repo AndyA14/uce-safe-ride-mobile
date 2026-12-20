@@ -26,6 +26,9 @@ class PositionInput:
     speed_kmh: float | None = None
     heading: float | None = None
     recorded_at: datetime | None = None
+    # Batería del equipo que envía (sensor GPS o celular del conductor), de 0 a 100. No se
+    # guarda con la posición: solo viaja en el evento para las alertas de batería baja.
+    battery_pct: int | None = None
 
 
 class TrackingService:
@@ -95,7 +98,7 @@ class TrackingService:
         if trip is not None:
             # Al confirmar se publica el evento: así se revisa si el bus está por llegar a
             # alguna parada (ArrivalWatcher) sin retrasar esta respuesta si eso falla.
-            report.record(position_recorded(report, trip.route_id))
+            report.record(position_recorded(report, trip.route_id, data.battery_pct))
             self._uow.track(report)
         self._uow.commit()
         return report

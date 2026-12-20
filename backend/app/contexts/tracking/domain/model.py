@@ -116,8 +116,8 @@ def is_close_enough(eta: Eta) -> bool:
     return eta.seconds <= ARRIVAL_ALERT_THRESHOLD.total_seconds()
 
 
-def position_recorded(report: PositionReport, route_id: UUID) -> PositionRecorded:
-    """Evento de una posición guardada dentro de un viaje."""
+def position_recorded(report: PositionReport, route_id: UUID, battery_pct: int | None = None) -> PositionRecorded:
+    """Evento de una posición guardada dentro de un viaje (con la batería del equipo, si la envió)."""
     assert report.trip_id is not None
     return PositionRecorded(
         trip_id=report.trip_id,
@@ -125,4 +125,5 @@ def position_recorded(report: PositionReport, route_id: UUID) -> PositionRecorde
         vehicle_id=report.vehicle_id,
         location=report.location,
         speed_kmh=report.speed_kmh,
+        battery_pct=battery_pct,
     )
