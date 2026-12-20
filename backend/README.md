@@ -108,7 +108,7 @@ Reglas que sigue el código:
 | `inspections` | `PreTripCheck` | Chequeo previo del bus antes de cada viaje: sensores revisados solos y revisión visual del conductor. Sin un chequeo aprobado el viaje no inicia. |
 | `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
 | `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
-| `reports` | — (solo lectura) | Panel del administrador, reportes de viajes, puntualidad y satisfacción con descarga en CSV, y resumen del día del conductor. |
+| `reports` | — (solo lectura) | Panel del administrador, reportes de viajes, puntualidad y satisfacción con descarga en CSV y PDF, y resumen del día del conductor. |
 
 ### Roles
 - **STUDENT**: se registra solo, con correo `@uce.edu.ec`. Reserva, aborda, sigue el bus y gestiona su perfil.
@@ -252,6 +252,7 @@ Pantallas del prototipo que cubre: *Admin/Panel* (Centro de control) y *Admin/Re
   - Satisfacción: promedio de estrellas de las calificaciones del periodo.
   - Pasajeros transportados.
 - `GET /reports/summary.csv?period=...` descarga el mismo reporte en CSV para abrirlo en Excel o Google Sheets.
+- `GET /reports/summary.pdf?period=...` descarga el reporte en PDF (botón "Exportar PDF"), listo para imprimir o adjuntar: indicadores, gráfico de barras de viajes por día y tabla diaria. Los indicadores sin datos dicen "Sin datos" en lugar de un 0 engañoso. Se genera con `fpdf2`, en Python puro, sin dependencias del sistema.
 
 Si no hay datos, un indicador vale `null` (por ejemplo, la puntualidad de una semana sin viajes) en lugar de mostrar un 0 % engañoso.
 
