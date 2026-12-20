@@ -1,14 +1,18 @@
 """Endpoints del panel y los reportes del administrador (prefijo /api/v1/reports)."""
 
+from datetime import date
+
 from fastapi import APIRouter, Response
 
-from app.contexts.reports.api.dependencies import ReportServiceDep
+from app.contexts.reports.api.dependencies import DriverDayServiceDep, ReportServiceDep
 from app.contexts.reports.api.export import report_to_csv
-from app.contexts.reports.api.schemas import DashboardOut, PeriodReportOut
+from app.contexts.reports.api.schemas import DashboardOut, DriverDayOut, PeriodReportOut
 from app.contexts.reports.domain.model import ReportPeriod
-from app.shared.api.dependencies import AdminUser
+from app.shared.api.dependencies import AdminUser, DriverUser
 
 router = APIRouter(prefix="/reports", tags=["reports"])
+# Resumen del día del conductor (prefijo /api/v1/drivers/me).
+driver_router = APIRouter(prefix="/drivers/me", tags=["reports"])
 
 
 @router.get("/dashboard", response_model=DashboardOut)
@@ -38,3 +42,12 @@ def summary_csv(_: AdminUser, service: ReportServiceDep, period: ReportPeriod = 
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@driver_router.get("/summary", response_model=DriverDayOut)
+def my_day_summary(user: DriverUser, service: DriverDayServiceDep, day: date | None = None) -> DriverDayOut:
+    """Resumen de la jornada: viajes, pasajeros, kilómetros, incidencias y viajes del día.
+
+    ``day`` (AAAA-MM-DD) permite ver días anteriores, hasta 31 días atrás; por defecto, hoy.
+    """
+    return DriverDayOut.from_domain(service.summary(user.user_id, day))
