@@ -5,6 +5,14 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from app.contexts.reports.domain.driver_day import (
+    DriverDaySummary,
+    DriverTrip,
+    day_label,
+    first_name,
+    local_hhmm,
+    timing_label,
+)
 from app.contexts.reports.domain.model import Dashboard, LatestAlert, PeriodReport, ReportPeriod
 
 
@@ -90,4 +98,86 @@ class PeriodReportOut(BaseModel):
             satisfaction=r.satisfaction,
             ratings_count=r.ratings_count,
             passengers=r.passengers,
+        )
+
+
+class DriverTripOut(BaseModel):
+    """Fila de "Viajes de hoy"."""
+
+    trip_id: UUID
+    route_name: str
+    status: str
+    # Hora local de salida programada, "06:30".
+    departure: str
+    passengers: int
+    # Hora local de llegada; None si el viaje no terminó.
+    arrived_at: str | None
+    # Minutos de retraso al salir (negativo si salió antes); None si no salió.
+    delay_minutes: int | None
+    distance_km: float
+    # Texto listo para la tarjeta: "28 pasajeros · llegó 06:55 (salió 2 min tarde)".
+    detail: str
+
+    @classmethod
+    def from_domain(cls, t: DriverTrip) -> "DriverTripOut":
+        arrived = local_hhmm(t.ended_at)
+        timing = timing_label(t.delay_minutes)
+        if arrived:
+            detail = f"{t.passengers} pasajeros · llegó {arrived}" + (f" (salió {timing})" if timing else "")
+        elif t.status == "IN_PROGRESS":
+            detail = "En curso"
+        else:
+            detail = "Programado"
+        return cls(
+            trip_id=t.trip_id,
+            route_name=t.route_name,
+            status=t.status,
+            departure=local_hhmm(t.scheduled_departure) or "",
+            passengers=t.passengers,
+            arrived_at=arrived,
+            delay_minutes=t.delay_minutes,
+            distance_km=round(t.distance_m / 1000, 1),
+            detail=detail,
+        )
+
+
+class DriverDayOut(BaseModel):
+    """Pantalla "Conductor/Resumen del día"."""
+
+    # Saludo: "¡Buen trabajo, Carlos!".
+    greeting: str
+    day: date
+    # "Lunes 7 de diciembre".
+    day_label: str
+    # "Turno mañana finalizado", "Turno tarde en curso" o None si no hubo viajes.
+    shift_label: str | None
+    shift_finished: bool
+    # Horas locales del primer arranque y del último fin ("06:00" – "14:02").
+    shift_start: str | None
+    shift_end: str | None
+    trips_completed: int
+    passengers: int
+    distance_km: float
+    incidents: int
+    trips: list[DriverTripOut]
+
+    @classmethod
+    def from_domain(cls, s: DriverDaySummary) -> "DriverDayOut":
+        name = first_name(s.driver_name)
+        shift = None
+        if s.shift_name:
+            shift = f"Turno {s.shift_name} {'finalizado' if s.finished else 'en curso'}"
+        return cls(
+            greeting=f"¡Buen trabajo, {name}!" if s.finished else f"Hola, {name}",
+            day=s.day,
+            day_label=day_label(s.day),
+            shift_label=shift,
+            shift_finished=s.finished,
+            shift_start=local_hhmm(s.shift_start),
+            shift_end=local_hhmm(s.shift_end),
+            trips_completed=len(s.done),
+            passengers=s.passengers,
+            distance_km=s.distance_km,
+            incidents=s.incidents,
+            trips=[DriverTripOut.from_domain(t) for t in s.trips],
         )
