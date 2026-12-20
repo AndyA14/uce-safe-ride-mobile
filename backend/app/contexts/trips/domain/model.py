@@ -366,6 +366,7 @@ class Trip(AggregateRoot):
         now = now or utc_now()
         self._ensure_status((TripStatus.IN_PROGRESS,), "finalizar")
         no_shows: list[UUID] = []
+        riders: list[UUID] = []
         transported = 0
         for reservation in self.reservations:
             if reservation.status == ReservationStatus.BOARDED:
@@ -377,6 +378,7 @@ class Trip(AggregateRoot):
                 no_shows.append(reservation.student_id)
             if reservation.status == ReservationStatus.COMPLETED:
                 transported += 1
+                riders.append(reservation.student_id)
         self.status = TripStatus.COMPLETED
         self.ended_at = now
         self.record(
@@ -387,6 +389,7 @@ class Trip(AggregateRoot):
                 driver_id=self.driver_id,
                 passengers_transported=transported,
                 no_show_students=tuple(no_shows),
+                riders=tuple(riders),
             )
         )
 

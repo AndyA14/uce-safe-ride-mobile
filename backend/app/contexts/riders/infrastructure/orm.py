@@ -1,12 +1,15 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime, time
 
 from sqlalchemy import (
+    Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
     Integer,
     String,
+    Time,
     UniqueConstraint,
     Uuid,
 )
@@ -66,3 +69,30 @@ class RouteUsageRecord(Base):
     route_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     trips: Mapped[int] = mapped_column(Integer)
     last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TripReminderRecord(Base):
+    """Recordatorios de viaje de los estudiantes."""
+
+    __tablename__ = "riders_trip_reminders"
+
+    # Identificador del recordatorio.
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    # Estudiante dueño.
+    owner_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+    # Ruta y parada donde toma el bus.
+    route_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    stop_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    # TO_UCE o FROM_UCE.
+    direction: Mapped[str] = mapped_column(String(10))
+    # Hora local del bus.
+    at: Mapped[time] = mapped_column(Time)
+    repeat_weekly: Mapped[bool] = mapped_column(Boolean)
+    # Días separados por coma: "0,1,2,3,4" = lunes a viernes.
+    weekdays: Mapped[str] = mapped_column(String(20))
+    lead_minutes: Mapped[int] = mapped_column(Integer)
+    # Encendido (la tarea de cada minuto solo revisa los encendidos).
+    active: Mapped[bool] = mapped_column(Boolean, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Último día en que se avisó.
+    last_sent_on: Mapped[date | None] = mapped_column(Date)

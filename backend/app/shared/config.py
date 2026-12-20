@@ -15,7 +15,10 @@ class Settings(BaseSettings):
     # Seguridad
     jwt_secret_key: str = "change-me-in-production-please-32-bytes"
     jwt_algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60
+    # Vida del token de acceso: sesiones cortas, como pide el prototipo.
+    access_token_expire_minutes: int = 15
+    # Vida del token de renovación: la app renueva la sesión sin pedir la contraseña.
+    refresh_token_expire_days: int = 30
     uce_email_domain: str = "uce.edu.ec"
 
     # Administrador inicial (se crea al arrancar si no existe ningún ADMIN)
@@ -42,8 +45,16 @@ class Settings(BaseSettings):
     # Dirección que abre la app en la pantalla "Nueva contraseña"; se le agrega ?token=...
     password_reset_url: str = "ucesaferide://restablecer-contrasena"
 
+    # Dirección base del enlace "Compartir viaje en vivo" (se le agrega "/<token>"). Por defecto
+    # apunta al endpoint público de la API; en producción, a la página web que lo muestra.
+    trip_share_url: str = "http://localhost:8000/api/v1/safety/shared"
+    # Teléfono de la central de transporte que muestra el Centro de seguridad (vacío = no se muestra).
+    central_phone: str | None = None
+
     # Cada cuántos segundos se buscan buses en viaje sin señal GPS (0 lo desactiva).
     gps_watchdog_interval_seconds: int = 60
+    # Cada cuántos segundos se revisan los recordatorios de viaje (0 lo desactiva).
+    reminder_check_interval_seconds: int = 60
 
     # CORS (lista separada por comas). La app móvil no lo necesita, el panel web sí.
     cors_origins: str = "*"

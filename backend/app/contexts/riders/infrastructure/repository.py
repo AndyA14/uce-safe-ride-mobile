@@ -9,12 +9,14 @@ from app.contexts.riders.domain.model import (
     RiderProfile,
     RouteUsage,
 )
-from app.contexts.riders.domain.repository import RiderProfileRepository
+from app.contexts.riders.domain.reminders import Direction, TripReminder
+from app.contexts.riders.domain.repository import RiderProfileRepository, TripReminderRepository
 from app.contexts.riders.infrastructure.orm import (
     CustomRouteRecord,
     FavouriteRecord,
     RiderProfileRecord,
     RouteUsageRecord,
+    TripReminderRecord,
 )
 from app.shared.domain.geo import GeoPoint
 from app.shared.domain.time import as_utc
@@ -118,3 +120,62 @@ class SqlAlchemyRiderProfileRepository(RiderProfileRepository):
                 record.usage.append(row)
             row.trips = usage.trips
             row.last_used_at = usage.last_used_at
+
+
+def _reminder(r: TripReminderRecord) -> TripReminder:
+    """Fila de la tabla convertida en TripReminder."""
+    return TripReminder(
+        id=r.id,
+        owner_id=r.owner_id,
+        route_id=r.route_id,
+        stop_id=r.stop_id,
+        direction=Direction(r.direction),
+        at=r.at,
+        repeat_weekly=r.repeat_weekly,
+        weekdays=frozenset(int(d) for d in r.weekdays.split(",") if d),
+        lead_minutes=r.lead_minutes,
+        active=r.active,
+        created_at=as_utc(r.created_at),
+        last_sent_on=r.last_sent_on,
+    )
+
+
+class SqlAlchemyTripReminderRepository(TripReminderRepository):
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def save(self, reminder: TripReminder) -> None:
+        r = self._session.get(TripReminderRecord, reminder.id)
+        if r is None:
+            r = TripReminderRecord(id=reminder.id, owner_id=reminder.owner_id, created_at=reminder.created_at)
+            self._session.add(r)
+        r.route_id = reminder.route_id
+        r.stop_id = reminder.stop_id
+        r.direction = reminder.direction.value
+        r.at = reminder.at
+        r.repeat_weekly = reminder.repeat_weekly
+        r.weekdays = ",".join(str(d) for d in sorted(reminder.weekdays))
+        r.lead_minutes = reminder.lead_minutes
+        r.active = reminder.active
+        r.last_sent_on = reminder.last_sent_on
+
+    def delete(self, reminder: TripReminder) -> None:
+        r = self._session.get(TripReminderRecord, reminder.id)
+        if r is not None:
+            self._session.delete(r)
+
+    def get(self, reminder_id: UUID) -> TripReminder | None:
+        r = self._session.get(TripReminderRecord, reminder_id)
+        return _reminder(r) if r else None
+
+    def of_owner(self, owner_id: UUID) -> list[TripReminder]:
+        rows = self._session.scalars(
+            select(TripReminderRecord)
+            .where(TripReminderRecord.owner_id == owner_id)
+            .order_by(TripReminderRecord.at, TripReminderRecord.id)
+        )
+        return [_reminder(r) for r in rows]
+
+    def active(self) -> list[TripReminder]:
+        rows = self._session.scalars(select(TripReminderRecord).where(TripReminderRecord.active.is_(True)))
+        return [_reminder(r) for r in rows]

@@ -224,13 +224,20 @@ def test_only_admins_see_reports(client: TestClient, world: World) -> None:
 
 
 def pdf_text(content: bytes) -> str:
-    """Texto de las páginas del PDF: descomprime cada flujo y junta lo que va entre paréntesis."""
+    """Texto de las páginas del PDF.
+
+    Lee cada flujo con su largo exacto (``/Length``): buscar "endstream" fallaría cuando los
+    bytes comprimidos contienen esa secuencia por casualidad. Luego descomprime y junta lo
+    que va entre paréntesis en las órdenes de texto.
+    """
     text = []
-    for stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", content, re.S):
+    for match in re.finditer(rb"/Length (\d+)[^>]*>>\s*stream\r?\n", content):
+        start = match.end()
+        data = content[start : start + int(match.group(1))]
         try:
-            data = zlib.decompress(stream)
+            data = zlib.decompress(data)
         except zlib.error:
-            data = stream
+            pass
         text += [chunk.decode("latin-1") for chunk in re.findall(rb"\((.*?)\) ?Tj", data)]
     return " ".join(text)
 

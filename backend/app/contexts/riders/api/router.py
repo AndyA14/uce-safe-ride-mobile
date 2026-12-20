@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, status
 
-from app.contexts.riders.api.dependencies import RiderServiceDep
+from app.contexts.riders.api.dependencies import ReminderServiceDep, RiderServiceDep
 from app.contexts.riders.api.schemas import (
     CustomRouteIn,
     CustomRouteOut,
@@ -11,6 +11,9 @@ from app.contexts.riders.api.schemas import (
     FavouriteOut,
     ProfileOut,
     ProfileUpdateIn,
+    ReminderIn,
+    ReminderOut,
+    ReminderUpdateIn,
     UsageOut,
 )
 from app.shared.api.dependencies import StudentUser
@@ -80,3 +83,38 @@ def remove_custom_route(route_id: UUID, user: StudentUser, service: RiderService
 def my_usage(user: StudentUser, service: RiderServiceDep, limit: int = 5) -> list[UsageOut]:
     profile = service.profile(user.user_id)
     return [UsageOut.from_domain(u) for u in profile.most_used_routes(max(1, min(limit, 20)))]
+
+
+# ---------- Recordatorios de viaje ----------
+@router.get("/reminders", response_model=list[ReminderOut])
+def list_reminders(user: StudentUser, service: ReminderServiceDep) -> list[ReminderOut]:
+    return [ReminderOut.build(r, service.names_of(r)) for r in service.list(user.user_id)]
+
+
+@router.post("/reminders", response_model=ReminderOut, status_code=status.HTTP_201_CREATED)
+def create_reminder(payload: ReminderIn, user: StudentUser, service: ReminderServiceDep) -> ReminderOut:
+    """Guarda un recordatorio: el aviso llega ``lead_minutes`` antes de la hora del bus."""
+    reminder = service.create(
+        user.user_id,
+        payload.route_id,
+        payload.stop_id,
+        payload.direction,
+        payload.at,
+        payload.repeat_weekly,
+        payload.weekdays,
+        payload.lead_minutes,
+    )
+    return ReminderOut.build(reminder, service.names_of(reminder))
+
+
+@router.patch("/reminders/{reminder_id}", response_model=ReminderOut)
+def update_reminder(
+    reminder_id: UUID, payload: ReminderUpdateIn, user: StudentUser, service: ReminderServiceDep
+) -> ReminderOut:
+    reminder = service.update(user.user_id, reminder_id, **payload.model_dump(exclude_unset=True))
+    return ReminderOut.build(reminder, service.names_of(reminder))
+
+
+@router.delete("/reminders/{reminder_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_reminder(reminder_id: UUID, user: StudentUser, service: ReminderServiceDep) -> None:
+    service.delete(user.user_id, reminder_id)

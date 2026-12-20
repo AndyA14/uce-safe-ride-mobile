@@ -13,8 +13,14 @@ from app.contexts.safety.domain.model import (
     IncidentStatus,
     TripSnapshot,
 )
-from app.contexts.safety.domain.repository import IncidentFilter, IncidentRepository
-from app.contexts.safety.infrastructure.orm import IncidentRecord
+from app.contexts.safety.domain.repository import (
+    IncidentFilter,
+    IncidentRepository,
+    TripShareRepository,
+    TrustedContactRepository,
+)
+from app.contexts.safety.domain.sharing import TripShare, TrustedContact
+from app.contexts.safety.infrastructure.orm import IncidentRecord, TripShareRecord, TrustedContactRecord
 from app.shared.domain.geo import GeoPoint
 from app.shared.domain.roles import Role
 from app.shared.domain.time import as_utc
@@ -143,3 +149,98 @@ class SqlAlchemyIncidentRepository(IncidentRepository):
         )
         record = self._session.scalar(query)
         return _to_domain(record) if record else None
+
+
+def _contact(r: TrustedContactRecord) -> TrustedContact:
+    """Fila de la tabla convertida en TrustedContact."""
+    return TrustedContact(
+        id=r.id,
+        owner_id=r.owner_id,
+        name=r.name,
+        phone=r.phone,
+        relationship=r.relationship,
+        notify_on_sos=r.notify_on_sos,
+        created_at=as_utc(r.created_at),
+    )
+
+
+class SqlAlchemyTrustedContactRepository(TrustedContactRepository):
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def save(self, contact: TrustedContact) -> None:
+        record = self._session.get(TrustedContactRecord, contact.id)
+        if record is None:
+            record = TrustedContactRecord(id=contact.id, owner_id=contact.owner_id, created_at=contact.created_at)
+            self._session.add(record)
+        record.name = contact.name
+        record.phone = contact.phone
+        record.relationship = contact.relationship
+        record.notify_on_sos = contact.notify_on_sos
+
+    def delete(self, contact: TrustedContact) -> None:
+        record = self._session.get(TrustedContactRecord, contact.id)
+        if record is not None:
+            self._session.delete(record)
+
+    def get(self, contact_id: UUID) -> TrustedContact | None:
+        record = self._session.get(TrustedContactRecord, contact_id)
+        return _contact(record) if record else None
+
+    def of_owner(self, owner_id: UUID) -> list[TrustedContact]:
+        rows = self._session.scalars(
+            select(TrustedContactRecord)
+            .where(TrustedContactRecord.owner_id == owner_id)
+            .order_by(TrustedContactRecord.created_at, TrustedContactRecord.id)
+        )
+        return [_contact(r) for r in rows]
+
+
+def _share(r: TripShareRecord) -> TripShare:
+    """Fila de la tabla convertida en TripShare."""
+    return TripShare(
+        id=r.id,
+        owner_id=r.owner_id,
+        trip_id=r.trip_id,
+        token_hash=r.token_hash,
+        created_at=as_utc(r.created_at),
+        expires_at=as_utc(r.expires_at),
+        revoked_at=as_utc(r.revoked_at) if r.revoked_at else None,
+        created_by_sos=r.created_by_sos,
+    )
+
+
+class SqlAlchemyTripShareRepository(TripShareRepository):
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def save(self, share: TripShare) -> None:
+        record = self._session.get(TripShareRecord, share.id)
+        if record is None:
+            record = TripShareRecord(
+                id=share.id,
+                owner_id=share.owner_id,
+                trip_id=share.trip_id,
+                token_hash=share.token_hash,
+                created_at=share.created_at,
+                expires_at=share.expires_at,
+                created_by_sos=share.created_by_sos,
+            )
+            self._session.add(record)
+        # Lo único que cambia después de crearlo es el corte.
+        record.revoked_at = share.revoked_at
+
+    def by_token_hash(self, token_hash: str) -> TripShare | None:
+        record = self._session.scalars(select(TripShareRecord).where(TripShareRecord.token_hash == token_hash)).first()
+        return _share(record) if record else None
+
+    def active_of(self, owner_id: UUID, trip_id: UUID, now: datetime) -> list[TripShare]:
+        rows = self._session.scalars(
+            select(TripShareRecord).where(
+                TripShareRecord.owner_id == owner_id,
+                TripShareRecord.trip_id == trip_id,
+                TripShareRecord.revoked_at.is_(None),
+                TripShareRecord.expires_at > now,
+            )
+        )
+        return [_share(r) for r in rows]

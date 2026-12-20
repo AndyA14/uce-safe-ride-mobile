@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.background_jobs import gps_watchdog_loop
+from app.background_jobs import gps_watchdog_loop, reminders_loop
 from app.contexts.devices.api.router import router as devices_router
 from app.contexts.fleet.api.router import drivers_router, vehicles_router
 from app.contexts.identity.api.router import auth_router, users_router
@@ -14,7 +14,7 @@ from app.contexts.identity.application.ports import PasswordResetMailer
 from app.contexts.identity.application.services import IdentityService
 from app.contexts.identity.infrastructure.account_status import is_account_active
 from app.contexts.identity.infrastructure.mailer import LogPasswordResetMailer, SmtpPasswordResetMailer
-from app.contexts.identity.infrastructure.repository import SqlAlchemyUserRepository
+from app.contexts.identity.infrastructure.repository import SqlAlchemyRefreshTokenRepository, SqlAlchemyUserRepository
 from app.contexts.inspections.api.router import router as inspections_router
 from app.contexts.monitoring.api.router import router as monitoring_router
 from app.contexts.notifications.api.router import router as notifications_router
@@ -26,9 +26,13 @@ from app.contexts.notifications.infrastructure.push_dispatcher import (
 )
 from app.contexts.notifications.infrastructure.repository import SqlAlchemyPushDeviceRepository
 from app.contexts.ratings.api.router import router as ratings_router
+from app.contexts.reports.api.router import driver_router as driver_summary_router
 from app.contexts.reports.api.router import router as reports_router
 from app.contexts.riders.api.router import router as riders_router
 from app.contexts.safety.api.router import router as safety_router
+from app.contexts.safety.api.sharing_router import router as safety_sharing_router
+from app.contexts.safety.application.ports import ContactMessenger
+from app.contexts.safety.infrastructure.messenger import LogContactMessenger
 from app.contexts.tracking.api.router import router as tracking_router
 from app.contexts.tracking.infrastructure.live_hub import LiveTripHub
 from app.contexts.transit.api.router import routes_router, stops_router
@@ -64,6 +68,8 @@ ROUTERS = (
     notifications_router,
     # Incidencias y alertas SOS.
     safety_router,
+    # Centro de seguridad: contactos de confianza y viaje compartido.
+    safety_sharing_router,
     # Alertas automáticas de la flota.
     monitoring_router,
     # Chequeo previo del bus antes de cada viaje.
@@ -72,6 +78,7 @@ ROUTERS = (
     ratings_router,
     # Panel y reportes del administrador.
     reports_router,
+    driver_summary_router,
 )
 
 
@@ -86,8 +93,8 @@ def _bootstrap_admin(app: FastAPI) -> None:
             users=SqlAlchemyUserRepository(session),
             uow=SqlAlchemyUnitOfWork(session, app.state.event_bus),
             hasher=BcryptPasswordHasher(),
-            tokens=app.state.token_service,
             institutional_domain=settings.uce_email_domain,
+            refresh_tokens=SqlAlchemyRefreshTokenRepository(session),
         )
         if service.ensure_bootstrap_admin(
             settings.bootstrap_admin_email, "Administrador", settings.bootstrap_admin_password
@@ -149,11 +156,12 @@ def create_app(
     settings: Settings | None = None,
     push_gateway: PushGateway | None = None,
     mailer: PasswordResetMailer | None = None,
+    messenger: ContactMessenger | None = None,
 ) -> FastAPI:
     """Arma la aplicación.
 
-    ``push_gateway`` y ``mailer`` permiten que las pruebas reemplacen el envío a Expo y el
-    envío de correos.
+    ``push_gateway``, ``mailer`` y ``messenger`` permiten que las pruebas reemplacen el envío
+    a Expo, el envío de correos y los mensajes a los contactos de confianza.
     """
     settings = settings or get_settings()
     _check_production_settings(settings)
@@ -163,14 +171,23 @@ def create_app(
         app.state.live_hub.bind_loop(asyncio.get_running_loop())
         _bootstrap_admin(app)
         # Revisión periódica de buses sin señal GPS (alertas automáticas).
-        watchdog = None
+        # Y envío de los recordatorios de viaje que tocan cada minuto.
+        jobs = []
         if settings.gps_watchdog_interval_seconds > 0:
-            watchdog = asyncio.create_task(
-                gps_watchdog_loop(app.state.database, app.state.event_bus, settings.gps_watchdog_interval_seconds)
+            jobs.append(
+                asyncio.create_task(
+                    gps_watchdog_loop(app.state.database, app.state.event_bus, settings.gps_watchdog_interval_seconds)
+                )
+            )
+        if settings.reminder_check_interval_seconds > 0:
+            jobs.append(
+                asyncio.create_task(
+                    reminders_loop(app.state.database, app.state.event_bus, settings.reminder_check_interval_seconds)
+                )
             )
         yield
-        if watchdog is not None:
-            watchdog.cancel()
+        for job in jobs:
+            job.cancel()
         # Al apagar: espera los envíos push pendientes y cierra sus conexiones.
         app.state.push.close()
 
@@ -195,6 +212,9 @@ def create_app(
     app.state.push = push
     # Envío del correo para recuperar la contraseña.
     app.state.mailer = mailer or _build_mailer(settings)
+    # Mensajes a los contactos de confianza (en este proyecto quedan en el log).
+    contact_messenger = messenger or LogContactMessenger(show_text=settings.environment == "development")
+    app.state.contact_messenger = contact_messenger
     app.state.token_service = JwtTokenService(
         secret=settings.jwt_secret_key,
         algorithm=settings.jwt_algorithm,
@@ -203,7 +223,7 @@ def create_app(
     )
     app.state.account_status = is_account_active
 
-    register_event_handlers(event_bus, database, live_hub, push)
+    register_event_handlers(event_bus, database, live_hub, push, contact_messenger, settings.trip_share_url)
     register_error_handlers(app)
     app.add_middleware(
         CORSMiddleware,
