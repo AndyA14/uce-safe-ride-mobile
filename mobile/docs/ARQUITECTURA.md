@@ -1,0 +1,134 @@
+# Arquitectura de la app móvil
+
+La app (React Native, Expo 52 y TypeScript) se organiza por módulos con Domain-Driven Design (DDD). Cada módulo corresponde a un contexto del backend y usa sus mismos nombres, para que sea fácil pasar de un lado al otro. Los componentes visuales compartidos siguen Atomic Design.
+
+## Estructura de `mobile/src/`
+
+Lo que existe hoy:
+
+```
+src/
+├── app/
+└── shared/
+    ├── api/
+    ├── config/
+    │   └── env.ts
+    ├── theme/
+    └── ui/
+        ├── atoms/
+        ├── molecules/
+        ├── organisms/
+        └── templates/
+```
+
+Lo previsto para cada módulo (`modules/` todavía no existe):
+
+```
+src/modules/<contexto>/
+├── domain/
+├── application/
+├── infrastructure/
+├── presentation/
+└── index.ts          # API pública del módulo
+```
+
+## Para qué sirve cada carpeta
+
+| Carpeta | Qué contiene | Por qué existe |
+|---|---|---|
+| `app/` | Arranque, navegación y conexión entre módulos | Es el único lugar que conoce todos los módulos; así no dependen unos de otros para arrancar. |
+| `shared/api/` | Cliente HTTP común y manejo de errores de la API | Todos los módulos llaman al backend de la misma forma. |
+| `shared/config/` | Variables de entorno (`env.ts`) | Un solo lugar lee la configuración y avisa si falta algo. |
+| `shared/theme/` | Colores, espacios y tipografía | La línea gráfica se cambia en un solo sitio. |
+| `shared/ui/` | Componentes visuales reutilizables | Evita repetir botones, campos o tarjetas en cada módulo. |
+| `modules/` | Las funciones de la app, una carpeta por contexto | Cada función se entiende y se cambia sin tocar las demás. |
+
+Algo va en `shared/` solo si no pertenece a ningún contexto. Si habla de viajes, rutas o usuarios, va en su módulo.
+
+## DDD en el frontend
+
+**El backend manda.** Las reglas de negocio (cupos, horarios, suspensiones, permisos) se aplican en el backend y la app no las duplica: muestra el resultado y los errores que recibe. La app sí puede revisar un formulario antes de enviarlo, como un campo vacío, para ayudar a la persona.
+
+| Capa | Qué contiene | Ejemplo en `trips` |
+|---|---|---|
+| `domain/` | Modelos del cliente, con los mismos nombres que el backend, e interfaces de los repositorios. Sin React ni HTTP. | `Trip`, `Reservation`, `TripRepository` |
+| `application/` | Casos de uso del cliente: lo que la persona puede hacer. | Reservar un viaje |
+| `infrastructure/` | Adaptadores hacia el exterior: HTTP, WebSocket, almacenamiento seguro del token, GPS y notificaciones push. | Repositorio que llama a `/trips` |
+| `presentation/` | Pantallas, y los componentes y hooks propios del módulo. | Pantalla de próximos viajes |
+
+Los adaptadores convierten las respuestas de la API (por ejemplo, `trip_id`) en los modelos de `domain/` (`tripId`). Si la API cambia, el ajuste queda en `infrastructure/`.
+
+## Atomic Design en `shared/ui/`
+
+| Nivel | Qué es | Ejemplos |
+|---|---|---|
+| `atoms/` | Pieza mínima | Botón, texto, ícono |
+| `molecules/` | Unos pocos átomos con una función | Campo con etiqueta y mensaje de error |
+| `organisms/` | Sección completa de una pantalla | Encabezado, formulario |
+| `templates/` | Distribución de una pantalla, sin datos | Pantalla con encabezado y contenido desplazable |
+
+- Cada nivel usa solo niveles inferiores.
+- Estos componentes reciben todo por props: no llaman a la API ni conocen los módulos.
+- Las pantallas ("pages" en Atomic Design) están en `presentation/` de cada módulo.
+- Un componente que solo usa un módulo se queda en ese módulo.
+
+## Reglas de importación
+
+1. **Un módulo se importa solo por su `index.ts`**, nunca por sus carpetas internas.
+2. **Las capas dependen hacia adentro**, hacia `domain/`:
+
+   | Capa | Puede importar de su módulo |
+   |---|---|
+   | `domain/` | Nada |
+   | `application/` | `domain/` |
+   | `infrastructure/` | `application/` y `domain/` |
+   | `presentation/` | `application/` y `domain/` |
+
+   `presentation/` no importa `infrastructure/`: la implementación concreta se conecta desde `app/`.
+3. **`shared/` no importa de `modules/` ni de `app/`**, y los módulos no importan de `app/`.
+
+```ts
+import { Trip } from '@modules/trips';             // Correcto
+import { Trip } from '@modules/trips/domain/Trip'; // Incorrecto: entra al interior del módulo
+```
+
+Por ahora estas reglas se cuidan en la revisión de cada PR; ninguna herramienta las comprueba.
+
+## Alias
+
+Están definidos en `mobile/tsconfig.json`:
+
+| Alias | Carpeta |
+|---|---|
+| `@app/*` | `src/app/*` |
+| `@shared/*` | `src/shared/*` |
+| `@modules/*` | `src/modules/*` |
+
+Dentro de un mismo módulo se usan rutas relativas (`../domain/Trip`).
+
+## Contextos del backend y módulos
+
+Cada módulo se crea en la tarea que lo usa, no antes.
+
+| Contexto | Qué resuelve | Módulo en la app |
+|---|---|---|
+| `identity` | Cuentas, sesión y roles | Previsto |
+| `fleet` | Buses y conductores | Previsto |
+| `transit` | Rutas y paradas | Previsto |
+| `riders` | Perfil del estudiante, favoritas y recordatorios | Previsto |
+| `trips` | Viajes, reservas y abordaje | Previsto |
+| `tracking` | Posición del bus en vivo y hora de llegada | Previsto |
+| `devices` | Equipos IoT de los buses | **No tendrá** |
+| `notifications` | Avisos y notificaciones push | Previsto |
+| `safety` | SOS, incidencias, contactos de confianza y viaje compartido | Previsto |
+| `inspections` | Chequeo previo del bus | Previsto |
+| `monitoring` | Alertas automáticas de la flota | Previsto |
+| `ratings` | Calificación de los viajes | Previsto |
+| `conduct` | Reportes de pasajeros, suspensiones y apelaciones | Previsto |
+| `reports` | Panel, reportes y resumen del día del conductor | Previsto |
+
+`devices` no tiene módulo porque la app no maneja los equipos IoT: ellos envían sus datos directamente al backend y el administrador los registra con la API. La app recibe las posiciones a través de `tracking`.
+
+**Pagos/saldo y asistente** todavía no tienen contexto en el backend, así que tampoco tienen módulo aquí. Se decidirá cuando el backend los defina.
+
+El detalle de los endpoints está en [`backend/README.md`](../../backend/README.md).
