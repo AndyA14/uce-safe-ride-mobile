@@ -10,3 +10,11 @@ class StudentDirectory(Protocol):
 
 class RouteChecker(Protocol):
     def is_active_route(self, route_id: UUID) -> bool: ...
+
+
+class RouteStopNames(Protocol):
+    """Nombres de la ruta y de la parada (contexto transit) para validar el recordatorio."""
+
+    def names_on_route(self, route_id: UUID, stop_id: UUID) -> tuple[str, str] | None:
+        """(ruta, parada) si la parada pertenece a la ruta; None si no."""
+        ...
