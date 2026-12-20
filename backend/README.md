@@ -97,6 +97,7 @@ Reglas que sigue el código:
 | `inspections` | `PreTripCheck` | Chequeo previo del bus antes de cada viaje: sensores revisados solos y revisión visual del conductor. Sin un chequeo aprobado el viaje no inicia. |
 | `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
 | `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
+| `reports` | — (solo lectura) | Panel del administrador y reportes de viajes, puntualidad y satisfacción, con descarga en CSV. |
 
 ### Roles
 - **STUDENT**: se registra solo, con correo `@uce.edu.ec`. Reserva, aborda, sigue el bus y gestiona su perfil.
@@ -224,6 +225,27 @@ Pantallas del prototipo que cubre: *Estudiante/Calificar viaje* y la nota en *Pe
 5. `GET /ratings/drivers/{driver_id}` devuelve la nota del conductor: promedio con un decimal, cantidad, calificaciones por estrella y cuántas veces destacaron cada cosa. `GET /ratings/drivers/me` devuelve lo mismo para el conductor que consulta.
 6. Los comentarios (`recent`) solo los ven el propio conductor y los administradores, y nunca dicen qué estudiante los escribió.
 
+## Panel y reportes del administrador
+
+Pantallas del prototipo que cubre: *Admin/Panel* (Centro de control) y *Admin/Reportes*. El contexto `reports` no guarda nada: consulta las tablas de los demás contextos con `COUNT` y `AVG`, sin modificarlas.
+
+- `GET /reports/dashboard` devuelve:
+  - Viajes programados para hoy (sin los cancelados).
+  - Buses en ruta y buses que pueden operar ("9/12").
+  - Cuentas activas.
+  - Incidencias y SOS sin cerrar, con la más reciente para la tarjeta roja.
+- `GET /reports/summary?period=WEEK|MONTH` devuelve los últimos 7 o 30 días, contando hoy:
+  - Viajes terminados por día, incluidos los días sin viajes, para el gráfico de barras.
+  - Total de viajes y su variación frente al periodo anterior del mismo largo ("+12 %").
+  - Puntualidad: porcentaje de viajes que arrancaron como máximo 5 minutos después de su hora programada.
+  - Satisfacción: promedio de estrellas de las calificaciones del periodo.
+  - Pasajeros transportados.
+- `GET /reports/summary.csv?period=...` descarga el mismo reporte en CSV para abrirlo en Excel o Google Sheets.
+
+Si no hay datos, un indicador vale `null` (por ejemplo, la puntualidad de una semana sin viajes) en lugar de mostrar un 0 % engañoso.
+
+Los días se cuentan en hora de Ecuador continental (UTC−5, sin horario de verano). Un viaje de las 21:00 del lunes en Quito cuenta como del lunes, aunque en UTC ya sea martes. Todos los endpoints son solo para administradores.
+
 ## Incidencias y alertas SOS
 
 Pantallas del prototipo que cubre: *Conductor/Reportar incidencia*, *Estudiante/Centro de seguridad*, *Estudiante/Alerta SOS enviada* y *Admin/Alertas*.
@@ -318,7 +340,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 
 | Original | Ahora | Por qué |
 |---|---|---|
-| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 12 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
+| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 13 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
 | El registro aceptaba `role` desde el cliente | El registro público siempre crea `STUDENT` y exige correo institucional | Cualquiera podía crearse una cuenta de administrador. |
 | Iniciar un viaje no validaba su estado | Máquina de estados en el agregado `Trip` | Evita viajes iniciados dos veces o tras cancelarse. |
 | Contadores de pasajeros duplicados en dos servicios | El cupo se calcula desde las reservas del propio `Trip` | Los contadores se desincronizaban. |
