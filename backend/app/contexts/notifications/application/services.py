@@ -12,7 +12,12 @@ from app.contexts.notifications.application.ports import (
     StopNames,
 )
 from app.contexts.notifications.domain.model import DevicePlatform, Notification, NotificationKind, PushDevice
-from app.contexts.notifications.domain.repository import NotificationRepository, PushDeviceRepository
+from app.contexts.notifications.domain.repository import (
+    MessageTemplateRepository,
+    NotificationRepository,
+    PushDeviceRepository,
+)
+from app.contexts.notifications.domain.templates import render, spec_of
 from app.shared.application.unit_of_work import UnitOfWork
 from app.shared.domain.errors import NotFound, PermissionDenied
 from app.shared.domain.time import LOCAL_TZ
@@ -63,6 +68,7 @@ class NotificationService:
         admins: AdminAccounts | None = None,
         followers: RouteFollowers | None = None,
         stops: StopNames | None = None,
+        templates: MessageTemplateRepository | None = None,
     ) -> None:
         self._notifications = notifications
         self._uow = uow
@@ -78,6 +84,8 @@ class NotificationService:
         self._followers = followers
         # Nombres de las paradas, para "llega a La Prensa".
         self._stops = stops
+        # Plantillas publicadas por la central; sin ellas se usa el texto de siempre.
+        self._templates = templates
 
     # ---- Bandeja del usuario ----
     def inbox(self, user_id: UUID, unread_only: bool = False, limit: int = 50) -> list[Notification]:
@@ -116,21 +124,16 @@ class NotificationService:
         )
 
     def notify_seat_reserved(self, student_id: UUID, trip_id: UUID, route_id: UUID, departure: datetime) -> None:
-        self._send(
+        self._send_templated(
             [student_id],
             NotificationKind.SEAT_RESERVED,
-            "Reserva confirmada",
-            f"Tu asiento en la ruta {self._route(route_id)} está reservado para {_hhmm(departure)}.",
+            {"ruta": self._route(route_id), "hora": _hhmm(departure)},
             {"trip_id": str(trip_id)},
         )
 
     def notify_trip_started(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID) -> None:
-        self._send(
-            students,
-            NotificationKind.TRIP_STARTED,
-            "Tu bus ya salió",
-            f"El viaje de la ruta {self._route(route_id)} empezó. Sigue su ubicación en el mapa.",
-            {"trip_id": str(trip_id)},
+        self._send_templated(
+            students, NotificationKind.TRIP_STARTED, {"ruta": self._route(route_id)}, {"trip_id": str(trip_id)}
         )
 
     def notify_route_departed(self, trip_id: UUID, route_id: UUID, already_notified: Iterable[UUID] = ()) -> None:
@@ -143,11 +146,10 @@ class NotificationService:
             return
         skip = set(already_notified)
         recipients = [user_id for user_id in self._followers.of_route(route_id) if user_id not in skip]
-        self._send(
+        self._send_templated(
             recipients,
             NotificationKind.ROUTE_DEPARTED,
-            f"Salió la ruta {self._route(route_id)}",
-            "Un bus de tu ruta favorita está en camino. Sigue su ubicación en el mapa.",
+            {"ruta": self._route(route_id)},
             {"trip_id": str(trip_id), "route_id": str(route_id)},
         )
 
@@ -157,13 +159,11 @@ class NotificationService:
         """Avisa al estudiante que su bus está por llegar a su parada."""
         # Se redondea hacia arriba y como mínimo 1 minuto ("en 0 min" no tiene sentido).
         minutes = max(1, -(-eta_seconds // 60))
-        stop = self._stops.name_of(stop_id) if self._stops else None
-        where = f"a {stop}" if stop else "a tu parada"
-        self._send(
+        stop = (self._stops.name_of(stop_id) if self._stops else None) or "tu parada"
+        self._send_templated(
             [student_id],
             NotificationKind.BUS_APPROACHING,
-            f"Tu bus está a {minutes} min",
-            f"El bus de la ruta {self._route(route_id)} llega {where} en unos {minutes} min. Acércate a la parada.",
+            {"ruta": self._route(route_id), "parada": stop, "minutos": str(minutes)},
             {"trip_id": str(trip_id), "stop_id": str(stop_id)},
         )
 
@@ -204,11 +204,10 @@ class NotificationService:
         )
 
     def notify_trip_cancelled(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID, reason: str) -> None:
-        self._send(
+        self._send_templated(
             students,
             NotificationKind.TRIP_CANCELLED,
-            "Viaje cancelado",
-            f"El viaje de la ruta {self._route(route_id)} se canceló: {reason}",
+            {"ruta": self._route(route_id), "motivo": reason},
             {"trip_id": str(trip_id)},
         )
 
@@ -218,22 +217,17 @@ class NotificationService:
         """Recordatorio de viaje: el bus de su ruta pasa pronto por su parada."""
         stop = (self._stops.name_of(stop_id) if self._stops else None) or "tu parada"
         towards = "rumbo a la UCE" if direction == "TO_UCE" else "de salida de la UCE"
-        self._send(
+        self._send_templated(
             [student_id],
             NotificationKind.TRIP_REMINDER,
-            "Tu bus sale pronto",
-            f"La ruta {self._route(route_id)} pasa por {stop} a las {at} ({towards}). Reserva tu asiento.",
+            {"ruta": self._route(route_id), "parada": stop, "hora": at, "sentido": towards},
             {"reminder_id": str(reminder_id), "route_id": str(route_id), "stop_id": str(stop_id)},
         )
 
     def notify_rate_trip(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID) -> None:
         """Al terminar el viaje, invita a quienes lo hicieron a calificarlo."""
-        self._send(
-            students,
-            NotificationKind.RATE_TRIP,
-            "¿Cómo estuvo tu viaje?",
-            f"Califica tu viaje en la ruta {self._route(route_id)}: tu opinión ayuda a mejorar el servicio.",
-            {"trip_id": str(trip_id)},
+        self._send_templated(
+            students, NotificationKind.RATE_TRIP, {"ruta": self._route(route_id)}, {"trip_id": str(trip_id)}
         )
 
     def notify_passenger_reported(self, report_id: UUID, reason: str, boarding_denied: bool) -> None:
@@ -391,6 +385,25 @@ class NotificationService:
     def _route(self, route_id: UUID) -> str:
         name = self._routes.name_of(route_id) if self._routes else None
         return name or "asignada"
+
+    def _send_templated(
+        self,
+        recipients: Iterable[UUID],
+        kind: NotificationKind,
+        values: dict[str, str],
+        data: dict[str, str],
+    ) -> None:
+        """Envía un aviso con plantilla: la versión publicada por la central o el texto de siempre."""
+        title, body = self._texts_of(kind)
+        self._send(recipients, kind, render(title, values), render(body, values), data)
+
+    def _texts_of(self, kind: NotificationKind) -> tuple[str, str]:
+        """Título y mensaje sin completar que corresponden a ese aviso."""
+        template = self._templates.get(kind) if self._templates else None
+        if template is not None and template.published_title is not None and template.published_body is not None:
+            return template.published_title, template.published_body
+        spec = spec_of(kind)
+        return spec.default_title, spec.default_body
 
     def _send(
         self, recipients: Iterable[UUID], kind: NotificationKind, title: str, body: str, data: dict[str, str]

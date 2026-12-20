@@ -30,6 +30,7 @@ from app.contexts.notifications.infrastructure.adapters import (
     TransitStopNames,
 )
 from app.contexts.notifications.infrastructure.repository import (
+    SqlAlchemyMessageTemplateRepository,
     SqlAlchemyNotificationRepository,
     SqlAlchemyPushDeviceRepository,
 )
@@ -113,6 +114,8 @@ def register_event_handlers(
                 followers=RidersRouteFollowers(session),
                 # Nombres de las paradas para el aviso de llegada.
                 stops=TransitStopNames(session),
+                # Textos que la central personalizó.
+                templates=SqlAlchemyMessageTemplateRepository(session),
             )
             action(service)
 
