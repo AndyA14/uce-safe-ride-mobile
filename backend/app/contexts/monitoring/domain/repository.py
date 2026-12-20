@@ -34,5 +34,9 @@ class VehicleAlertRepository(ABC):
         """Alertas abiertas del bus, una por tipo."""
 
     @abstractmethod
+    def open_of_kind(self, kind: AlertKind) -> list[VehicleAlert]:
+        """Alertas abiertas de un tipo en toda la flota."""
+
+    @abstractmethod
     def find(self, criteria: AlertFilter) -> list[VehicleAlert]:
         """Lista alertas de la más reciente a la más antigua."""

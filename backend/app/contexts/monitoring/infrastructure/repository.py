@@ -74,6 +74,14 @@ class SqlAlchemyVehicleAlertRepository(VehicleAlertRepository):
         )
         return {alert.kind: alert for alert in map(_to_domain, rows)}
 
+    def open_of_kind(self, kind: AlertKind) -> list[VehicleAlert]:
+        rows = self._session.scalars(
+            select(VehicleAlertRecord).where(
+                VehicleAlertRecord.kind == kind.value, VehicleAlertRecord.status == AlertStatus.OPEN.value
+            )
+        )
+        return [_to_domain(r) for r in rows]
+
     def find(self, criteria: AlertFilter) -> list[VehicleAlert]:
         query = select(VehicleAlertRecord)
         if criteria.status is not None:
