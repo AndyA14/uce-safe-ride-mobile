@@ -11,3 +11,5 @@ export { radius } from './radius';
 export type { RadiusToken } from './radius';
 export { elevation } from './elevation';
 export type { ElevationToken } from './elevation';
+export { useLayout, getScreenShape } from './layout';
+export type { Layout, ScreenShape } from './layout';
