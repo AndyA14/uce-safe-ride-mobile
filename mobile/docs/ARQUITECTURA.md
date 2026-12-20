@@ -1,6 +1,6 @@
 # Arquitectura de la app móvil
 
-La app (React Native, Expo 52 y TypeScript) se organiza por módulos con Domain-Driven Design (DDD). Cada módulo corresponde a un contexto del backend y usa sus mismos nombres, para que sea fácil pasar de un lado al otro. Los componentes visuales compartidos siguen Atomic Design.
+La app (React Native, Expo SDK 58 y TypeScript) se organiza por módulos con Domain-Driven Design (DDD). Cada módulo corresponde a un contexto del backend y usa sus mismos nombres, para que sea fácil pasar de un lado al otro. Los componentes visuales compartidos siguen Atomic Design.
 
 ## Estructura de `mobile/src/`
 
@@ -72,6 +72,24 @@ Los adaptadores convierten las respuestas de la API (por ejemplo, `trip_id`) en 
 - Las pantallas ("pages" en Atomic Design) están en `presentation/` de cada módulo.
 - Un componente que solo usa un módulo se queda en ese módulo.
 
+## Pantallas y proporciones
+
+La app debe verse bien en 9:16 (vertical), 16:9 (horizontal) y 1:1 (cuadrada). `app.json` tiene `"orientation": "default"` para permitir el giro.
+
+**La adaptación está prevista, todavía no implementada:**
+
+- **USR-44:** el hook `useLayout()`, en `shared/theme/`, clasificará la pantalla según su proporción (ancho ÷ alto):
+
+  | Proporción | Clasificación |
+  |---|---|
+  | Menor a 0,8 | Vertical |
+  | De 0,8 a 1,25 | Cuadrada |
+  | Mayor a 1,25 | Horizontal |
+
+- **USR-48:** las plantillas de `shared/ui/templates/` y el componente `Screen` se adaptarán a esa clasificación.
+
+Los componentes usan flex y no anchos fijos.
+
 ## Reglas de importación
 
 1. **Un módulo se importa solo por su `index.ts`**, nunca por sus carpetas internas.
@@ -132,3 +150,35 @@ Cada módulo se crea en la tarea que lo usa, no antes.
 **Pagos/saldo y asistente** todavía no tienen contexto en el backend, así que tampoco tienen módulo aquí. Se decidirá cuando el backend los defina.
 
 El detalle de los endpoints está en [`backend/README.md`](../../backend/README.md).
+
+## Cómo ejecutar la app
+
+1. Instala las dependencias y crea tu `.env`:
+
+   ```bash
+   cd mobile
+   npm install
+   cp .env.example .env
+   ```
+
+2. En `.env`, ajusta `EXPO_PUBLIC_API_URL` según dónde abras la app:
+
+   | Dónde | Valor |
+   |---|---|
+   | Emulador de Android | `http://10.0.2.2:8000` |
+   | Celular físico | `http://<IP de tu PC>:8000` |
+
+   Para el celular físico, arranca el backend con `uvicorn app.main:app --reload --host 0.0.0.0`; sin `--host` solo acepta conexiones de la propia PC.
+
+3. Inicia Expo:
+
+   ```bash
+   npx expo start
+   ```
+
+4. Escanea el QR con Expo Go. El celular y la PC deben estar en la misma red wifi.
+
+## Notas
+
+- **`expo-types.d.ts`** enlaza los tipos de Expo (por ejemplo, `process.env`) con TypeScript.
+- **Aviso "Using src/app as the root directory for Expo Router":** Expo lo muestra solo porque la carpeta se llama `app`. No se usa Expo Router; la navegación será React Navigation.
