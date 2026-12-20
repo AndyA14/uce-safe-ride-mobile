@@ -14,6 +14,14 @@ src/
     ├── config/
     │   └── env.ts
     ├── theme/
+    │   ├── colors.ts
+    │   ├── typography.ts
+    │   ├── spacing.ts
+    │   ├── radius.ts
+    │   ├── elevation.ts
+    │   ├── ThemeProvider.tsx
+    │   ├── layout.ts
+    │   └── index.ts
     └── ui/
         ├── atoms/
         ├── molecules/
@@ -44,6 +52,25 @@ src/modules/<contexto>/
 | `modules/` | Las funciones de la app, una carpeta por contexto | Cada función se entiende y se cambia sin tocar las demás. |
 
 Algo va en `shared/` solo si no pertenece a ningún contexto. Si habla de viajes, rutas o usuarios, va en su módulo.
+
+### Archivos de `shared/theme/`
+
+| Archivo | Qué contiene |
+|---|---|
+| `colors.ts` | Colores del Figma en modo claro y oscuro. |
+| `typography.ts` | Fuentes y estilos de texto. |
+| `spacing.ts` | Espacios. |
+| `radius.ts` | Radios de las esquinas. |
+| `elevation.ts` | Sombras. |
+| `ThemeProvider.tsx` | Carga las fuentes, elige el modo según el teléfono y entrega el tema con `useTheme()`. |
+| `layout.ts` | Forma de la pantalla, con `useLayout()`. |
+| `index.ts` | API pública del tema. |
+
+Todo se importa desde `@shared/theme`, no desde cada archivo:
+
+```ts
+import { useLayout, useTheme } from '@shared/theme';
+```
 
 ## DDD en el frontend
 
@@ -76,17 +103,15 @@ Los adaptadores convierten las respuestas de la API (por ejemplo, `trip_id`) en 
 
 La app debe verse bien en 9:16 (vertical), 16:9 (horizontal) y 1:1 (cuadrada). `app.json` tiene `"orientation": "default"` para permitir el giro.
 
-**La adaptación está prevista, todavía no implementada:**
+El hook `useLayout()`, en `shared/theme/layout.ts`, devuelve el tamaño de la ventana y su forma (`shape`) según la proporción ancho ÷ alto. Se actualiza al girar el teléfono.
 
-- **USR-44:** el hook `useLayout()`, en `shared/theme/`, clasificará la pantalla según su proporción (ancho ÷ alto):
+| Proporción | Forma | `shape` |
+|---|---|---|
+| Menor a 0,8 | Vertical | `portrait` |
+| De 0,8 a 1,25 | Cuadrada | `square` |
+| Mayor a 1,25 | Horizontal | `landscape` |
 
-  | Proporción | Clasificación |
-  |---|---|
-  | Menor a 0,8 | Vertical |
-  | De 0,8 a 1,25 | Cuadrada |
-  | Mayor a 1,25 | Horizontal |
-
-- **USR-48:** las plantillas de `shared/ui/templates/` y el componente `Screen` se adaptarán a esa clasificación.
+**Previsto, todavía no implementado (USR-48):** las plantillas de `shared/ui/templates/` y el componente `Screen` usarán `useLayout()` para adaptarse a cada forma.
 
 Los componentes usan flex y no anchos fijos.
 
