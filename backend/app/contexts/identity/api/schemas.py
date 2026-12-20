@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.contexts.identity.application.sessions import SessionTokens
 from app.contexts.identity.domain.model import User
 from app.shared.domain.roles import Role
 
@@ -74,8 +75,29 @@ class UserOut(BaseModel):
         )
 
 
+class RefreshIn(BaseModel):
+    """Token de renovación que la app guarda de forma segura (Keychain / Keystore)."""
+
+    refresh_token: str = Field(min_length=20, max_length=200)
+
+
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    # Segundos de vida del token de acceso (15 minutos por defecto).
     expires_in: int
+    # Token para renovar la sesión con POST /auth/refresh (sirve una sola vez).
+    refresh_token: str
+    # Segundos de vida del token de renovación (30 días por defecto).
+    refresh_expires_in: int
     user: UserOut
+
+    @classmethod
+    def from_session(cls, s: SessionTokens) -> "TokenOut":
+        return cls(
+            access_token=s.access_token,
+            expires_in=s.expires_in,
+            refresh_token=s.refresh_token,
+            refresh_expires_in=s.refresh_expires_in,
+            user=UserOut.from_domain(s.user),
+        )

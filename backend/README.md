@@ -138,6 +138,16 @@ Cada aviso que se guarda en la bandeja se envía también como notificación pus
 
 Se activa con `PUSH_NOTIFICATIONS_ENABLED=true`. `EXPO_ACCESS_TOKEN` solo hace falta si en expo.dev se activa "Enhanced push security". Las pruebas no salen a internet: usan un servidor de Expo simulado.
 
+## Sesión y bloqueo de la cuenta
+
+Cubre lo que pide el prototipo: sesiones de 15 minutos y bloqueo tras 5 intentos fallidos.
+
+- **Sesión corta con renovación:** `POST /auth/login` entrega un token de acceso de 15 minutos (`ACCESS_TOKEN_EXPIRE_MINUTES`) y un `refresh_token` de 30 días (`REFRESH_TOKEN_EXPIRE_DAYS`). Antes de que venza el de acceso, la app llama a `POST /auth/refresh` y recibe un par nuevo, sin pedir la contraseña.
+- **Rotación:** cada `refresh_token` sirve una sola vez. Si se vuelve a usar uno ya canjeado (señal de que alguien lo copió), se corta toda esa sesión, también para el dueño, que tendrá que iniciar sesión de nuevo.
+- **Cerrar sesión:** `POST /auth/logout` corta solo la sesión de ese teléfono. Cambiar o restablecer la contraseña y desactivar la cuenta cortan todas las sesiones del usuario.
+- **Bloqueo:** 5 contraseñas incorrectas seguidas para un correo, en 15 minutos, bloquean ese correo por 15 minutos, aunque luego se escriba la contraseña correcta. La respuesta es `429` con el encabezado `Retry-After`. Se cuenta por correo exista o no la cuenta, para no revelar cuáles están registradas. Un inicio de sesión correcto o restablecer la contraseña levantan el conteo.
+- **Almacenamiento:** de cada `refresh_token` solo se guarda su hash. La app debe guardarlo en el almacenamiento seguro del teléfono (Keychain o Keystore, por ejemplo con `expo-secure-store`).
+
 ## Recuperar la contraseña
 
 Pantalla del prototipo que cubre: *Auth/Recuperar contraseña* ("Te enviaremos un enlace seguro que vence en 15 minutos").
@@ -277,7 +287,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 
 | Área | Endpoints |
 |---|---|
-| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/me/password`, `POST /auth/password/forgot`, `POST /auth/password/reset` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/me/password`, `POST /auth/password/forgot`, `POST /auth/password/reset` |
 | Usuarios (admin) | `GET/POST /users`, `GET /users/{id}`, `PATCH /users/{id}/status` |
 | Paradas | `GET/POST /stops`, `GET/PATCH/DELETE /stops/{id}` |
 | Rutas | `GET/POST /routes`, `GET/PATCH /routes/{id}`, `PATCH /routes/{id}/status` |
@@ -312,7 +322,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 - **Notificaciones push en la app móvil**: el backend ya guarda los tokens y envía; falta que la app pida el permiso y registre su token.
 - **Recibos de Expo**: hoy solo se revisa la respuesta inmediata de Expo. Para saber si Apple o Google entregaron la notificación se consultan los recibos (`/push/getReceipts`) unos minutos después.
 - **Varias réplicas de la API**: el canal en vivo funciona en un solo proceso; para escalar se cambia por Redis Pub/Sub o MQTT con la misma interfaz.
-- **Revocación de tokens**: los JWT son de corta duración y sin estado; desactivar un usuario o restablecer su contraseña corta su acceso cuando su token vence (como máximo `ACCESS_TOKEN_EXPIRE_MINUTES`).
+- **Revocación inmediata del token de acceso**: el token de acceso no tiene estado, pero cada petición revisa que la cuenta siga activa. Un cambio de contraseña corta las renovaciones al instante, aunque el token de acceso que ya se había entregado sirve hasta que vence (como máximo 15 minutos).
 - **Datos de cámaras y sensores de puerta**: los tipos de dispositivo ya existen, falta la ingesta de esos datos. Con ella se agregan las alertas "puerta abierta en marcha" y "cámara desconectada" de *Admin/Alertas*. La velocidad y la batería ya llegan con la posición GPS.
 - Las pruebas corren sobre SQLite; conviene correrlas también contra PostgreSQL en CI.
 - **Incidencias**: falta adjuntar foto y el clip de 30 s de la cámara del bus (necesita almacenamiento de archivos). Los mensajes a los contactos de confianza quedan en el log hasta contratar un proveedor de SMS o WhatsApp. La llamada al 911 la hace el teléfono, no el backend.

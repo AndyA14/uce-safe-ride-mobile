@@ -1,12 +1,23 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.contexts.identity.domain.model import Email, PasswordReset, User
-from app.contexts.identity.domain.repository import PasswordResetRepository, UserRepository
-from app.contexts.identity.infrastructure.orm import PasswordResetRecord, UserRecord
+from app.contexts.identity.domain.repository import (
+    LoginThrottleRepository,
+    PasswordResetRepository,
+    RefreshTokenRepository,
+    UserRepository,
+)
+from app.contexts.identity.domain.sessions import LoginThrottle, RefreshToken
+from app.contexts.identity.infrastructure.orm import (
+    LoginThrottleRecord,
+    PasswordResetRecord,
+    RefreshTokenRecord,
+    UserRecord,
+)
 from app.shared.domain.roles import Role
 from app.shared.domain.time import as_utc
 
@@ -129,4 +140,89 @@ class SqlAlchemyPasswordResetRepository(PasswordResetRepository):
             select(func.count())
             .select_from(PasswordResetRecord)
             .where(PasswordResetRecord.user_id == user_id, PasswordResetRecord.created_at >= since)
+        )
+
+
+def _opt(value: datetime | None) -> datetime | None:
+    """Fecha opcional en UTC."""
+    return as_utc(value) if value else None
+
+
+class SqlAlchemyLoginThrottleRepository(LoginThrottleRepository):
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get(self, email: str) -> LoginThrottle | None:
+        r = self._session.get(LoginThrottleRecord, email)
+        if r is None:
+            return None
+        return LoginThrottle(
+            email=r.email,
+            failed_count=r.failed_count,
+            window_started_at=_opt(r.window_started_at),
+            locked_until=_opt(r.locked_until),
+        )
+
+    def save(self, throttle: LoginThrottle) -> None:
+        r = self._session.get(LoginThrottleRecord, throttle.email)
+        if r is None:
+            r = LoginThrottleRecord(email=throttle.email)
+            self._session.add(r)
+        r.failed_count = throttle.failed_count
+        r.window_started_at = throttle.window_started_at
+        r.locked_until = throttle.locked_until
+
+
+def _refresh(r: RefreshTokenRecord) -> RefreshToken:
+    return RefreshToken(
+        id=r.id,
+        user_id=r.user_id,
+        family_id=r.family_id,
+        token_hash=r.token_hash,
+        created_at=as_utc(r.created_at),
+        expires_at=as_utc(r.expires_at),
+        used_at=_opt(r.used_at),
+        revoked_at=_opt(r.revoked_at),
+    )
+
+
+class SqlAlchemyRefreshTokenRepository(RefreshTokenRepository):
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def save(self, token: RefreshToken) -> None:
+        r = self._session.get(RefreshTokenRecord, token.id)
+        if r is None:
+            r = RefreshTokenRecord(
+                id=token.id,
+                user_id=token.user_id,
+                family_id=token.family_id,
+                token_hash=token.token_hash,
+                created_at=token.created_at,
+                expires_at=token.expires_at,
+            )
+            self._session.add(r)
+        r.used_at = token.used_at
+        r.revoked_at = token.revoked_at
+
+    def by_token_hash(self, token_hash: str, for_update: bool = False) -> RefreshToken | None:
+        query = select(RefreshTokenRecord).where(RefreshTokenRecord.token_hash == token_hash)
+        if for_update:
+            # Dos canjes simultáneos del mismo token: el segundo espera y lo ve ya usado.
+            query = query.with_for_update()
+        r = self._session.scalars(query).first()
+        return _refresh(r) if r else None
+
+    def revoke_family(self, family_id: UUID, now: datetime) -> None:
+        self._session.execute(
+            update(RefreshTokenRecord)
+            .where(RefreshTokenRecord.family_id == family_id, RefreshTokenRecord.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+
+    def revoke_all_of(self, user_id: UUID, now: datetime) -> None:
+        self._session.execute(
+            update(RefreshTokenRecord)
+            .where(RefreshTokenRecord.user_id == user_id, RefreshTokenRecord.revoked_at.is_(None))
+            .values(revoked_at=now)
         )

@@ -15,7 +15,10 @@ class Settings(BaseSettings):
     # Seguridad
     jwt_secret_key: str = "change-me-in-production-please-32-bytes"
     jwt_algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60
+    # Vida del token de acceso: sesiones cortas, como pide el prototipo.
+    access_token_expire_minutes: int = 15
+    # Vida del token de renovación: la app renueva la sesión sin pedir la contraseña.
+    refresh_token_expire_days: int = 30
     uce_email_domain: str = "uce.edu.ec"
 
     # Administrador inicial (se crea al arrancar si no existe ningún ADMIN)

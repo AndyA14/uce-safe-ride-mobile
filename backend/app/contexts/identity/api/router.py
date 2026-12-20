@@ -2,12 +2,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, status
 
-from app.contexts.identity.api.dependencies import IdentityServiceDep, MailerDep, RecoveryServiceDep
+from app.contexts.identity.api.dependencies import IdentityServiceDep, MailerDep, RecoveryServiceDep, SessionServiceDep
 from app.contexts.identity.api.schemas import (
     ChangePasswordIn,
     CreateUserIn,
     ForgotPasswordIn,
     LoginIn,
+    RefreshIn,
     RegisterIn,
     ResetPasswordIn,
     TokenOut,
@@ -29,13 +30,24 @@ def register(payload: RegisterIn, service: IdentityServiceDep) -> UserOut:
 
 
 @auth_router.post("/login", response_model=TokenOut)
-def login(payload: LoginIn, service: IdentityServiceDep) -> TokenOut:
-    result = service.login(payload.email, payload.password)
-    return TokenOut(
-        access_token=result.token,
-        expires_in=result.expires_in,
-        user=UserOut.from_domain(result.user),
-    )
+def login(payload: LoginIn, service: SessionServiceDep) -> TokenOut:
+    """Inicia sesión. Tras 5 contraseñas incorrectas seguidas el correo queda bloqueado 15 min (429)."""
+    return TokenOut.from_session(service.login(payload.email, payload.password))
+
+
+@auth_router.post("/refresh", response_model=TokenOut)
+def refresh_session(payload: RefreshIn, service: SessionServiceDep) -> TokenOut:
+    """Renueva la sesión: entrega tokens nuevos y el de renovación usado deja de servir.
+
+    Si un token ya canjeado se vuelve a usar, se corta toda esa sesión (posible robo).
+    """
+    return TokenOut.from_session(service.refresh(payload.refresh_token))
+
+
+@auth_router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(payload: RefreshIn, service: SessionServiceDep) -> None:
+    """Cierra la sesión de este teléfono (siempre 204, aunque el token ya no sirva)."""
+    service.logout(payload.refresh_token)
 
 
 @auth_router.get("/me", response_model=UserOut)
