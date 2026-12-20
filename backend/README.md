@@ -35,6 +35,17 @@ python -m scripts.seed_demo --base-url http://localhost:8000
 - Se puede ejecutar varias veces: no duplica nada. `--days` elige cuántos días de viajes crear.
 - Las claves de los GPS se muestran solo al crearlos; `--rotate-keys` genera claves nuevas.
 
+### Simulador de GPS
+Sin hardware, este comando hace de GPS de un bus: recorre una ruta de prueba y envía la posición a `POST /devices/telemetry/location` con la clave del equipo, igual que el dispositivo real:
+```bash
+cd backend
+python -m scripts.gps_simulator --device-key <clave del GPS> --route "Sur - UCE"
+```
+- La clave es la que muestra `seed_demo` (o `GPS_DEVICE_KEY` en el entorno). Las rutas son las del script de datos de prueba: `"Sur - UCE"` y `"Norte - UCE"`.
+- Para ver al bus en el mapa en vivo, el conductor de ese bus debe tener el viaje en curso; si no, la posición se guarda sin viaje.
+- `--speed` (km/h, por defecto 30; más de 50 abre una alerta de velocidad), `--interval` (segundos entre posiciones, por defecto 5), `--battery` (batería inicial; baja un punto cada 20 posiciones) y `--loop` (ida y vuelta hasta Ctrl+C).
+- Envía la señal de vida al arrancar y cada 12 posiciones. Si la clave es inválida o el equipo está desactivado, se detiene con el motivo.
+
 ### Pruebas y estilo
 ```bash
 pytest -q
@@ -261,6 +272,7 @@ Pantallas del prototipo que cubre: *Admin/Panel* (Centro de control) y *Admin/Re
   - Satisfacción: promedio de estrellas de las calificaciones del periodo.
   - Pasajeros transportados.
 - `GET /reports/summary.csv?period=...` descarga el mismo reporte en CSV para abrirlo en Excel o Google Sheets.
+- `GET /reports/summary.pdf?period=...` descarga el reporte en PDF (botón "Exportar PDF"), listo para imprimir o adjuntar: indicadores, gráfico de barras de viajes por día y tabla diaria. Los indicadores sin datos dicen "Sin datos" en lugar de un 0 engañoso. Se genera con `fpdf2`, en Python puro, sin dependencias del sistema.
 
 Si no hay datos, un indicador vale `null` (por ejemplo, la puntualidad de una semana sin viajes) en lugar de mostrar un 0 % engañoso.
 
