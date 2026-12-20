@@ -378,6 +378,10 @@ class NotificationService:
             _incident_data(incident_id),
         )
 
+    def send_one(self, recipient_id: UUID, kind: NotificationKind, title: str, body: str) -> None:
+        """Envía un aviso ya redactado a una persona (por ejemplo, la prueba de una plantilla)."""
+        self._send([recipient_id], kind, title, body, {"test": "true"})
+
     def _admin_ids(self) -> list[UUID]:
         """Administradores activos; lista vacía si no se configuró el adaptador."""
         return self._admins.active_admin_ids() if self._admins else []

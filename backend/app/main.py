@@ -20,6 +20,7 @@ from app.contexts.identity.infrastructure.repository import SqlAlchemyRefreshTok
 from app.contexts.inspections.api.router import router as inspections_router
 from app.contexts.monitoring.api.router import router as monitoring_router
 from app.contexts.notifications.api.router import router as notifications_router
+from app.contexts.notifications.api.templates_router import router as templates_router
 from app.contexts.notifications.application.ports import PushGateway
 from app.contexts.notifications.infrastructure.expo_push import ExpoPushClient
 from app.contexts.notifications.infrastructure.push_dispatcher import (
@@ -67,6 +68,7 @@ ROUTERS = (
     tracking_router,
     devices_router,
     riders_router,
+    templates_router,
     notifications_router,
     # Incidencias y alertas SOS.
     safety_router,
