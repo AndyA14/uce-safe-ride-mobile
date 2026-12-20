@@ -123,6 +123,7 @@ Reglas que sigue el código:
 - Un conductor o bus no puede tener dos viajes con menos de 45 minutos de diferencia.
 - Un conductor con la licencia vencida no puede conectarse ni iniciar viajes.
 - Al terminar un viaje, quien reservó y no abordó queda como `NO_SHOW` y recibe un aviso.
+- Un viaje programado que no se inició 3 horas después de su salida se cierra solo: queda `CANCELLED` con el motivo "El viaje no inició a tiempo" y sus reservas pasan a `CANCELLED`, sin avisos. Una tarea en segundo plano lo revisa cada `STALE_TRIP_CHECK_INTERVAL_SECONDS` (300 por defecto; 0 la desactiva).
 - El conductor no puede repetir el mismo aviso antes de 2 minutos. "Salida en 5 minutos" solo se envía antes de iniciar el viaje y "Llegué a la UCE" solo con el viaje en curso.
 - Un estudiante solo puede enviar alertas SOS; los demás tipos de incidencia los reporta el conductor. Cada persona tiene como máximo un SOS activo.
 
