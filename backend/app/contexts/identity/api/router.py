@@ -15,7 +15,7 @@ from app.contexts.identity.api.schemas import (
     UserOut,
     UserStatusIn,
 )
-from app.shared.api.dependencies import AdminUser, CurrentUser
+from app.shared.api.dependencies import AdminUser, CurrentUser, StaffReader
 from app.shared.domain.roles import Role
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
@@ -82,7 +82,7 @@ def reset_password(payload: ResetPasswordIn, service: RecoveryServiceDep) -> Non
 
 
 @users_router.get("", response_model=list[UserOut])
-def list_users(_: AdminUser, service: IdentityServiceDep, role: Role | None = None):
+def list_users(_: StaffReader, service: IdentityServiceDep, role: Role | None = None):
     return [UserOut.from_domain(u) for u in service.list(role)]
 
 
@@ -94,7 +94,7 @@ def create_user(payload: CreateUserIn, _: AdminUser, service: IdentityServiceDep
 
 
 @users_router.get("/{user_id}", response_model=UserOut)
-def get_user(user_id: UUID, _: AdminUser, service: IdentityServiceDep) -> UserOut:
+def get_user(user_id: UUID, _: StaffReader, service: IdentityServiceDep) -> UserOut:
     return UserOut.from_domain(service.get(user_id))
 
 

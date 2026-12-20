@@ -46,7 +46,8 @@ class CreateUserIn(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=3, max_length=150)
     password: str = Password
-    role: Literal[Role.DRIVER, Role.ADMIN]
+    # Los estudiantes se registran solos; el administrador crea conductores, administradores y Soporte.
+    role: Literal[Role.DRIVER, Role.ADMIN, Role.SUPPORT]
 
 
 class UserStatusIn(BaseModel):

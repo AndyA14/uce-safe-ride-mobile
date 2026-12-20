@@ -8,7 +8,7 @@ from app.contexts.reports.api.dependencies import DriverDayServiceDep, ReportSer
 from app.contexts.reports.api.export import report_to_csv
 from app.contexts.reports.api.schemas import DashboardOut, DriverDayOut, PeriodReportOut
 from app.contexts.reports.domain.model import ReportPeriod
-from app.shared.api.dependencies import AdminUser, DriverUser
+from app.shared.api.dependencies import DriverUser, StaffReader
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 # Resumen del día del conductor (prefijo /api/v1/drivers/me).
@@ -16,13 +16,13 @@ driver_router = APIRouter(prefix="/drivers/me", tags=["reports"])
 
 
 @router.get("/dashboard", response_model=DashboardOut)
-def dashboard(_: AdminUser, service: ReportServiceDep) -> DashboardOut:
+def dashboard(_: StaffReader, service: ReportServiceDep) -> DashboardOut:
     """Cifras del "Centro de control": viajes de hoy, buses en ruta, usuarios y alertas activas."""
     return DashboardOut.from_domain(service.dashboard())
 
 
 @router.get("/summary", response_model=PeriodReportOut)
-def summary(_: AdminUser, service: ReportServiceDep, period: ReportPeriod = ReportPeriod.WEEK) -> PeriodReportOut:
+def summary(_: StaffReader, service: ReportServiceDep, period: ReportPeriod = ReportPeriod.WEEK) -> PeriodReportOut:
     """Viajes por día, tendencia, puntualidad y satisfacción de la semana o del mes."""
     return PeriodReportOut.from_domain(service.period_report(period))
 
@@ -32,7 +32,7 @@ def summary(_: AdminUser, service: ReportServiceDep, period: ReportPeriod = Repo
     response_class=Response,
     responses={200: {"content": {"text/csv": {}}, "description": "Reporte en CSV"}},
 )
-def summary_csv(_: AdminUser, service: ReportServiceDep, period: ReportPeriod = ReportPeriod.WEEK) -> Response:
+def summary_csv(_: StaffReader, service: ReportServiceDep, period: ReportPeriod = ReportPeriod.WEEK) -> Response:
     """Descarga el mismo reporte en CSV."""
     report = service.period_report(period)
     filename = f"reporte-{report.first_day.isoformat()}-a-{report.last_day.isoformat()}.csv"

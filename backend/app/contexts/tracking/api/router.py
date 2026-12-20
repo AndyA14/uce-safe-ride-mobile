@@ -11,7 +11,7 @@ from app.contexts.tracking.api.schemas import (
     live_position_message,
 )
 from app.contexts.tracking.infrastructure.repository import SqlAlchemyPositionRepository
-from app.shared.api.dependencies import AdminUser, CurrentUser, DriverUser
+from app.shared.api.dependencies import CurrentUser, DriverUser, StaffReader
 from app.shared.domain.errors import AuthenticationFailed
 
 router = APIRouter(prefix="/tracking", tags=["tracking"])
@@ -52,7 +52,7 @@ def eta_to_stop(trip_id: UUID, stop_id: UUID, _: CurrentUser, service: TrackingS
 
 
 @router.get("/vehicles/{vehicle_id}/position", response_model=PositionOut)
-def latest_vehicle_position(vehicle_id: UUID, _: AdminUser, service: TrackingServiceDep):
+def latest_vehicle_position(vehicle_id: UUID, _: StaffReader, service: TrackingServiceDep):
     return PositionOut.from_domain(service.latest_for_vehicle(vehicle_id))
 
 

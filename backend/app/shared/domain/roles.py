@@ -7,3 +7,5 @@ class Role(StrEnum):
     ADMIN = "ADMIN"
     STUDENT = "STUDENT"
     DRIVER = "DRIVER"
+    # Soporte: personal de la central que consulta todo pero no modifica nada (solo lectura).
+    SUPPORT = "SUPPORT"

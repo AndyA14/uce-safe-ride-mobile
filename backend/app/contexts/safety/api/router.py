@@ -9,7 +9,7 @@ from app.contexts.safety.api.dependencies import ReporterUser, SafetyServiceDep
 from app.contexts.safety.api.schemas import IncidentOut, ReportIncidentIn, ResolveIncidentIn
 from app.contexts.safety.domain.model import IncidentKind, IncidentStatus
 from app.contexts.safety.domain.repository import IncidentFilter
-from app.shared.api.dependencies import AdminUser, CurrentUser
+from app.shared.api.dependencies import AdminUser, CurrentUser, StaffReader
 
 router = APIRouter(prefix="/safety", tags=["safety"])
 
@@ -58,7 +58,7 @@ def cancel_incident(incident_id: UUID, user: ReporterUser, service: SafetyServic
 # ---------- Central de transporte (administradores) ----------
 @router.get("/incidents", response_model=list[IncidentOut])
 def search_incidents(
-    _: AdminUser,
+    _: StaffReader,
     service: SafetyServiceDep,
     status: Annotated[list[IncidentStatus] | None, Query()] = None,
     kind: Annotated[list[IncidentKind] | None, Query()] = None,

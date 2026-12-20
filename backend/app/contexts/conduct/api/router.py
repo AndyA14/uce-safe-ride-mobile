@@ -18,7 +18,7 @@ from app.contexts.conduct.api.schemas import (
     SuspendIn,
 )
 from app.contexts.conduct.domain.model import AppealStatus, ReportStatus
-from app.shared.api.dependencies import AdminUser, DriverUser, StudentUser
+from app.shared.api.dependencies import AdminUser, DriverUser, StaffReader, StudentUser
 
 router = APIRouter(prefix="/conduct", tags=["conduct"])
 
@@ -48,14 +48,14 @@ def report_passenger(trip_id: UUID, payload: ReportIn, user: DriverUser, service
 
 # ---------- Seguridad (administrador) ----------
 @router.get("/overview", response_model=OverviewOut)
-def overview(_: AdminUser, service: ConductServiceDep) -> OverviewOut:
+def overview(_: StaffReader, service: ConductServiceDep) -> OverviewOut:
     pending, active = service.overview()
     return OverviewOut(pending_reports=pending, active_suspensions=active)
 
 
 @router.get("/reports", response_model=list[ReportOut])
 def list_reports(
-    _: AdminUser, service: ConductServiceDep, status_filter: ReportStatus | None = None
+    _: StaffReader, service: ConductServiceDep, status_filter: ReportStatus | None = None
 ) -> list[ReportOut]:
     """Reportes, los más recientes primero. ``status_filter=PENDING`` muestra los por revisar."""
     return [ReportOut.from_details(d) for d in service.reports(status_filter)]
@@ -82,7 +82,7 @@ def dismiss(report_id: UUID, payload: DecisionIn, user: AdminUser, service: Cond
 
 @router.get("/appeals", response_model=list[AppealOut])
 def list_appeals(
-    _: AdminUser, service: ConductServiceDep, status_filter: AppealStatus | None = None
+    _: StaffReader, service: ConductServiceDep, status_filter: AppealStatus | None = None
 ) -> list[AppealOut]:
     """Apelaciones, las más antiguas primero."""
     return [AppealOut.from_domain(a) for a in service.appeals(status_filter)]
