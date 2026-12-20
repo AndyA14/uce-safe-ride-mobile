@@ -16,8 +16,8 @@ este archivo resume y conecta lo que está repartido entre Jira, los PRs y las c
 
 | PR | Qué | Autor | Estado |
 |---|---|---|---|
-| [#32](https://github.com/AndyA14/uce-safe-ride-mobile/pull/32) | Reportes de pasajeros, suspensiones y apelaciones | @AndyA14 | Aprobado, falta fusionar |
-| [#34](https://github.com/AndyA14/uce-safe-ride-mobile/pull/34) | Rol Soporte, roles con permisos y registro de accesos | @AndyA14 | Esperando revisión; depende de #32 (se fusiona después) |
+| [#34](https://github.com/AndyA14/uce-safe-ride-mobile/pull/34) | Rol Soporte, roles con permisos y registro de accesos | @AndyA14 | Esperando revisión |
+| [#36](https://github.com/AndyA14/uce-safe-ride-mobile/pull/36) | Plantillas de avisos con borrador, vista previa, prueba y publicación | @AndyA14 | Esperando revisión; depende de #34 (se fusiona después) |
 
 ## Próximos pasos
 
@@ -26,7 +26,7 @@ este archivo resume y conecta lo que está repartido entre Jira, los PRs y las c
 | Qué | Para qué | Estado |
 |---|---|---|
 | Despliegue gratuito del backend con PostgreSQL | Que la app se pruebe desde el teléfono contra un servidor real | Bloqueado: ver decisión 1 |
-| Guía de la API para la app móvil (flujos por rol, errores `409`, ejemplo del WebSocket) | Que el equipo móvil consuma la API sin leer el código | *Sin tarea*. Conviene esperar a que se fusionen #32 y #34, que cambian la API |
+| Guía de la API para la app móvil (flujos por rol, errores `409`, ejemplo del WebSocket) | Que el equipo móvil consuma la API sin leer el código | *Sin tarea*. Conviene esperar a que se fusionen #34 y #36, que cambian la API |
 | Corregir el README raíz: dice que se trabaja en `develop` (todo va a `main` por PR) y lista 9 contextos, pero hoy hay más (`inspections`, `monitoring`, `ratings`, `reports`, entre otros) | Que quien llega al repo vea el flujo y la arquitectura reales | *Sin tarea* |
 | Recibos de las notificaciones push de Expo (saber si llegaron y limpiar tokens inválidos) | Continuación de USR-24 | *Sin tarea*. Coordinar con @AndyA14, que hizo el envío push |
 | Correr toda la suite de pruebas contra PostgreSQL en CI (hoy solo las migraciones; el resto usa SQLite) | Detectar diferencias entre SQLite y PostgreSQL | USR-26 (@AndyA14) |
