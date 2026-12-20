@@ -14,7 +14,7 @@ from app.contexts.identity.application.ports import PasswordResetMailer
 from app.contexts.identity.application.services import IdentityService
 from app.contexts.identity.infrastructure.account_status import is_account_active
 from app.contexts.identity.infrastructure.mailer import LogPasswordResetMailer, SmtpPasswordResetMailer
-from app.contexts.identity.infrastructure.repository import SqlAlchemyUserRepository
+from app.contexts.identity.infrastructure.repository import SqlAlchemyRefreshTokenRepository, SqlAlchemyUserRepository
 from app.contexts.inspections.api.router import router as inspections_router
 from app.contexts.monitoring.api.router import router as monitoring_router
 from app.contexts.notifications.api.router import router as notifications_router
@@ -88,8 +88,8 @@ def _bootstrap_admin(app: FastAPI) -> None:
             users=SqlAlchemyUserRepository(session),
             uow=SqlAlchemyUnitOfWork(session, app.state.event_bus),
             hasher=BcryptPasswordHasher(),
-            tokens=app.state.token_service,
             institutional_domain=settings.uce_email_domain,
+            refresh_tokens=SqlAlchemyRefreshTokenRepository(session),
         )
         if service.ensure_bootstrap_admin(
             settings.bootstrap_admin_email, "Administrador", settings.bootstrap_admin_password
