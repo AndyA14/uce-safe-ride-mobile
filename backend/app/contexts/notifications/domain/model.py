@@ -27,6 +27,8 @@ class NotificationKind(StrEnum):
     INCIDENT_UPDATE = "INCIDENT_UPDATE"
     # Para la central: el sistema detectó un problema en un bus (velocidad, GPS, batería).
     VEHICLE_ALERT = "VEHICLE_ALERT"
+    # Para la central: un bus no pasó el chequeo previo y no puede salir.
+    PRE_TRIP_CHECK_FAILED = "PRE_TRIP_CHECK_FAILED"
     GENERAL = "GENERAL"
 
 

@@ -15,6 +15,7 @@ from app.contexts.identity.application.services import IdentityService
 from app.contexts.identity.infrastructure.account_status import is_account_active
 from app.contexts.identity.infrastructure.mailer import LogPasswordResetMailer, SmtpPasswordResetMailer
 from app.contexts.identity.infrastructure.repository import SqlAlchemyUserRepository
+from app.contexts.inspections.api.router import router as inspections_router
 from app.contexts.monitoring.api.router import router as monitoring_router
 from app.contexts.notifications.api.router import router as notifications_router
 from app.contexts.notifications.application.ports import PushGateway
@@ -64,6 +65,8 @@ ROUTERS = (
     safety_router,
     # Alertas automáticas de la flota.
     monitoring_router,
+    # Chequeo previo del bus antes de cada viaje.
+    inspections_router,
     # Calificaciones de los viajes y nota de los conductores.
     ratings_router,
 )
