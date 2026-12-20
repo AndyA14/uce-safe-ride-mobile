@@ -97,7 +97,7 @@ Reglas que sigue el código:
 | `inspections` | `PreTripCheck` | Chequeo previo del bus antes de cada viaje: sensores revisados solos y revisión visual del conductor. Sin un chequeo aprobado el viaje no inicia. |
 | `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
 | `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
-| `reports` | — (solo lectura) | Panel del administrador y reportes de viajes, puntualidad y satisfacción, con descarga en CSV. |
+| `reports` | — (solo lectura) | Panel del administrador, reportes de viajes, puntualidad y satisfacción con descarga en CSV, y resumen del día del conductor. |
 
 ### Roles
 - **STUDENT**: se registra solo, con correo `@uce.edu.ec`. Reserva, aborda, sigue el bus y gestiona su perfil.
@@ -226,6 +226,17 @@ Si no hay datos, un indicador vale `null` (por ejemplo, la puntualidad de una se
 
 Los días se cuentan en hora de Ecuador continental (UTC−5, sin horario de verano). Un viaje de las 21:00 del lunes en Quito cuenta como del lunes, aunque en UTC ya sea martes. Todos los endpoints son solo para administradores.
 
+## Resumen del día del conductor
+
+Pantalla del prototipo que cubre: *Conductor/Resumen del día*.
+
+- `GET /drivers/me/summary` devuelve la jornada de hoy (hora de Ecuador). Con `?day=AAAA-MM-DD` muestra días anteriores, hasta 31 días atrás.
+- **Cifras:** viajes terminados, pasajeros que hicieron el viaje completo, kilómetros recorridos e incidencias reportadas en esos viajes.
+- **Kilómetros:** se suman los tramos entre posiciones GPS seguidas de cada viaje. Un salto de más de 2 km entre dos posiciones es un error del GPS y no cuenta.
+- **Turno:** "mañana", "tarde" o "noche" según la hora del primer viaje. Está "finalizado" cuando hubo viajes y no queda ninguno programado ni en curso. `shift_start` y `shift_end` son el primer arranque y el último fin.
+- **Viajes del día:** cada uno con su hora de salida, pasajeros, hora de llegada y cuánto se adelantó o retrasó al salir, más un texto listo para la tarjeta ("28 pasajeros · llegó 06:55 (salió 2 min tarde)").
+- **Cerrar turno:** es `PUT /drivers/me/availability` con `{"online": false}`.
+
 ## Incidencias y alertas SOS
 
 Pantallas del prototipo que cubre: *Conductor/Reportar incidencia*, *Estudiante/Centro de seguridad*, *Estudiante/Alerta SOS enviada* y *Admin/Alertas*.
@@ -292,7 +303,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Paradas | `GET/POST /stops`, `GET/PATCH/DELETE /stops/{id}` |
 | Rutas | `GET/POST /routes`, `GET/PATCH /routes/{id}`, `PATCH /routes/{id}/status` |
 | Vehículos | `GET/POST /vehicles`, `GET/PATCH /vehicles/{id}`, `PATCH /vehicles/{id}/status` |
-| Conductores | `GET/PATCH /drivers/me`, `PUT /drivers/me/availability`, `GET/POST /drivers`, `GET/PATCH /drivers/{id}` |
+| Conductores | `GET/PATCH /drivers/me`, `PUT /drivers/me/availability`, `GET /drivers/me/summary`, `GET/POST /drivers`, `GET/PATCH /drivers/{id}` |
 | Viajes | `POST/GET /trips`, `GET /trips/upcoming`, `GET /trips/me/student`, `GET /trips/me/driver`, `GET /trips/{id}`, `POST/DELETE /trips/{id}/reservations[/me]`, `POST /trips/{id}/board`, `/alight`, `/start`, `/complete`, `/cancel`, `POST /trips/{id}/passengers/{student_id}/board`, `/alight`, `PUT /trips/{id}/bus-status`, `POST /trips/{id}/announcements`, `GET /trips/{id}/ticket`, `POST /trips/{id}/board-by-code` |
 | Rastreo | `POST /tracking/trips/{id}/positions`, `GET /tracking/trips/{id}/position`, `/history`, `/eta?stop_id=`, `GET /tracking/vehicles/{id}/position`, `WS /tracking/trips/{id}/live` |
 | Dispositivos | `GET/POST /devices`, `PUT /devices/{id}/vehicle`, `PATCH /devices/{id}/status`, `POST /devices/{id}/rotate-key`, `POST /devices/telemetry/location`, `POST /devices/telemetry/heartbeat` |
