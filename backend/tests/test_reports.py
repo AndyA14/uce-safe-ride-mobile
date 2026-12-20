@@ -2,15 +2,20 @@
 
 import csv
 import io
+import re
+import zlib
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.contexts.reports.api.pdf import report_to_pdf
 from app.contexts.reports.application.services import ReportService
 from app.contexts.reports.domain.model import (
     LOCAL_TZ,
     CompletedTrip,
+    DailyCount,
+    PeriodReport,
     ReportPeriod,
     day_range_utc,
     local_today,
@@ -212,7 +217,53 @@ def test_week_summary_and_csv(client: TestClient, world: World) -> None:
 
 def test_only_admins_see_reports(client: TestClient, world: World) -> None:
     other, _ = register_student(client, "curioso@uce.edu.ec")
-    for path in ("/reports/dashboard", "/reports/summary", "/reports/summary.csv"):
+    for path in ("/reports/dashboard", "/reports/summary", "/reports/summary.csv", "/reports/summary.pdf"):
         assert client.get(f"{API}{path}", headers=auth(other)).status_code == 403
         assert client.get(f"{API}{path}", headers=auth(world.driver)).status_code == 403
     assert client.get(f"{API}/reports/summary?period=YEAR", headers=auth(world.admin)).status_code == 422
+
+
+def pdf_text(content: bytes) -> str:
+    """Texto de las páginas del PDF: descomprime cada flujo y junta lo que va entre paréntesis."""
+    text = []
+    for stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", content, re.S):
+        try:
+            data = zlib.decompress(stream)
+        except zlib.error:
+            data = stream
+        text += [chunk.decode("latin-1") for chunk in re.findall(rb"\((.*?)\) ?Tj", data)]
+    return " ".join(text)
+
+
+@pytest.mark.usefixtures("not_near_midnight")
+def test_summary_pdf(client: TestClient, world: World) -> None:
+    finish_trip(client, world)
+    r = client.get(f"{API}/reports/summary.pdf?period=MONTH", headers=auth(world.admin))
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/pdf"
+    assert r.headers["content-disposition"].endswith('.pdf"')
+    assert r.content.startswith(b"%PDF")
+    text = pdf_text(r.content)
+    assert "Reporte mensual" in text
+    assert "Satisfacción promedio" in text
+    assert "4 / 5" in text
+
+
+def test_pdf_without_data_says_so() -> None:
+    days = [DailyCount(TODAY - timedelta(days=offset), 0) for offset in range(6, -1, -1)]
+    report = PeriodReport(
+        period=ReportPeriod.WEEK,
+        first_day=days[0].day,
+        last_day=TODAY,
+        trips_per_day=days,
+        total_trips=0,
+        trend_pct=None,
+        punctuality_pct=None,
+        satisfaction=None,
+        ratings_count=0,
+        passengers=0,
+    )
+    text = pdf_text(report_to_pdf(report, datetime.now(UTC)))
+    # Sin viajes no se muestra un 0 % engañoso.
+    assert text.count("Sin datos") == 3
+    assert "Reporte semanal" in text
