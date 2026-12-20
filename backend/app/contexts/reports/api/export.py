@@ -1,7 +1,7 @@
 """Exportación del reporte a CSV (botón de descarga de "Admin/Reportes").
 
-Se usa CSV y no PDF porque se abre directamente en Excel o Google Sheets para hacer
-gráficos propios, y no necesita librerías extra en el servidor.
+El CSV se abre directamente en Excel o Google Sheets para hacer cálculos y gráficos
+propios. Para imprimir o adjuntar el informe tal cual está el PDF (``pdf.py``).
 """
 
 import csv

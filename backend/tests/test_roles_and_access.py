@@ -28,7 +28,15 @@ def access_events(client: TestClient, admin: str, **params) -> list[str]:
 
 def test_support_reads_but_cannot_change(client: TestClient, world: World) -> None:
     support = create_support(client, world.admin)
-    for path in ("/reports/dashboard", "/users", "/trips", "/monitoring/alerts", "/conduct/reports", "/security/roles"):
+    for path in (
+        "/reports/dashboard",
+        "/reports/summary.pdf",
+        "/users",
+        "/trips",
+        "/monitoring/alerts",
+        "/conduct/reports",
+        "/security/roles",
+    ):
         assert client.get(f"{API}{path}", headers=auth(support)).status_code == 200, path
     # Nada que modifique: crear cuentas, programar viajes o ver el registro de accesos.
     new_user = {"email": "x@uce.edu.ec", "full_name": "Otra Cuenta", "password": "Clave12345", "role": "ADMIN"}

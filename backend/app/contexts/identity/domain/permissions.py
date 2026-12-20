@@ -48,6 +48,7 @@ ROLE_PERMISSIONS: dict[Role, tuple[tuple[str, str], ...]] = {
         ("monitoring.read", "Ver alertas de la flota y chequeos"),
         ("safety.read", "Ver incidencias"),
         ("conduct.read", "Ver reportes de pasajeros y apelaciones"),
+        ("reports.export", "Descargar reportes en CSV y PDF"),
     ),
 }
 
@@ -63,7 +64,6 @@ ROLE_PERMISSIONS[Role.ADMIN] = ROLE_PERMISSIONS[Role.SUPPORT] + (
     ("conduct.decide", "Advertir, suspender o descartar reportes"),
     ("conduct.appeals", "Resolver apelaciones"),
     ("security.access_log", "Ver el registro de accesos"),
-    ("reports.export", "Descargar reportes en CSV y PDF"),
 )
 
 # Descripción corta de cada rol para la tarjeta.
