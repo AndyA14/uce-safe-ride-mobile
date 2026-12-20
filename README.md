@@ -54,6 +54,10 @@ npm install
 npx expo start
 ```
 
+## Pendientes y decisiones abiertas
+
+Lo que está en revisión, lo que sigue y lo que hay que decidir como equipo está en [`docs/PENDIENTES.md`](docs/PENDIENTES.md).
+
 ## Flujo de ramas
 
 - `main`: rama estable, protegida; solo se actualiza mediante pull request.
