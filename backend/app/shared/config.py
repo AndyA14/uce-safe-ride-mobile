@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     # Dirección que abre la app en la pantalla "Nueva contraseña"; se le agrega ?token=...
     password_reset_url: str = "ucesaferide://restablecer-contrasena"
 
+    # Cada cuántos segundos se buscan buses en viaje sin señal GPS (0 lo desactiva).
+    gps_watchdog_interval_seconds: int = 60
+
     # CORS (lista separada por comas). La app móvil no lo necesita, el panel web sí.
     cors_origins: str = "*"
 
