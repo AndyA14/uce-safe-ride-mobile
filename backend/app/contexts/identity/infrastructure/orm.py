@@ -80,3 +80,20 @@ class RefreshTokenRecord(Base):
     # Cuándo se canjeó y cuándo se cortó.
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AccessLogRecord(Base):
+    """Registro de accesos: inicios de sesión, bloqueos, cierres y robos de sesión detectados."""
+
+    __tablename__ = "identity_access_log"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    # LOGIN_SUCCEEDED, LOGIN_FAILED, LOGIN_BLOCKED, LOGOUT o SESSION_REUSE_DETECTED.
+    event: Mapped[str] = mapped_column(String(30), index=True)
+    # Correo usado en el intento y cuenta (si se conoce).
+    email: Mapped[str | None] = mapped_column(String(254), index=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
+    # IP y navegador o app desde donde llegó.
+    ip: Mapped[str | None] = mapped_column(String(45))
+    user_agent: Mapped[str | None] = mapped_column(String(200))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
