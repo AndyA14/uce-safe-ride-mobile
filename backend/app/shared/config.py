@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     # Dirección que abre la app en la pantalla "Nueva contraseña"; se le agrega ?token=...
     password_reset_url: str = "ucesaferide://restablecer-contrasena"
 
+    # Dirección base del enlace "Compartir viaje en vivo" (se le agrega "/<token>"). Por defecto
+    # apunta al endpoint público de la API; en producción, a la página web que lo muestra.
+    trip_share_url: str = "http://localhost:8000/api/v1/safety/shared"
+    # Teléfono de la central de transporte que muestra el Centro de seguridad (vacío = no se muestra).
+    central_phone: str | None = None
+
     # Cada cuántos segundos se buscan buses en viaje sin señal GPS (0 lo desactiva).
     gps_watchdog_interval_seconds: int = 60
 

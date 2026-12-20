@@ -34,6 +34,9 @@ from app.contexts.riders.infrastructure.adapters import (
 from app.contexts.riders.infrastructure.repository import (
     SqlAlchemyRiderProfileRepository,
 )
+from app.contexts.safety.api.dependencies import build_sharing_service
+from app.contexts.safety.application.ports import ContactMessenger
+from app.contexts.safety.application.sharing import deliver
 from app.contexts.safety.domain.events import (
     IncidentAcknowledged,
     IncidentCancelled,
@@ -55,16 +58,25 @@ from app.contexts.trips.domain.events import (
     TripScheduled,
     TripStarted,
 )
+from app.shared.domain.roles import Role
 from app.shared.infrastructure.database import Database
 from app.shared.infrastructure.event_bus import InMemoryEventBus
 from app.shared.infrastructure.unit_of_work import SqlAlchemyUnitOfWork
 
 
-def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: LiveTripHub, push: PushGateway) -> None:
+def register_event_handlers(
+    bus: InMemoryEventBus,
+    database: Database,
+    hub: LiveTripHub,
+    push: PushGateway,
+    messenger: ContactMessenger,
+    trip_share_url: str,
+) -> None:
     """Suscribe al bus las reacciones de cada contexto.
 
     ``push`` es el canal de notificaciones push: cada aviso nuevo se envía también a los
-    teléfonos registrados de sus destinatarios.
+    teléfonos registrados de sus destinatarios. ``messenger`` escribe a los contactos de
+    confianza de un estudiante cuando envía un SOS, con el enlace ``trip_share_url``.
     """
 
     @contextmanager
@@ -145,6 +157,18 @@ def register_event_handlers(bus: InMemoryEventBus, database: Database, hub: Live
             lambda s: s.notify_incident_reported(e.incident_id, e.kind, e.reporter_role, e.route_id, e.trip_id)
         ),
     )
+
+    def on_sos_contacts(event: IncidentReported) -> None:
+        """SOS de un estudiante: comparte su viaje solo y avisa a sus contactos de confianza."""
+        if event.kind != "SOS" or event.reporter_role != Role.STUDENT:
+            return
+        with scope() as (session, uow):
+            messages = build_sharing_service(session, uow, trip_share_url).sos_messages(
+                event.reporter_id, event.trip_id
+            )
+        deliver(messenger, messages)
+
+    bus.subscribe(IncidentReported, on_sos_contacts)
     # Quien reportó la canceló: la central deja de atenderla.
     bus.subscribe(
         IncidentCancelled,
