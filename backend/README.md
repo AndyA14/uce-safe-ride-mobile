@@ -93,7 +93,7 @@ Reglas que sigue el código:
 | `devices` | `Device` | Dispositivos IoT por bus con clave propia (guardada como hash) e ingesta de ubicación. |
 | `riders` | `RiderProfile` | Perfil del estudiante: rutas favoritas, trayectos personales y rutas más usadas. |
 | `notifications` | `Notification`, `PushDevice` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, bus por llegar, salida de la ruta favorita, avisos del conductor, viaje cancelado, viaje perdido, incidencias) y notificaciones push a los teléfonos con Expo. |
-| `safety` | `Incident` | Incidencias del viaje (tráfico, falla mecánica, pasajero, accidente, clima) y alertas SOS que atiende la central de transporte. |
+| `safety` | `Incident`, `TrustedContact`, `TripShare` | Incidencias del viaje (tráfico, falla mecánica, pasajero, accidente, clima) y alertas SOS que atiende la central de transporte. Centro de seguridad: contactos de confianza y enlace para compartir el viaje en vivo. |
 | `inspections` | `PreTripCheck` | Chequeo previo del bus antes de cada viaje: sensores revisados solos y revisión visual del conductor. Sin un chequeo aprobado el viaje no inicia. |
 | `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
 | `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
@@ -218,6 +218,18 @@ Pantallas del prototipo que cubre: *Conductor/Reportar incidencia*, *Estudiante/
 
 Estados: `OPEN` → `ACKNOWLEDGED` → `RESOLVED`, o `CANCELLED` desde los dos primeros. El panel (`GET /safety/incidents`) muestra primero los SOS activos y filtra por `status`, `kind` y `trip_id`.
 
+## Centro de seguridad
+
+Pantallas del prototipo que cubre: *Estudiante/Centro de seguridad* y el aviso *Viaje compartido con tus contactos*.
+
+- **Pantalla:** `GET /safety/center` devuelve el bus que hay que verificar antes de subir (placa, modelo, conductor y ruta), el enlace vigente, cuántos contactos hay, cuántos reciben avisos automáticos y el teléfono de la central (`CENTRAL_PHONE`).
+- **Contactos de confianza:** `GET/POST /safety/contacts` y `PATCH/DELETE /safety/contacts/{id}`, hasta 5 por estudiante. El celular se valida como número de Ecuador y se guarda como `+5939XXXXXXXX`; no se puede repetir. `notify_on_sos` indica si el contacto recibe el aviso automático con un SOS.
+- **Compartir viaje en vivo:** `POST /safety/trips/{trip_id}/share` crea un enlace (`TRIP_SHARE_URL/<token>`) y, con `notify_contacts`, lo envía a los contactos. Se puede compartir solo un viaje con reserva activa del estudiante. Un enlace nuevo reemplaza al anterior y `DELETE /safety/trips/{trip_id}/share` lo corta.
+- **Lo que ve la familia:** `GET /safety/shared/{token}` funciona sin cuenta. Muestra el primer nombre del estudiante, si ya subió, el bus, el conductor, la ruta y la última posición. Cuando el viaje termina deja de mostrar la posición.
+- **Privacidad del enlace:** vale como máximo 4 horas y solo se guarda el hash del token. Un enlace inválido, vencido o cortado responde siempre `404`, sin dar pistas.
+- **SOS:** cuando un estudiante envía un SOS, el sistema comparte su viaje solo y escribe a los contactos con `notify_on_sos`, con el enlace para seguir el bus.
+- **Mensajes:** al ser un proyecto académico, los mensajes a los contactos no se envían por SMS ni WhatsApp: quedan en el log del servidor, con el celular enmascarado. El texto completo solo se muestra en desarrollo. Para producción basta con otra clase con el método `send(phone, text)`.
+
 ## Chequeo previo del bus
 
 Pantalla del prototipo que cubre: *Conductor/Chequeo previo* ("4 de 5 listos").
@@ -279,6 +291,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Calificaciones | `POST /ratings/trips/{id}`, `GET /ratings/trips/{id}/me`, `GET /ratings/drivers/me` (conductor), `GET /ratings/drivers/{driver_id}` |
 | Chequeo previo | `GET /inspections/trips/{trip_id}`, `POST /inspections/trips/{trip_id}` (conductor), `GET /inspections` (admin) |
 | Alertas de la flota (admin) | `GET /monitoring/alerts`, `GET /monitoring/alerts/{id}`, `POST /monitoring/alerts/{id}/resolve` |
+| Centro de seguridad (estudiante) | `GET /safety/center`, `GET/POST /safety/contacts`, `PATCH/DELETE /safety/contacts/{id}`, `POST/DELETE /safety/trips/{trip_id}/share`, `GET /safety/shared/{token}` (público) |
 | Seguridad | `POST /safety/incidents`, `GET /safety/incidents/me`, `POST /safety/incidents/{id}/cancel`, `GET /safety/incidents` (admin), `GET /safety/incidents/{id}`, `POST /safety/incidents/{id}/acknowledge`, `/resolve` (admin) |
 
 ## Qué cambió respecto al backend original (`uce-safe-ride`, rama `qa`)
@@ -302,5 +315,5 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 - **Revocación de tokens**: los JWT son de corta duración y sin estado; desactivar un usuario o restablecer su contraseña corta su acceso cuando su token vence (como máximo `ACCESS_TOKEN_EXPIRE_MINUTES`).
 - **Datos de cámaras y sensores de puerta**: los tipos de dispositivo ya existen, falta la ingesta de esos datos. Con ella se agregan las alertas "puerta abierta en marcha" y "cámara desconectada" de *Admin/Alertas*. La velocidad y la batería ya llegan con la posición GPS.
 - Las pruebas corren sobre SQLite; conviene correrlas también contra PostgreSQL en CI.
-- **Incidencias**: falta adjuntar foto y el clip de 30 s de la cámara del bus (necesita almacenamiento de archivos), contactos de confianza y compartir el viaje en vivo con ellos. La llamada al 911 la hace el teléfono, no el backend.
+- **Incidencias**: falta adjuntar foto y el clip de 30 s de la cámara del bus (necesita almacenamiento de archivos). Los mensajes a los contactos de confianza quedan en el log hasta contratar un proveedor de SMS o WhatsApp. La llamada al 911 la hace el teléfono, no el backend.
 - **Calificaciones**: falta el aviso al estudiante para que califique al terminar el viaje y el reporte de satisfacción del panel de administración (*Admin/Reportes*).
