@@ -64,6 +64,12 @@ class DeviceService:
             raise AuthenticationFailed("Clave de dispositivo inválida")
         return device
 
+    def heartbeat(self, api_key: str) -> None:
+        """Registra la señal de vida de un equipo IoT."""
+        device = self.authenticate(api_key)
+        device.heartbeat(utc_now())
+        self._save(device)
+
     def ingest_location(self, api_key: str, data: PositionInput) -> PositionReport:
         device = self.authenticate(api_key)
         vehicle_id = device.accept_location_report(utc_now())

@@ -49,6 +49,16 @@ def rotate_device_key(device_id: UUID, _: AdminUser, service: DeviceServiceDep):
     return DeviceWithKeyOut(**DeviceOut.from_domain(device).model_dump(), api_key=api_key)
 
 
+@router.post("/telemetry/heartbeat", status_code=status.HTTP_204_NO_CONTENT)
+def device_heartbeat(
+    service: DeviceServiceDep,
+    x_device_key: Annotated[str, Header(description="Clave del dispositivo")],
+) -> None:
+    """Señal de vida del equipo (cada pocos minutos). El chequeo previo la usa para saber qué sensores
+    están conectados."""
+    service.heartbeat(x_device_key)
+
+
 @router.post("/telemetry/location", response_model=PositionOut, status_code=status.HTTP_201_CREATED)
 def ingest_location(
     payload: PositionIn,
