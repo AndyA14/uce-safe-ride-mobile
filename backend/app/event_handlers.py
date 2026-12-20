@@ -9,6 +9,13 @@ from contextlib import contextmanager
 
 from sqlalchemy.orm import Session
 
+from app.contexts.conduct.domain.events import (
+    AppealResolved,
+    AppealSubmitted,
+    PassengerReported,
+    StudentSuspended,
+    StudentWarned,
+)
 from app.contexts.inspections.domain.events import PreTripCheckFailed
 from app.contexts.monitoring.application.services import AlertDetector, PositionReading
 from app.contexts.monitoring.domain.events import VehicleAlertRaised
@@ -229,6 +236,26 @@ def register_event_handlers(
 
     bus.subscribe(PositionRecorded, on_position_alerts)
     # Un bus que no pasó el chequeo previo: la central debe buscar otra unidad.
+    # Conducta: reportes de pasajeros, decisiones de Seguridad y apelaciones.
+    bus.subscribe(
+        PassengerReported,
+        lambda e: with_notifications(lambda s: s.notify_passenger_reported(e.report_id, e.reason, e.boarding_denied)),
+    )
+    bus.subscribe(
+        StudentWarned,
+        lambda e: with_notifications(lambda s: s.notify_conduct_warning(e.student_id, e.report_id, e.reason)),
+    )
+    bus.subscribe(
+        StudentSuspended,
+        lambda e: with_notifications(
+            lambda s: s.notify_account_suspended(e.student_id, e.suspension_id, e.reason, e.ends_at)
+        ),
+    )
+    bus.subscribe(AppealSubmitted, lambda e: with_notifications(lambda s: s.notify_appeal_submitted(e.appeal_id)))
+    bus.subscribe(
+        AppealResolved,
+        lambda e: with_notifications(lambda s: s.notify_appeal_resolved(e.student_id, e.appeal_id, e.accepted)),
+    )
     bus.subscribe(
         PreTripCheckFailed,
         lambda e: with_notifications(
