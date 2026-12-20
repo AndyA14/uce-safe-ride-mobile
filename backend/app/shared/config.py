@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     gps_watchdog_interval_seconds: int = 60
     # Cada cuántos segundos se revisan los recordatorios de viaje (0 lo desactiva).
     reminder_check_interval_seconds: int = 60
+    # Cada cuántos segundos se cierran los viajes programados que nunca iniciaron (0 lo desactiva).
+    stale_trip_check_interval_seconds: int = 300
 
     # CORS (lista separada por comas). La app móvil no lo necesita, el panel web sí.
     cors_origins: str = "*"

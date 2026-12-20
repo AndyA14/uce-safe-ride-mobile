@@ -9,6 +9,8 @@ from app.contexts.monitoring.infrastructure.adapters import TripsActiveTrips
 from app.contexts.monitoring.infrastructure.repository import SqlAlchemyVehicleAlertRepository
 from app.contexts.riders.application.reminders import ReminderSweep
 from app.contexts.riders.infrastructure.repository import SqlAlchemyTripReminderRepository
+from app.contexts.trips.application.expiry import StaleTripSweep
+from app.contexts.trips.infrastructure.repository import SqlAlchemyTripRepository
 from app.shared.infrastructure.database import Database
 from app.shared.infrastructure.event_bus import InMemoryEventBus
 from app.shared.infrastructure.unit_of_work import SqlAlchemyUnitOfWork
@@ -34,6 +36,15 @@ def send_due_reminders_once(database: Database, bus: InMemoryEventBus) -> None:
     session = database.session_factory()
     try:
         ReminderSweep(SqlAlchemyTripReminderRepository(session), SqlAlchemyUnitOfWork(session, bus)).run()
+    finally:
+        session.close()
+
+
+def close_stale_trips_once(database: Database, bus: InMemoryEventBus) -> None:
+    """Una revisión de los viajes programados que nunca iniciaron."""
+    session = database.session_factory()
+    try:
+        StaleTripSweep(SqlAlchemyTripRepository(session), SqlAlchemyUnitOfWork(session, bus)).run()
     finally:
         session.close()
 
@@ -66,3 +77,8 @@ async def gps_watchdog_loop(database: Database, bus: InMemoryEventBus, interval_
 async def reminders_loop(database: Database, bus: InMemoryEventBus, interval_seconds: int) -> None:
     """Envío de los recordatorios de viaje."""
     await periodic_loop("recordatorios de viaje", send_due_reminders_once, database, bus, interval_seconds)
+
+
+async def stale_trips_loop(database: Database, bus: InMemoryEventBus, interval_seconds: int) -> None:
+    """Cierre de los viajes programados vencidos."""
+    await periodic_loop("viajes vencidos", close_stale_trips_once, database, bus, interval_seconds)

@@ -182,6 +182,19 @@ class SqlAlchemyTripRepository(TripRepository):
         )
         return [_trip(r) for r in self._session.scalars(query).unique()]
 
+    def stale_scheduled(self, *, scheduled_before: datetime, limit: int = 100) -> list[Trip]:
+        query = (
+            select(TripRecord)
+            .where(
+                TripRecord.status == TripStatus.SCHEDULED.value,
+                TripRecord.scheduled_departure < scheduled_before,
+            )
+            .order_by(TripRecord.scheduled_departure)
+            .limit(limit)
+            .with_for_update(of=TripRecord)
+        )
+        return [_trip(r) for r in self._session.scalars(query).unique()]
+
     def trips_of_student(self, student_id: UUID, limit: int = 50) -> list[Trip]:
         query = (
             select(TripRecord)
