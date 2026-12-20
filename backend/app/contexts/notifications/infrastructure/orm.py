@@ -37,3 +37,21 @@ class PushDeviceRecord(Base):
     # Primer registro del token y último registro (al abrir la app o iniciar sesión).
     registered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class MessageTemplateRecord(Base):
+    """Plantilla de un tipo de aviso: borrador y versión publicada."""
+
+    __tablename__ = "notifications_templates"
+
+    # Tipo de aviso (BUS_APPROACHING, TRIP_STARTED...): una plantilla por tipo.
+    kind: Mapped[str] = mapped_column(String(40), primary_key=True)
+    draft_title: Mapped[str] = mapped_column(String(65))
+    draft_body: Mapped[str] = mapped_column(String(180))
+    # Texto que se envía; vacío si nunca se publicó (se usa el texto de siempre).
+    published_title: Mapped[str | None] = mapped_column(String(65))
+    published_body: Mapped[str | None] = mapped_column(String(180))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Quién la cambió por última vez y cuándo.
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -4,8 +4,13 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.contexts.notifications.domain.model import DevicePlatform, Notification, NotificationKind, PushDevice
-from app.contexts.notifications.domain.repository import NotificationRepository, PushDeviceRepository
-from app.contexts.notifications.infrastructure.orm import NotificationRecord, PushDeviceRecord
+from app.contexts.notifications.domain.repository import (
+    MessageTemplateRepository,
+    NotificationRepository,
+    PushDeviceRepository,
+)
+from app.contexts.notifications.domain.templates import MessageTemplate
+from app.contexts.notifications.infrastructure.orm import MessageTemplateRecord, NotificationRecord, PushDeviceRecord
 from app.shared.domain.time import as_utc, utc_now
 
 
@@ -144,3 +149,42 @@ class SqlAlchemyPushDeviceRepository(PushDeviceRepository):
             return 0
         result = self._session.execute(delete(PushDeviceRecord).where(PushDeviceRecord.token.in_(tokens)))
         return result.rowcount or 0
+
+
+def _template_to_domain(r: MessageTemplateRecord) -> MessageTemplate:
+    """Convierte una fila de la tabla en la plantilla del dominio."""
+    return MessageTemplate(
+        kind=NotificationKind(r.kind),
+        draft_title=r.draft_title,
+        draft_body=r.draft_body,
+        published_title=r.published_title,
+        published_body=r.published_body,
+        published_at=as_utc(r.published_at) if r.published_at else None,
+        updated_by=r.updated_by,
+        updated_at=as_utc(r.updated_at),
+    )
+
+
+class SqlAlchemyMessageTemplateRepository(MessageTemplateRepository):
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get(self, kind: NotificationKind) -> MessageTemplate | None:
+        record = self._session.get(MessageTemplateRecord, kind.value)
+        return _template_to_domain(record) if record else None
+
+    def all(self) -> list[MessageTemplate]:
+        return [_template_to_domain(r) for r in self._session.scalars(select(MessageTemplateRecord))]
+
+    def save(self, template: MessageTemplate) -> None:
+        record = self._session.get(MessageTemplateRecord, template.kind.value)
+        if record is None:
+            record = MessageTemplateRecord(kind=template.kind.value)
+            self._session.add(record)
+        record.draft_title = template.draft_title
+        record.draft_body = template.draft_body
+        record.published_title = template.published_title
+        record.published_body = template.published_body
+        record.published_at = template.published_at
+        record.updated_by = template.updated_by
+        record.updated_at = template.updated_at

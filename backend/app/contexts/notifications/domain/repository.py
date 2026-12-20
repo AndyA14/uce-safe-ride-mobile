@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
 from uuid import UUID
 
-from app.contexts.notifications.domain.model import Notification, PushDevice
+from app.contexts.notifications.domain.model import Notification, NotificationKind, PushDevice
+from app.contexts.notifications.domain.templates import MessageTemplate
 
 
 class NotificationRepository(ABC):
@@ -54,3 +55,16 @@ class PushDeviceRepository(ABC):
     @abstractmethod
     def delete_tokens(self, tokens: list[str]) -> int:
         """Borra los tokens que Expo dejó de aceptar y devuelve cuántos se borraron."""
+
+
+class MessageTemplateRepository(ABC):
+    """Plantillas guardadas (solo existen las que la central editó alguna vez)."""
+
+    @abstractmethod
+    def get(self, kind: NotificationKind) -> MessageTemplate | None: ...
+
+    @abstractmethod
+    def all(self) -> list[MessageTemplate]: ...
+
+    @abstractmethod
+    def save(self, template: MessageTemplate) -> None: ...
