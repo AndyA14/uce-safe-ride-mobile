@@ -202,6 +202,30 @@ class NotificationService:
             {"trip_id": str(trip_id)},
         )
 
+    def notify_trip_reminder(
+        self, student_id: UUID, reminder_id: UUID, route_id: UUID, stop_id: UUID, direction: str, at: str
+    ) -> None:
+        """Recordatorio de viaje: el bus de su ruta pasa pronto por su parada."""
+        stop = (self._stops.name_of(stop_id) if self._stops else None) or "tu parada"
+        towards = "rumbo a la UCE" if direction == "TO_UCE" else "de salida de la UCE"
+        self._send(
+            [student_id],
+            NotificationKind.TRIP_REMINDER,
+            "Tu bus sale pronto",
+            f"La ruta {self._route(route_id)} pasa por {stop} a las {at} ({towards}). Reserva tu asiento.",
+            {"reminder_id": str(reminder_id), "route_id": str(route_id), "stop_id": str(stop_id)},
+        )
+
+    def notify_rate_trip(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID) -> None:
+        """Al terminar el viaje, invita a quienes lo hicieron a calificarlo."""
+        self._send(
+            students,
+            NotificationKind.RATE_TRIP,
+            "¿Cómo estuvo tu viaje?",
+            f"Califica tu viaje en la ruta {self._route(route_id)}: tu opinión ayuda a mejorar el servicio.",
+            {"trip_id": str(trip_id)},
+        )
+
     def notify_missed_trip(self, students: Iterable[UUID], trip_id: UUID, route_id: UUID) -> None:
         self._send(
             students,

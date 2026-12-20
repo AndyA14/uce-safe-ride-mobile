@@ -1,8 +1,7 @@
-from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from app.contexts.identity.application.ports import PasswordHasher, PasswordResetMail, TokenIssuer
+from app.contexts.identity.application.ports import PasswordHasher, PasswordResetMail
 from app.contexts.identity.domain.model import (
     MAX_RESET_REQUESTS,
     PASSWORD_RESET_TTL,
@@ -11,18 +10,16 @@ from app.contexts.identity.domain.model import (
     User,
     hash_reset_token,
 )
-from app.contexts.identity.domain.repository import PasswordResetRepository, UserRepository
+from app.contexts.identity.domain.repository import (
+    LoginThrottleRepository,
+    PasswordResetRepository,
+    RefreshTokenRepository,
+    UserRepository,
+)
 from app.shared.application.unit_of_work import UnitOfWork
 from app.shared.domain.errors import AlreadyExists, AuthenticationFailed, InvalidValue, NotFound
 from app.shared.domain.roles import Role
 from app.shared.domain.time import utc_now
-
-
-@dataclass(frozen=True)
-class AccessToken:
-    token: str
-    expires_in: int
-    user: User
 
 
 class IdentityService:
@@ -31,14 +28,15 @@ class IdentityService:
         users: UserRepository,
         uow: UnitOfWork,
         hasher: PasswordHasher,
-        tokens: TokenIssuer,
         institutional_domain: str,
+        refresh_tokens: RefreshTokenRepository,
     ) -> None:
         self._users = users
         self._uow = uow
         self._hasher = hasher
-        self._tokens = tokens
         self._domain = institutional_domain
+        # Sesiones abiertas: se cortan al cambiar la contraseña o desactivar la cuenta.
+        self._refresh_tokens = refresh_tokens
 
     def register_student(self, email: str, full_name: str, password: str) -> User:
         address = Email(email)
@@ -59,28 +57,22 @@ class IdentityService:
         )
         return self._persist_new(user)
 
-    def login(self, email: str, password: str) -> AccessToken:
-        user = self._users.get_by_email(Email(email))
-        # Mismo mensaje en todos los casos para no revelar qué correos existen.
-        if user is None or not self._hasher.verify(password, user.password_hash):
-            raise AuthenticationFailed("Correo o contraseña incorrectos")
-        if not user.is_active:
-            raise AuthenticationFailed("La cuenta está desactivada")
-        token = self._tokens.issue(user.id, user.role, user.email.value)
-        return AccessToken(token=token, expires_in=self._tokens.expires_in_seconds, user=user)
-
     def change_password(self, user_id: UUID, current_password: str, new_password: str) -> None:
         user = self.get(user_id)
         if not self._hasher.verify(current_password, user.password_hash):
             raise AuthenticationFailed("La contraseña actual no es correcta")
         user.change_password(self._hasher.hash(new_password))
         self._users.save(user)
+        # Cierra las sesiones de los demás teléfonos: quien tenía la contraseña vieja queda fuera.
+        self._refresh_tokens.revoke_all_of(user.id, utc_now())
         self._uow.commit()
 
     def set_active(self, user_id: UUID, active: bool) -> User:
         user = self.get(user_id)
         user.activate() if active else user.deactivate()
         self._users.save(user)
+        if not active:
+            self._refresh_tokens.revoke_all_of(user.id, utc_now())
         self._uow.commit()
         return user
 
@@ -125,12 +117,17 @@ class PasswordRecoveryService:
         uow: UnitOfWork,
         hasher: PasswordHasher,
         reset_url: str,
+        refresh_tokens: RefreshTokenRepository,
+        throttles: LoginThrottleRepository,
     ) -> None:
         self._users = users
         self._resets = resets
         self._uow = uow
         self._hasher = hasher
         self._reset_url = reset_url
+        # Al restablecer la contraseña se cortan las sesiones y se levanta el bloqueo del correo.
+        self._refresh_tokens = refresh_tokens
+        self._throttles = throttles
 
     def request_reset(self, email: str, now: datetime | None = None) -> PasswordResetMail | None:
         """Prepara el correo de recuperación; devuelve None si no corresponde enviar nada.
@@ -174,6 +171,11 @@ class PasswordRecoveryService:
         user.change_password(self._hasher.hash(new_password))
         self._resets.save(reset)
         self._users.save(user)
+        self._refresh_tokens.revoke_all_of(user.id, now)
+        throttle = self._throttles.get(user.email.value)
+        if throttle is not None:
+            throttle.reset()
+            self._throttles.save(throttle)
         self._uow.commit()
 
     def _link(self, token: str) -> str:

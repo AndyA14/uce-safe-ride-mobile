@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, time
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -9,6 +9,7 @@ from app.contexts.riders.domain.model import (
     RiderProfile,
     RouteUsage,
 )
+from app.contexts.riders.domain.reminders import DEFAULT_LEAD_MINUTES, Direction, TripReminder
 from app.shared.api.schemas import GeoPointSchema
 
 
@@ -92,3 +93,78 @@ class ProfileOut(BaseModel):
             custom_routes=[CustomRouteOut.from_domain(r) for r in p.custom_routes],
             most_used_routes=[UsageOut.from_domain(u) for u in p.most_used_routes()],
         )
+
+
+class ReminderIn(BaseModel):
+    """Nuevo recordatorio de viaje (pantalla "Programar recordatorio")."""
+
+    route_id: UUID
+    stop_id: UUID
+    direction: Direction
+    # Hora local (Ecuador) del bus, por ejemplo "07:25".
+    at: time
+    repeat_weekly: bool = True
+    # 0 = lunes ... 6 = domingo. Por defecto, lunes a viernes.
+    weekdays: set[int] | None = None
+    lead_minutes: int = Field(default=DEFAULT_LEAD_MINUTES, ge=5, le=60)
+
+
+class ReminderUpdateIn(BaseModel):
+    """Cambios a un recordatorio (solo los campos enviados)."""
+
+    direction: Direction | None = None
+    at: time | None = None
+    repeat_weekly: bool | None = None
+    weekdays: set[int] | None = None
+    lead_minutes: int | None = Field(default=None, ge=5, le=60)
+    # false apaga el recordatorio sin borrarlo.
+    active: bool | None = None
+
+
+class ReminderOut(BaseModel):
+    id: UUID
+    route_id: UUID
+    route_name: str
+    stop_id: UUID
+    stop_name: str
+    direction: Direction
+    at: str
+    repeat_weekly: bool
+    weekdays: list[int]
+    lead_minutes: int
+    active: bool
+    # Texto listo para la tarjeta: "Lunes a viernes · aviso 10 min antes".
+    summary: str
+
+    @classmethod
+    def build(cls, r: TripReminder, names: tuple[str, str]) -> "ReminderOut":
+        return cls(
+            id=r.id,
+            route_id=r.route_id,
+            route_name=names[0],
+            stop_id=r.stop_id,
+            stop_name=names[1],
+            direction=r.direction,
+            at=r.at.strftime("%H:%M"),
+            repeat_weekly=r.repeat_weekly,
+            weekdays=sorted(r.weekdays),
+            lead_minutes=r.lead_minutes,
+            active=r.active,
+            summary=f"{_days_label(r)} · aviso {r.lead_minutes} min antes",
+        )
+
+
+# Nombre corto de cada día para el resumen.
+_DAY_NAMES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+
+
+def _days_label(r: TripReminder) -> str:
+    """ "Lunes a viernes", "Todos los días", "Lunes, miércoles" o "Una sola vez"."""
+    if not r.repeat_weekly:
+        return "Una sola vez"
+    days = sorted(r.weekdays)
+    if days == list(range(7)):
+        return "Todos los días"
+    if days == list(range(days[0], days[-1] + 1)) and len(days) > 2:
+        return f"{_DAY_NAMES[days[0]].capitalize()} a {_DAY_NAMES[days[-1]]}"
+    return ", ".join(_DAY_NAMES[d] for d in days).capitalize()

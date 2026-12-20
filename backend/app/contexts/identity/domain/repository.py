@@ -3,6 +3,7 @@ from datetime import datetime
 from uuid import UUID
 
 from app.contexts.identity.domain.model import Email, PasswordReset, User
+from app.contexts.identity.domain.sessions import LoginThrottle, RefreshToken
 from app.shared.domain.roles import Role
 
 
@@ -48,3 +49,27 @@ class PasswordResetRepository(ABC):
     @abstractmethod
     def count_since(self, user_id: UUID, since: datetime) -> int:
         """Cuántos enlaces se pidieron para la cuenta desde esa fecha."""
+
+
+class LoginThrottleRepository(ABC):
+    @abstractmethod
+    def get(self, email: str) -> LoginThrottle | None: ...
+
+    @abstractmethod
+    def save(self, throttle: LoginThrottle) -> None: ...
+
+
+class RefreshTokenRepository(ABC):
+    @abstractmethod
+    def save(self, token: RefreshToken) -> None: ...
+
+    @abstractmethod
+    def by_token_hash(self, token_hash: str, for_update: bool = False) -> RefreshToken | None: ...
+
+    @abstractmethod
+    def revoke_family(self, family_id: UUID, now: datetime) -> None:
+        """Corta todos los tokens vigentes de una sesión."""
+
+    @abstractmethod
+    def revoke_all_of(self, user_id: UUID, now: datetime) -> None:
+        """Corta todas las sesiones de un usuario (cambio de contraseña, cuenta desactivada)."""

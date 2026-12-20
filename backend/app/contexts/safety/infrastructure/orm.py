@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, Index, String, Text, Uuid
+from sqlalchemy import Boolean, DateTime, Float, Index, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.infrastructure.database import Base
@@ -49,3 +49,49 @@ class IncidentRecord(Base):
     resolution_note: Mapped[str | None] = mapped_column(Text)
     # Cuándo la canceló quien la reportó.
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TrustedContactRecord(Base):
+    """Contactos de confianza de los estudiantes."""
+
+    __tablename__ = "safety_trusted_contacts"
+    __table_args__ = (
+        # El mismo celular no se repite en los contactos de un estudiante.
+        UniqueConstraint("owner_id", "phone", name="uq_trusted_contacts_owner_phone"),
+    )
+
+    # Identificador del contacto.
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    # Estudiante dueño del contacto.
+    owner_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+    # Nombre, celular (+5939XXXXXXXX) y relación ("Mamá").
+    name: Mapped[str] = mapped_column(String(80))
+    phone: Mapped[str] = mapped_column(String(16))
+    relationship: Mapped[str | None] = mapped_column(String(30))
+    # Recibe mensaje automático con cada SOS.
+    notify_on_sos: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TripShareRecord(Base):
+    """Enlaces de viaje compartido (solo el hash del token)."""
+
+    __tablename__ = "safety_trip_shares"
+    __table_args__ = (
+        # Enlaces de un estudiante para un viaje (para cortarlos o reemplazarlos).
+        Index("ix_trip_shares_owner_trip", "owner_id", "trip_id"),
+    )
+
+    # Identificador del enlace.
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    # Estudiante que comparte y viaje compartido.
+    owner_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    trip_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    # SHA-256 del token del enlace (el token en claro nunca se guarda).
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Cuándo se creó, cuándo vence y cuándo se cortó.
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # True si lo creó el sistema al enviar un SOS.
+    created_by_sos: Mapped[bool] = mapped_column(Boolean, default=False)

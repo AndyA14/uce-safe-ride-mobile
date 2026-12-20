@@ -1,11 +1,15 @@
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import Depends, Request
 
 from app.contexts.identity.application.ports import PasswordResetMailer
 from app.contexts.identity.application.services import IdentityService, PasswordRecoveryService
+from app.contexts.identity.application.sessions import SessionService
 from app.contexts.identity.infrastructure.repository import (
+    SqlAlchemyLoginThrottleRepository,
     SqlAlchemyPasswordResetRepository,
+    SqlAlchemyRefreshTokenRepository,
     SqlAlchemyUserRepository,
 )
 from app.shared.api.dependencies import UowDep
@@ -17,12 +21,28 @@ def get_identity_service(request: Request, uow: UowDep) -> IdentityService:
         users=SqlAlchemyUserRepository(uow.session),
         uow=uow,
         hasher=BcryptPasswordHasher(),
-        tokens=request.app.state.token_service,
         institutional_domain=request.app.state.settings.uce_email_domain,
+        refresh_tokens=SqlAlchemyRefreshTokenRepository(uow.session),
     )
 
 
 IdentityServiceDep = Annotated[IdentityService, Depends(get_identity_service)]
+
+
+def get_session_service(request: Request, uow: UowDep) -> SessionService:
+    """Arma el servicio de sesiones (iniciar, renovar y cerrar) con la sesión de la petición."""
+    return SessionService(
+        users=SqlAlchemyUserRepository(uow.session),
+        throttles=SqlAlchemyLoginThrottleRepository(uow.session),
+        refresh_tokens=SqlAlchemyRefreshTokenRepository(uow.session),
+        uow=uow,
+        hasher=BcryptPasswordHasher(),
+        tokens=request.app.state.token_service,
+        refresh_lifetime=timedelta(days=request.app.state.settings.refresh_token_expire_days),
+    )
+
+
+SessionServiceDep = Annotated[SessionService, Depends(get_session_service)]
 
 
 def get_recovery_service(request: Request, uow: UowDep) -> PasswordRecoveryService:
@@ -33,6 +53,8 @@ def get_recovery_service(request: Request, uow: UowDep) -> PasswordRecoveryServi
         uow=uow,
         hasher=BcryptPasswordHasher(),
         reset_url=request.app.state.settings.password_reset_url,
+        refresh_tokens=SqlAlchemyRefreshTokenRepository(uow.session),
+        throttles=SqlAlchemyLoginThrottleRepository(uow.session),
     )
 
 

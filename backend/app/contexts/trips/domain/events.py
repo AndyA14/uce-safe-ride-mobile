@@ -58,6 +58,8 @@ class TripCompleted(DomainEvent):
     driver_id: UUID
     passengers_transported: int
     no_show_students: tuple[UUID, ...] = field(default_factory=tuple)
+    # Estudiantes que hicieron el viaje completo (reciben el aviso para calificarlo).
+    riders: tuple[UUID, ...] = field(default_factory=tuple)
 
 
 @dataclass(frozen=True, kw_only=True)

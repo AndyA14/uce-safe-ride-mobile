@@ -37,3 +37,14 @@ class PermissionDenied(DomainError):
 
 class AuthenticationFailed(DomainError):
     code = "authentication_failed"
+
+
+class TooManyAttempts(DomainError):
+    """Se superó un límite de intentos (por ejemplo, inicios de sesión fallidos)."""
+
+    code = "too_many_attempts"
+
+    def __init__(self, message: str, retry_after_seconds: int) -> None:
+        super().__init__(message)
+        # Segundos que faltan para poder intentar de nuevo (encabezado Retry-After).
+        self.retry_after_seconds = retry_after_seconds

@@ -6,11 +6,16 @@ viaje y una coordenada. Así safety no depende de los modelos internos de trips 
 
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.contexts.fleet.infrastructure.orm import DriverRecord, VehicleRecord
 from app.contexts.fleet.infrastructure.repository import SqlAlchemyDriverRepository
+from app.contexts.identity.infrastructure.orm import UserRecord
+from app.contexts.safety.application.ports import SharedTripView
 from app.contexts.safety.domain.model import TripSnapshot
 from app.contexts.tracking.infrastructure.repository import SqlAlchemyPositionRepository
+from app.contexts.transit.infrastructure.orm import RouteRecord
 from app.contexts.trips.application.services import STALE_SCHEDULED_TRIP
 from app.contexts.trips.domain.model import Trip, TripStatus
 from app.contexts.trips.domain.repository import TripFilter
@@ -63,3 +68,45 @@ class TrackingLastKnownPosition:
     def of_trip(self, trip_id: UUID) -> GeoPoint | None:
         report = self._positions.latest_for_trip(trip_id)
         return report.location if report else None
+
+
+class TripsShareableTrips:
+    """Arma la vista del viaje compartido con datos de trips, transit, fleet y tracking."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+        self._trips = SqlAlchemyTripRepository(session)
+        self._positions = SqlAlchemyPositionRepository(session)
+
+    def view_of(self, trip_id: UUID) -> SharedTripView | None:
+        trip = self._trips.get(trip_id)
+        if trip is None:
+            return None
+        route_name = self._session.scalar(select(RouteRecord.name).where(RouteRecord.id == trip.route_id))
+        vehicle = self._session.execute(
+            select(VehicleRecord.plate, VehicleRecord.model).where(VehicleRecord.id == trip.vehicle_id)
+        ).first()
+        driver_name = self._session.scalar(select(DriverRecord.full_name).where(DriverRecord.id == trip.driver_id))
+        latest = self._positions.latest_for_trip(trip_id)
+        return SharedTripView(
+            trip_id=trip.id,
+            status=trip.status.value,
+            departure=trip.scheduled_departure,
+            route_name=route_name or "Ruta UCE",
+            vehicle_plate=vehicle[0] if vehicle else "sin placa",
+            vehicle_model=vehicle[1] if vehicle else None,
+            driver_name=driver_name or "Conductor UCE",
+            riders={r.student_id: r.status.value for r in trip.reservations},
+            last_location=latest.location if latest else None,
+            last_position_at=latest.received_at if latest else None,
+        )
+
+
+class IdentityStudentNames:
+    """Nombre completo del estudiante en identity."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def name_of(self, user_id: UUID) -> str | None:
+        return self._session.scalar(select(UserRecord.full_name).where(UserRecord.id == user_id))
