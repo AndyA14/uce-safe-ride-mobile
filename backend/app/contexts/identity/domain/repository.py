@@ -27,6 +27,10 @@ class UserRepository(ABC):
     @abstractmethod
     def exists_with_role(self, role: Role) -> bool: ...
 
+    @abstractmethod
+    def count_by_role(self) -> dict[Role, int]:
+        """Cuántas cuentas activas hay de cada rol."""
+
 
 class PasswordResetRepository(ABC):
     """Guarda y consulta los enlaces para recuperar la contraseña."""

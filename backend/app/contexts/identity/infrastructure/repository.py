@@ -80,6 +80,14 @@ class SqlAlchemyUserRepository(UserRepository):
         query = select(UserRecord.id).where(UserRecord.role == role.value).limit(1)
         return self._session.scalar(query) is not None
 
+    def count_by_role(self) -> dict[Role, int]:
+        rows = self._session.execute(
+            select(UserRecord.role, func.count(UserRecord.id))
+            .where(UserRecord.is_active.is_(True))
+            .group_by(UserRecord.role)
+        )
+        return {Role(role): count for role, count in rows}
+
 
 def _reset_to_domain(r: PasswordResetRecord) -> PasswordReset:
     """Convierte una fila de la tabla en el objeto de dominio PasswordReset."""
