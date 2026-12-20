@@ -12,6 +12,14 @@ class RouteCatalog(Protocol):
     def stops_of_route(self, route_id: UUID) -> list[UUID]: ...
 
 
+class DepartureClearance(Protocol):
+    """Lo que trips necesita del chequeo previo (contexto inspections)."""
+
+    def ensure_cleared(self, trip_id: UUID) -> None:
+        """Lanza BusinessRuleViolation si el viaje no tiene un chequeo previo aprobado y vigente."""
+        ...
+
+
 class FleetOperations(Protocol):
     """Lo que trips necesita de fleet. Comparte la transacción del caso de uso."""
 

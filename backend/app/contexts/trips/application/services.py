@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from app.contexts.trips.application.ports import FleetOperations, RouteCatalog
+from app.contexts.trips.application.ports import DepartureClearance, FleetOperations, RouteCatalog
 from app.contexts.trips.domain.model import OPEN_STATUSES, AnnouncementKind, BusStatus, Reservation, Trip, TripStatus
 from app.contexts.trips.domain.repository import TripFilter, TripRepository
 from app.shared.application.unit_of_work import UnitOfWork
@@ -30,11 +30,14 @@ class TripService:
         routes: RouteCatalog,
         fleet: FleetOperations,
         uow: UnitOfWork,
+        clearance: DepartureClearance,
     ) -> None:
         self._trips = trips
         self._routes = routes
         self._fleet = fleet
         self._uow = uow
+        # Chequeo previo: sin uno aprobado y vigente el viaje no inicia.
+        self._clearance = clearance
 
     # ---------- Administración ----------
     def schedule(
@@ -94,6 +97,7 @@ class TripService:
         trip = self._get(trip_id, for_update=True)
         self._ensure_assigned_driver(actor, trip)
         trip.start()
+        self._clearance.ensure_cleared(trip.id)
         self._fleet.begin_trip(trip.driver_id, trip.vehicle_id)
         self._save(trip)
         return trip

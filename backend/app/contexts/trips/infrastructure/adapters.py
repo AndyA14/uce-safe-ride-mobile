@@ -6,8 +6,10 @@ from app.contexts.fleet.infrastructure.repository import (
     SqlAlchemyDriverRepository,
     SqlAlchemyVehicleRepository,
 )
+from app.contexts.inspections.domain.model import CHECK_VALIDITY, CheckResult
+from app.contexts.inspections.infrastructure.repository import SqlAlchemyPreTripCheckRepository
 from app.contexts.transit.infrastructure.repository import SqlAlchemyRouteRepository
-from app.shared.domain.errors import NotFound
+from app.shared.domain.errors import BusinessRuleViolation, NotFound
 from app.shared.domain.time import utc_now
 
 
@@ -77,3 +79,22 @@ class FleetOperationsAdapter:
         vehicle.release()
         self._drivers.save(driver)
         self._vehicles.save(vehicle)
+
+
+class InspectionsDepartureClearance:
+    """Revisa el último chequeo previo del viaje (inspections) antes de dejarlo iniciar."""
+
+    def __init__(self, session: Session) -> None:
+        self._checks = SqlAlchemyPreTripCheckRepository(session)
+
+    def ensure_cleared(self, trip_id: UUID) -> None:
+        check = self._checks.latest_for_trip(trip_id)
+        if check is None:
+            raise BusinessRuleViolation("Haz el chequeo previo del bus antes de iniciar el viaje")
+        if check.result is CheckResult.REJECTED:
+            raise BusinessRuleViolation(
+                "El bus no pasó el chequeo previo: corrige la falla y repite el chequeo, o pide otro bus a la central"
+            )
+        if not check.allows_departure():
+            minutes = int(CHECK_VALIDITY.total_seconds() // 60)
+            raise BusinessRuleViolation(f"El chequeo previo venció (vale {minutes} minutos): repítelo")
