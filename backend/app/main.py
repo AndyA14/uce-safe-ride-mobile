@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.background_jobs import gps_watchdog_loop
+from app.background_jobs import gps_watchdog_loop, reminders_loop
 from app.contexts.devices.api.router import router as devices_router
 from app.contexts.fleet.api.router import drivers_router, vehicles_router
 from app.contexts.identity.api.router import auth_router, users_router
@@ -169,14 +169,23 @@ def create_app(
         app.state.live_hub.bind_loop(asyncio.get_running_loop())
         _bootstrap_admin(app)
         # Revisión periódica de buses sin señal GPS (alertas automáticas).
-        watchdog = None
+        # Y envío de los recordatorios de viaje que tocan cada minuto.
+        jobs = []
         if settings.gps_watchdog_interval_seconds > 0:
-            watchdog = asyncio.create_task(
-                gps_watchdog_loop(app.state.database, app.state.event_bus, settings.gps_watchdog_interval_seconds)
+            jobs.append(
+                asyncio.create_task(
+                    gps_watchdog_loop(app.state.database, app.state.event_bus, settings.gps_watchdog_interval_seconds)
+                )
+            )
+        if settings.reminder_check_interval_seconds > 0:
+            jobs.append(
+                asyncio.create_task(
+                    reminders_loop(app.state.database, app.state.event_bus, settings.reminder_check_interval_seconds)
+                )
             )
         yield
-        if watchdog is not None:
-            watchdog.cancel()
+        for job in jobs:
+            job.cancel()
         # Al apagar: espera los envíos push pendientes y cierra sus conexiones.
         app.state.push.close()
 

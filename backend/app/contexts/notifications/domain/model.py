@@ -29,6 +29,10 @@ class NotificationKind(StrEnum):
     VEHICLE_ALERT = "VEHICLE_ALERT"
     # Para la central: un bus no pasó el chequeo previo y no puede salir.
     PRE_TRIP_CHECK_FAILED = "PRE_TRIP_CHECK_FAILED"
+    # Para el estudiante: llegó la hora de su recordatorio de viaje.
+    TRIP_REMINDER = "TRIP_REMINDER"
+    # Para el estudiante: terminó su viaje, puede calificarlo.
+    RATE_TRIP = "RATE_TRIP"
     GENERAL = "GENERAL"
 
 

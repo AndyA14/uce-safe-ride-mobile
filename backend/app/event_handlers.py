@@ -27,6 +27,7 @@ from app.contexts.notifications.infrastructure.repository import (
     SqlAlchemyPushDeviceRepository,
 )
 from app.contexts.riders.application.services import RiderService
+from app.contexts.riders.domain.events import TripReminderDue
 from app.contexts.riders.infrastructure.adapters import (
     IdentityStudentDirectory,
     TransitRouteChecker,
@@ -137,6 +138,18 @@ def register_event_handlers(
     bus.subscribe(
         TripCompleted,
         lambda e: with_notifications(lambda s: s.notify_missed_trip(e.no_show_students, e.trip_id, e.route_id)),
+    )
+    # Quienes hicieron el viaje completo: invitación a calificarlo.
+    bus.subscribe(
+        TripCompleted,
+        lambda e: with_notifications(lambda s: s.notify_rate_trip(e.riders, e.trip_id, e.route_id)),
+    )
+    # Llegó la hora de un recordatorio de viaje.
+    bus.subscribe(
+        TripReminderDue,
+        lambda e: with_notifications(
+            lambda s: s.notify_trip_reminder(e.student_id, e.reminder_id, e.route_id, e.stop_id, e.direction, e.at)
+        ),
     )
 
     # Avisos del conductor: a quienes tienen reserva y a quienes siguen la ruta.

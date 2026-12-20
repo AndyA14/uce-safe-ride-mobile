@@ -53,6 +53,8 @@ class Settings(BaseSettings):
 
     # Cada cuántos segundos se buscan buses en viaje sin señal GPS (0 lo desactiva).
     gps_watchdog_interval_seconds: int = 60
+    # Cada cuántos segundos se revisan los recordatorios de viaje (0 lo desactiva).
+    reminder_check_interval_seconds: int = 60
 
     # CORS (lista separada por comas). La app móvil no lo necesita, el panel web sí.
     cors_origins: str = "*"
