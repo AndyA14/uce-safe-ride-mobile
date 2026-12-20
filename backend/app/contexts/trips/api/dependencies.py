@@ -4,6 +4,7 @@ from fastapi import Depends
 
 from app.contexts.trips.application.services import TripService
 from app.contexts.trips.infrastructure.adapters import (
+    ConductRiderEligibility,
     FleetOperationsAdapter,
     InspectionsDepartureClearance,
     TransitRouteCatalog,
@@ -19,6 +20,7 @@ def get_trip_service(uow: UowDep) -> TripService:
         fleet=FleetOperationsAdapter(uow.session),
         uow=uow,
         clearance=InspectionsDepartureClearance(uow.session),
+        eligibility=ConductRiderEligibility(uow.session),
     )
 
 

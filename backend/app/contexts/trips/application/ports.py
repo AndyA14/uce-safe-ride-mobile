@@ -32,3 +32,11 @@ class FleetOperations(Protocol):
     def begin_trip(self, driver_id: UUID, vehicle_id: UUID) -> None: ...
 
     def end_trip(self, driver_id: UUID, vehicle_id: UUID) -> None: ...
+
+
+class RiderEligibility(Protocol):
+    """Lo que trips necesita saber de la conducta del estudiante (contexto conduct)."""
+
+    def ensure_can_reserve(self, student_id: UUID) -> None:
+        """Lanza BusinessRuleViolation si la cuenta está suspendida."""
+        ...

@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from app.contexts.trips.application.ports import DepartureClearance, FleetOperations, RouteCatalog
+from app.contexts.trips.application.ports import DepartureClearance, FleetOperations, RiderEligibility, RouteCatalog
 from app.contexts.trips.domain.model import OPEN_STATUSES, AnnouncementKind, BusStatus, Reservation, Trip, TripStatus
 from app.contexts.trips.domain.repository import TripFilter, TripRepository
 from app.shared.application.unit_of_work import UnitOfWork
@@ -31,6 +31,7 @@ class TripService:
         fleet: FleetOperations,
         uow: UnitOfWork,
         clearance: DepartureClearance,
+        eligibility: RiderEligibility,
     ) -> None:
         self._trips = trips
         self._routes = routes
@@ -38,6 +39,8 @@ class TripService:
         self._uow = uow
         # Chequeo previo: sin uno aprobado y vigente el viaje no inicia.
         self._clearance = clearance
+        # Suspensiones: un estudiante suspendido no puede reservar.
+        self._eligibility = eligibility
 
     # ---------- Administración ----------
     def schedule(
@@ -73,6 +76,7 @@ class TripService:
 
     # ---------- Estudiante ----------
     def reserve(self, student_id: UUID, trip_id: UUID, stop_id: UUID | None) -> Reservation:
+        self._eligibility.ensure_can_reserve(student_id)
         other = self._active_trip_of(student_id)
         if other is not None and other.id != trip_id:
             raise BusinessRuleViolation("Ya tienes una reserva activa en otro viaje")
