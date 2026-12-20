@@ -94,6 +94,7 @@ Reglas que sigue el código:
 | `riders` | `RiderProfile` | Perfil del estudiante: rutas favoritas, trayectos personales y rutas más usadas. |
 | `notifications` | `Notification`, `PushDevice` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, bus por llegar, salida de la ruta favorita, avisos del conductor, viaje cancelado, viaje perdido, incidencias) y notificaciones push a los teléfonos con Expo. |
 | `safety` | `Incident` | Incidencias del viaje (tráfico, falla mecánica, pasajero, accidente, clima) y alertas SOS que atiende la central de transporte. |
+| `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
 | `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
 
 ### Roles
@@ -216,6 +217,23 @@ Pantallas del prototipo que cubre: *Conductor/Reportar incidencia*, *Estudiante/
 
 Estados: `OPEN` → `ACKNOWLEDGED` → `RESOLVED`, o `CANCELLED` desde los dos primeros. El panel (`GET /safety/incidents`) muestra primero los SOS activos y filtra por `status`, `kind` y `trip_id`.
 
+## Alertas automáticas de la flota
+
+Pantalla del prototipo que cubre: *Admin/Alertas* (Monitoreo 24/7). Nadie las reporta: el sistema las detecta con los datos que envía cada bus.
+
+| Alerta (`kind`) | Se abre | Se cierra sola |
+|---|---|---|
+| `SPEEDING` | Una posición del viaje trae más de 50 km/h (límite urbano) | Cuando el bus baja a 45 km/h o menos |
+| `GPS_LOST` | Un bus en viaje lleva 5 minutos sin enviar posición (o sin enviar ninguna desde que arrancó) | Cuando llega una posición nueva o el viaje termina |
+| `LOW_BATTERY` | La posición informa menos de 20 % de batería (`battery_pct`) | Cuando la batería vuelve a 30 % o más |
+
+- **Una alerta por problema:** hay como máximo una alerta abierta por bus y tipo. Mientras dura el problema se actualiza la misma alerta con el peor valor (la velocidad máxima, la batería mínima, los minutos sin señal), y la base de datos lo garantiza con un índice único parcial.
+- **Margen de cierre:** se cierra con margen (45 km/h, 30 %) para que un valor que oscila alrededor del límite no abra y cierre alertas sin parar.
+- **Aviso a la central:** cada alerta nueva llega a la bandeja y al teléfono de los administradores (`kind: VEHICLE_ALERT`), una sola vez por alerta.
+- **Revisión del GPS:** los buses sin señal se buscan en segundo plano cada `GPS_WATCHDOG_INTERVAL_SECONDS` (60 por defecto; 0 lo desactiva). Las otras dos alertas se revisan con cada posición que llega.
+- **Batería:** `battery_pct` (0 a 100) es opcional en `POST /tracking/trips/{id}/positions` y en `POST /devices/telemetry/location`. Lo puede enviar el sensor GPS o el celular del conductor.
+- **Endpoints (solo administradores):** `GET /monitoring/alerts?status=OPEN|RESOLVED&kind=&vehicle_id=` para las pestañas *Abiertas* y *Resueltas*, `GET /monitoring/alerts/{id}` y `POST /monitoring/alerts/{id}/resolve` con una nota opcional. Una alerta cerrada sola muestra `resolved_automatically: true` ("Resuelta automáticamente").
+
 ## IoT
 
 1. El administrador registra el dispositivo con `POST /api/v1/devices` y recibe su `api_key` **una sola vez**.
@@ -240,13 +258,14 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Perfil del estudiante | `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage` |
 | Avisos | `GET /notifications/me`, `POST /notifications/me/read-all`, `POST /notifications/{id}/read`, `POST/GET /notifications/me/devices`, `DELETE /notifications/me/devices/{id}` |
 | Calificaciones | `POST /ratings/trips/{id}`, `GET /ratings/trips/{id}/me`, `GET /ratings/drivers/me` (conductor), `GET /ratings/drivers/{driver_id}` |
+| Alertas de la flota (admin) | `GET /monitoring/alerts`, `GET /monitoring/alerts/{id}`, `POST /monitoring/alerts/{id}/resolve` |
 | Seguridad | `POST /safety/incidents`, `GET /safety/incidents/me`, `POST /safety/incidents/{id}/cancel`, `GET /safety/incidents` (admin), `GET /safety/incidents/{id}`, `POST /safety/incidents/{id}/acknowledge`, `/resolve` (admin) |
 
 ## Qué cambió respecto al backend original (`uce-safe-ride`, rama `qa`)
 
 | Original | Ahora | Por qué |
 |---|---|---|
-| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 9 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
+| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 11 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
 | El registro aceptaba `role` desde el cliente | El registro público siempre crea `STUDENT` y exige correo institucional | Cualquiera podía crearse una cuenta de administrador. |
 | Iniciar un viaje no validaba su estado | Máquina de estados en el agregado `Trip` | Evita viajes iniciados dos veces o tras cancelarse. |
 | Contadores de pasajeros duplicados en dos servicios | El cupo se calcula desde las reservas del propio `Trip` | Los contadores se desincronizaban. |
@@ -261,7 +280,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 - **Recibos de Expo**: hoy solo se revisa la respuesta inmediata de Expo. Para saber si Apple o Google entregaron la notificación se consultan los recibos (`/push/getReceipts`) unos minutos después.
 - **Varias réplicas de la API**: el canal en vivo funciona en un solo proceso; para escalar se cambia por Redis Pub/Sub o MQTT con la misma interfaz.
 - **Revocación de tokens**: los JWT son de corta duración y sin estado; desactivar un usuario o restablecer su contraseña corta su acceso cuando su token vence (como máximo `ACCESS_TOKEN_EXPIRE_MINUTES`).
-- **Datos de cámaras y sensores de velocidad**: los tipos de dispositivo ya existen, falta la ingesta de esos datos.
+- **Datos de cámaras y sensores de puerta**: los tipos de dispositivo ya existen, falta la ingesta de esos datos. Con ella se agregan las alertas "puerta abierta en marcha" y "cámara desconectada" de *Admin/Alertas*. La velocidad y la batería ya llegan con la posición GPS.
 - Las pruebas corren sobre SQLite; conviene correrlas también contra PostgreSQL en CI.
 - **Incidencias**: falta adjuntar foto y el clip de 30 s de la cámara del bus (necesita almacenamiento de archivos), contactos de confianza y compartir el viaje en vivo con ellos. La llamada al 911 la hace el teléfono, no el backend.
 - **Calificaciones**: falta el aviso al estudiante para que califique al terminar el viaje y el reporte de satisfacción del panel de administración (*Admin/Reportes*).
