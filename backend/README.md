@@ -96,6 +96,7 @@ Reglas que sigue el código:
 | `safety` | `Incident` | Incidencias del viaje (tráfico, falla mecánica, pasajero, accidente, clima) y alertas SOS que atiende la central de transporte. |
 | `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
 | `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
+| `reports` | — (solo lectura) | Panel del administrador y reportes de viajes, puntualidad y satisfacción, con descarga en CSV. |
 
 ### Roles
 - **STUDENT**: se registra solo, con correo `@uce.edu.ec`. Reserva, aborda, sigue el bus y gestiona su perfil.
@@ -203,6 +204,27 @@ Pantallas del prototipo que cubre: *Estudiante/Calificar viaje* y la nota en *Pe
 5. `GET /ratings/drivers/{driver_id}` devuelve la nota del conductor: promedio con un decimal, cantidad, calificaciones por estrella y cuántas veces destacaron cada cosa. `GET /ratings/drivers/me` devuelve lo mismo para el conductor que consulta.
 6. Los comentarios (`recent`) solo los ven el propio conductor y los administradores, y nunca dicen qué estudiante los escribió.
 
+## Panel y reportes del administrador
+
+Pantallas del prototipo que cubre: *Admin/Panel* (Centro de control) y *Admin/Reportes*. El contexto `reports` no guarda nada: consulta las tablas de los demás contextos con `COUNT` y `AVG`, sin modificarlas.
+
+- `GET /reports/dashboard` devuelve:
+  - Viajes programados para hoy (sin los cancelados).
+  - Buses en ruta y buses que pueden operar ("9/12").
+  - Cuentas activas.
+  - Incidencias y SOS sin cerrar, con la más reciente para la tarjeta roja.
+- `GET /reports/summary?period=WEEK|MONTH` devuelve los últimos 7 o 30 días, contando hoy:
+  - Viajes terminados por día, incluidos los días sin viajes, para el gráfico de barras.
+  - Total de viajes y su variación frente al periodo anterior del mismo largo ("+12 %").
+  - Puntualidad: porcentaje de viajes que arrancaron como máximo 5 minutos después de su hora programada.
+  - Satisfacción: promedio de estrellas de las calificaciones del periodo.
+  - Pasajeros transportados.
+- `GET /reports/summary.csv?period=...` descarga el mismo reporte en CSV para abrirlo en Excel o Google Sheets.
+
+Si no hay datos, un indicador vale `null` (por ejemplo, la puntualidad de una semana sin viajes) en lugar de mostrar un 0 % engañoso.
+
+Los días se cuentan en hora de Ecuador continental (UTC−5, sin horario de verano). Un viaje de las 21:00 del lunes en Quito cuenta como del lunes, aunque en UTC ya sea martes. Todos los endpoints son solo para administradores.
+
 ## Incidencias y alertas SOS
 
 Pantallas del prototipo que cubre: *Conductor/Reportar incidencia*, *Estudiante/Centro de seguridad*, *Estudiante/Alerta SOS enviada* y *Admin/Alertas*.
@@ -283,4 +305,5 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 - **Datos de cámaras y sensores de puerta**: los tipos de dispositivo ya existen, falta la ingesta de esos datos. Con ella se agregan las alertas "puerta abierta en marcha" y "cámara desconectada" de *Admin/Alertas*. La velocidad y la batería ya llegan con la posición GPS.
 - Las pruebas corren sobre SQLite; conviene correrlas también contra PostgreSQL en CI.
 - **Incidencias**: falta adjuntar foto y el clip de 30 s de la cámara del bus (necesita almacenamiento de archivos), contactos de confianza y compartir el viaje en vivo con ellos. La llamada al 911 la hace el teléfono, no el backend.
-- **Calificaciones**: falta el aviso al estudiante para que califique al terminar el viaje y el reporte de satisfacción del panel de administración (*Admin/Reportes*).
+- **Calificaciones**: falta el aviso al estudiante para que califique al terminar el viaje.
+- **Alertas automáticas** (*Admin/Alertas*): exceso de velocidad, bus sin señal GPS o fuera de ruta. Hacen falta reglas sobre las posiciones que llegan y los datos de los sensores de velocidad.
