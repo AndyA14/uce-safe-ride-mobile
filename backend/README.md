@@ -307,7 +307,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 
 | Original | Ahora | Por qué |
 |---|---|---|
-| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 12 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
+| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 13 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
 | El registro aceptaba `role` desde el cliente | El registro público siempre crea `STUDENT` y exige correo institucional | Cualquiera podía crearse una cuenta de administrador. |
 | Iniciar un viaje no validaba su estado | Máquina de estados en el agregado `Trip` | Evita viajes iniciados dos veces o tras cancelarse. |
 | Contadores de pasajeros duplicados en dos servicios | El cupo se calcula desde las reservas del propio `Trip` | Los contadores se desincronizaban. |
