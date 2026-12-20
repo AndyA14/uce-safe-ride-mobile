@@ -423,4 +423,3 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 - **Datos de cámaras y sensores de puerta**: los tipos de dispositivo ya existen, falta la ingesta de esos datos. Con ella se agregan las alertas "puerta abierta en marcha" y "cámara desconectada" de *Admin/Alertas*. La velocidad y la batería ya llegan con la posición GPS.
 - Las pruebas corren sobre SQLite; conviene correrlas también contra PostgreSQL en CI.
 - **Incidencias**: falta adjuntar foto y el clip de 30 s de la cámara del bus (necesita almacenamiento de archivos). Los mensajes a los contactos de confianza quedan en el log hasta contratar un proveedor de SMS o WhatsApp. La llamada al 911 la hace el teléfono, no el backend.
-- **Calificaciones**: falta el aviso al estudiante para que califique al terminar el viaje.
