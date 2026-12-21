@@ -52,7 +52,13 @@ from app.contexts.safety.domain.events import (
     IncidentReported,
     IncidentResolved,
 )
-from app.contexts.support.domain.events import SupportReplied, SupportTicketClosed, SupportTicketOpened
+from app.contexts.support.domain.events import (
+    LostItemFound,
+    LostItemSearchClosed,
+    SupportReplied,
+    SupportTicketClosed,
+    SupportTicketOpened,
+)
 from app.contexts.tracking.application.services import ArrivalWatcher
 from app.contexts.tracking.domain.events import BusApproachingStop, PositionRecorded
 from app.contexts.tracking.infrastructure.adapters import TransitStopLocator, TripsDirectoryAdapter
@@ -133,6 +139,17 @@ def register_event_handlers(
     bus.subscribe(
         SupportTicketClosed,
         lambda e: with_notifications(lambda s: s.notify_support_closed(e.requester_id, e.ticket_id, e.subject)),
+    )
+    # Objetos perdidos: el estudiante se entera si apareció o si se dejó de buscar.
+    bus.subscribe(
+        LostItemFound,
+        lambda e: with_notifications(
+            lambda s: s.notify_lost_item_found(e.student_id, e.report_id, e.description, e.pickup_place)
+        ),
+    )
+    bus.subscribe(
+        LostItemSearchClosed,
+        lambda e: with_notifications(lambda s: s.notify_lost_item_not_found(e.student_id, e.report_id, e.description)),
     )
     bus.subscribe(
         TripScheduled,

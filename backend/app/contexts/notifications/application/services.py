@@ -408,6 +408,26 @@ class NotificationService:
             {"ticket_id": str(ticket_id)},
         )
 
+    def notify_lost_item_found(self, student_id: UUID, report_id: UUID, description: str, pickup_place: str) -> None:
+        """Avisa al estudiante que apareció su objeto y dónde retirarlo."""
+        self._send(
+            [student_id],
+            NotificationKind.LOST_ITEM_FOUND,
+            "¡Encontramos tu objeto!",
+            f"«{description[:60]}». Retíralo en {pickup_place}.",
+            {"report_id": str(report_id)},
+        )
+
+    def notify_lost_item_not_found(self, student_id: UUID, report_id: UUID, description: str) -> None:
+        """Avisa al estudiante que la central dejó de buscar su objeto."""
+        self._send(
+            [student_id],
+            NotificationKind.LOST_ITEM_NOT_FOUND,
+            "Búsqueda terminada",
+            f"No apareció «{description[:60]}». Si lo recuerdas mejor, escribe a la central.",
+            {"report_id": str(report_id)},
+        )
+
     def send_one(self, recipient_id: UUID, kind: NotificationKind, title: str, body: str) -> None:
         """Envía un aviso ya redactado a una persona (por ejemplo, la prueba de una plantilla)."""
         self._send([recipient_id], kind, title, body, {"test": "true"})

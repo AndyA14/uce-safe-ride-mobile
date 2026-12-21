@@ -48,6 +48,9 @@ class NotificationKind(StrEnum):
     # Para quien escribió: la central respondió o cerró la conversación.
     SUPPORT_REPLY = "SUPPORT_REPLY"
     SUPPORT_CLOSED = "SUPPORT_CLOSED"
+    # Para el estudiante: apareció su objeto perdido, o la central dejó de buscarlo.
+    LOST_ITEM_FOUND = "LOST_ITEM_FOUND"
+    LOST_ITEM_NOT_FOUND = "LOST_ITEM_NOT_FOUND"
     GENERAL = "GENERAL"
 
 
