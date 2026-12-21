@@ -14,7 +14,7 @@ Plataforma de movilidad segura para la comunidad de la Universidad Central del E
 
 | Contexto | Responsabilidad |
 |---|---|
-| `identity` | Usuarios, autenticación y roles (estudiante, conductor, administrador). |
+| `identity` | Usuarios, autenticación y roles (estudiante, conductor, administrador y Soporte, que solo consulta). |
 | `fleet` | Vehículos, conductores y asignaciones. |
 | `transit` | Rutas, paradas y horarios. |
 | `riders` | Perfil del pasajero y preferencias. |
@@ -22,7 +22,12 @@ Plataforma de movilidad segura para la comunidad de la Universidad Central del E
 | `tracking` | Posiciones en tiempo real y ETA. |
 | `devices` | Registro de dispositivos IoT e ingesta de telemetría. |
 | `notifications` | Bandeja de avisos a los usuarios y notificaciones push con Expo. |
-| `safety` | Incidencias del viaje y alertas SOS que atiende la central de transporte. |
+| `safety` | Incidencias del viaje, alertas SOS y centro de seguridad (contactos de confianza y viaje compartido). |
+| `inspections` | Chequeo previo del bus antes de cada viaje. |
+| `monitoring` | Alertas automáticas de la flota (velocidad, GPS sin señal, batería baja). |
+| `ratings` | Calificaciones de los viajes y de los conductores. |
+| `conduct` | Reportes de pasajeros, suspensiones y apelaciones. |
+| `reports` | Panel del administrador, reportes descargables y resumen del día del conductor. |
 
 Cada contexto sigue la misma estructura en capas:
 
@@ -45,7 +50,7 @@ pip install -r requirements.txt
 cp .env.example .env
 uvicorn app.main:app --reload
 ```
-Documentación interactiva en http://localhost:8000/docs y estado en `/health`. Arquitectura, endpoints y decisiones en [`backend/README.md`](backend/README.md).
+Documentación interactiva en http://localhost:8000/docs y estado en `/health`. Arquitectura, endpoints y decisiones en [`backend/README.md`](backend/README.md). Para conectar la app con la API: [`backend/GUIA_API.md`](backend/GUIA_API.md).
 
 ### Mobile
 ```bash
@@ -53,6 +58,7 @@ cd mobile
 npm install
 npx expo start
 ```
+Estructura de carpetas, tema y convenciones de la app en [`mobile/docs/ARQUITECTURA.md`](mobile/docs/ARQUITECTURA.md).
 
 ## Pendientes y decisiones abiertas
 
@@ -60,9 +66,9 @@ Lo que está en revisión, lo que sigue y lo que hay que decidir como equipo est
 
 ## Flujo de ramas
 
-- `main`: rama estable, protegida; solo se actualiza mediante pull request.
-- `develop`: integración continua del trabajo.
-- `feature/<nombre>`: nuevas funcionalidades, se abren PR hacia `develop`.
+- `main`: única rama de integración, protegida. Solo se actualiza mediante pull request con la aprobación de un revisor de [`CODEOWNERS`](.github/CODEOWNERS).
+- `feature/USR-<n>-<nombre>`: una rama por tarea de Jira, con PR hacia `main`. Los commits y el PR llevan la clave de la tarea (por ejemplo `USR-53`).
+- La rama `develop` quedó de la estructura inicial y ya no se usa.
 
 ## Equipo
 
