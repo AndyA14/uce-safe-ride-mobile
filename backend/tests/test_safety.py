@@ -23,6 +23,7 @@ from tests.conftest import (
     auth,
     pass_pre_trip_check,
     register_student,
+    running,
     schedule_trip,
 )
 
@@ -62,19 +63,19 @@ def push() -> FakePushGateway:
 
 
 @pytest.fixture
-def client(push: FakePushGateway) -> Iterator[TestClient]:
+def client(push: FakePushGateway, database_url: str) -> Iterator[TestClient]:
     """Igual que el ``client`` de conftest, pero con el envío push simulado.
 
     Al llamarse igual, reemplaza al de conftest en este archivo (y la fixture ``world`` lo usa).
     """
     settings = Settings(
-        database_url="sqlite://",
+        database_url=database_url,
         jwt_secret_key="test-secret-key-with-at-least-32-bytes!!",
         bootstrap_admin_email=ADMIN_EMAIL,
         bootstrap_admin_password=ADMIN_PASSWORD,
         _env_file=None,
     )
-    with TestClient(create_app(settings, push_gateway=push)) as test_client:
+    with running(create_app(settings, push_gateway=push)) as test_client:
         yield test_client
 
 

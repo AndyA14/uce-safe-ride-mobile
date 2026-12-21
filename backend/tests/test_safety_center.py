@@ -17,6 +17,7 @@ from tests.conftest import (
     auth,
     pass_pre_trip_check,
     register_student,
+    running,
     schedule_trip,
 )
 
@@ -44,10 +45,10 @@ def messenger() -> FakeMessenger:
 
 
 @pytest.fixture
-def client(messenger: FakeMessenger) -> Iterator[TestClient]:
+def client(messenger: FakeMessenger, database_url: str) -> Iterator[TestClient]:
     """Igual que el ``client`` de conftest, pero con los mensajes a contactos simulados."""
     settings = Settings(
-        database_url="sqlite://",
+        database_url=database_url,
         jwt_secret_key="test-secret-key-with-at-least-32-bytes!!",
         bootstrap_admin_email=ADMIN_EMAIL,
         bootstrap_admin_password=ADMIN_PASSWORD,
@@ -55,7 +56,7 @@ def client(messenger: FakeMessenger) -> Iterator[TestClient]:
         central_phone="+593 2 000 0000",
         _env_file=None,
     )
-    with TestClient(create_app(settings, messenger=messenger)) as test_client:
+    with running(create_app(settings, messenger=messenger)) as test_client:
         yield test_client
 
 

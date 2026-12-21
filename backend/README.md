@@ -52,7 +52,11 @@ python -m scripts.gps_simulator --device-key <clave del GPS> --route "Sur - UCE"
 pytest -q
 ruff check . && ruff format --check .
 ```
-GitHub Actions corre lo mismo en cada PR que toca `backend/`, y además aplica las migraciones sobre un PostgreSQL real (job `migrations-postgres`).
+Las pruebas usan SQLite en memoria. Con `TEST_DATABASE_URL` corren sobre otra base, por ejemplo la de Docker; cada prueba la vacía antes de empezar, así que no uses una base con datos que quieras conservar:
+```bash
+TEST_DATABASE_URL=postgresql+psycopg://usuario:clave@localhost:5432/safe_ride_test pytest -q
+```
+GitHub Actions corre lo mismo en cada PR que toca `backend/`: una vez sobre SQLite (job `test`) y otra sobre un PostgreSQL real, el motor de producción (job `tests-postgres`).
 
 ### Migraciones de la base (Alembic)
 La API aplica sola las migraciones pendientes al arrancar (`alembic upgrade head`), así que con una base nueva o con la de Docker no hay que hacer nada. Las bases locales creadas antes con `create_all` también sirven: se marcan con la revisión inicial `0001` y no se pierden datos.
@@ -443,5 +447,4 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 - **Varias réplicas de la API**: el canal en vivo funciona en un solo proceso; para escalar se cambia por Redis Pub/Sub o MQTT con la misma interfaz.
 - **Revocación inmediata del token de acceso**: el token de acceso no tiene estado, pero cada petición revisa que la cuenta siga activa. Un cambio de contraseña corta las renovaciones al instante, aunque el token de acceso que ya se había entregado sirve hasta que vence (como máximo 15 minutos).
 - **Datos de cámaras y sensores de puerta**: los tipos de dispositivo ya existen, falta la ingesta de esos datos. Con ella se agregan las alertas "puerta abierta en marcha" y "cámara desconectada" de *Admin/Alertas*. La velocidad y la batería ya llegan con la posición GPS.
-- Las pruebas corren sobre SQLite; conviene correrlas también contra PostgreSQL en CI.
 - **Incidencias**: falta adjuntar foto y el clip de 30 s de la cámara del bus (necesita almacenamiento de archivos). Los mensajes a los contactos de confianza quedan en el log hasta contratar un proveedor de SMS o WhatsApp. La llamada al 911 la hace el teléfono, no el backend.

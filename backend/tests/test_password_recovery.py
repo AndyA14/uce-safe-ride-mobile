@@ -20,7 +20,7 @@ from app.contexts.identity.infrastructure.mailer import LogPasswordResetMailer, 
 from app.main import create_app
 from app.shared.config import Settings
 from app.shared.domain.errors import InvalidValue
-from tests.conftest import ADMIN_EMAIL, ADMIN_PASSWORD, auth, login, register_student
+from tests.conftest import ADMIN_EMAIL, ADMIN_PASSWORD, auth, login, register_student, running
 
 # Prefijo de la API.
 API = "/api/v1"
@@ -47,17 +47,17 @@ def mailer() -> FakeMailer:
 
 
 @pytest.fixture
-def client(mailer: FakeMailer) -> Iterator[TestClient]:
+def client(mailer: FakeMailer, database_url: str) -> Iterator[TestClient]:
     """Igual que el ``client`` de conftest, pero con el envío de correos simulado."""
     settings = Settings(
-        database_url="sqlite://",
+        database_url=database_url,
         jwt_secret_key="test-secret-key-with-at-least-32-bytes!!",
         bootstrap_admin_email=ADMIN_EMAIL,
         bootstrap_admin_password=ADMIN_PASSWORD,
         password_reset_url="ucesaferide://restablecer-contrasena",
         _env_file=None,
     )
-    with TestClient(create_app(settings, mailer=mailer)) as test_client:
+    with running(create_app(settings, mailer=mailer)) as test_client:
         yield test_client
 
 
