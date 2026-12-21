@@ -31,3 +31,22 @@ class SupportTicketClosed(DomainEvent):
     ticket_id: UUID
     requester_id: UUID
     subject: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class LostItemFound(DomainEvent):
+    """Apareció el objeto que un estudiante reportó: se le avisa dónde retirarlo."""
+
+    report_id: UUID
+    student_id: UUID
+    description: str
+    pickup_place: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class LostItemSearchClosed(DomainEvent):
+    """La central dejó de buscar el objeto (no apareció)."""
+
+    report_id: UUID
+    student_id: UUID
+    description: str
