@@ -3,11 +3,10 @@
 Comprueban que las migraciones crean exactamente el esquema que describen los modelos ORM,
 que se pueden deshacer, y que una base creada antes de Alembic se actualiza sin errores.
 
-Por defecto usan SQLite en memoria. Si existe la variable ``TEST_DATABASE_URL`` (en CI apunta
-a un PostgreSQL de prueba) se ejecutan contra esa base, que se deja vacía al terminar.
+Usan la base de ``database_url`` (conftest): SQLite en memoria, o el PostgreSQL de prueba
+de ``TEST_DATABASE_URL`` en CI, que se deja vacía al terminar.
 """
 
-import os
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -28,9 +27,6 @@ from app.shared.infrastructure.database import (
     alembic_config,
 )
 
-# Base sobre la que se prueban las migraciones: PostgreSQL en CI o SQLite en memoria en local.
-TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite://")
-
 
 def _head_revision() -> str:
     """Devuelve la última revisión definida en la carpeta migrations/."""
@@ -50,9 +46,9 @@ def _app_tables(database: Database) -> set[str]:
 
 
 @pytest.fixture
-def database() -> Iterator[Database]:
+def database(database_url: str) -> Iterator[Database]:
     """Base vacía para cada prueba; al terminar se borran todas sus tablas."""
-    db = Database(TEST_DATABASE_URL)
+    db = Database(database_url)
     yield db
     # Limpieza: en SQLite en memoria no haría falta, pero en PostgreSQL la base se reutiliza
     # entre pruebas y debe quedar vacía.

@@ -1,15 +1,23 @@
+import os
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
 
 from app.main import create_app
 from app.shared.config import Settings
 
 ADMIN_EMAIL = "admin@uce.edu.ec"
 ADMIN_PASSWORD = "Admin12345"
+
+# Base de las pruebas: SQLite en memoria por defecto. En CI, TEST_DATABASE_URL apunta a un
+# PostgreSQL de prueba, el mismo motor que se usa en producción.
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite://")
 
 
 def valid_cedula(prefix: str = "171003406") -> str:
@@ -24,16 +32,49 @@ def auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _empty_postgres(url: str) -> None:
+    """Borra todo lo que dejó la prueba anterior (tablas, tipos e índices)."""
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+    engine.dispose()
+
+
 @pytest.fixture
-def client() -> Iterator[TestClient]:
+def database_url() -> str:
+    """URL de una base vacía para la prueba.
+
+    SQLite en memoria ya empieza vacía en cada prueba; PostgreSQL se reutiliza y se vacía antes.
+    """
+    if not TEST_DATABASE_URL.startswith("sqlite"):
+        _empty_postgres(TEST_DATABASE_URL)
+    return TEST_DATABASE_URL
+
+
+@contextmanager
+def running(app: FastAPI) -> Iterator[TestClient]:
+    """Arranca la app para la prueba y cierra sus conexiones al terminar.
+
+    Sin cerrarlas, cada prueba dejaría conexiones abiertas en PostgreSQL hasta agotar el límite.
+    """
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.state.database.engine.dispose()
+
+
+@pytest.fixture
+def client(database_url: str) -> Iterator[TestClient]:
     settings = Settings(
-        database_url="sqlite://",
+        database_url=database_url,
         jwt_secret_key="test-secret-key-with-at-least-32-bytes!!",
         bootstrap_admin_email=ADMIN_EMAIL,
         bootstrap_admin_password=ADMIN_PASSWORD,
         _env_file=None,
     )
-    with TestClient(create_app(settings)) as test_client:
+    with running(create_app(settings)) as test_client:
         yield test_client
 
 
