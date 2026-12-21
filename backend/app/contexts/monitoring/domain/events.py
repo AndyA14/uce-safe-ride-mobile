@@ -16,3 +16,5 @@ class VehicleAlertRaised(DomainEvent):
     # Tipo de alerta (AlertKind) y su valor: km/h, minutos sin GPS o % de batería.
     kind: str
     value: float
+    # Nombre de la zona, solo en las alertas RISK_ZONE.
+    zone_name: str | None = None

@@ -39,6 +39,19 @@ class PushDeviceRecord(Base):
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class PushTicketRecord(Base):
+    """Tickets de Expo pendientes de revisar su recibo."""
+
+    __tablename__ = "notifications_push_tickets"
+
+    # Id del ticket que devolvió Expo.
+    ticket_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # Token del teléfono al que iba la notificación.
+    token: Mapped[str] = mapped_column(String(255))
+    # Cuándo se envió; indexado porque se buscan los que tienen más de 15 minutos.
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class MessageTemplateRecord(Base):
     """Plantilla de un tipo de aviso: borrador y versión publicada."""
 

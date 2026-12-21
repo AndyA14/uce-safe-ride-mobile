@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     stale_trip_check_interval_seconds: int = 300
     # Cada cuánto se crean los viajes de los horarios semanales y se reserva a los suscritos (0 = apagado).
     schedule_check_interval_seconds: int = 300
+    # Cada cuánto se piden a Expo los recibos de las notificaciones push (0 = apagado).
+    push_receipt_check_interval_seconds: int = 900
 
     # CORS (lista separada por comas). La app móvil no lo necesita, el panel web sí.
     cors_origins: str = "*"

@@ -127,7 +127,7 @@ Reglas que sigue el código:
 | `notifications` | `Notification`, `PushDevice`, `MessageTemplate` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, bus por llegar, salida de la ruta favorita, avisos del conductor, viaje cancelado, viaje perdido, incidencias) y notificaciones push a los teléfonos con Expo. |
 | `safety` | `Incident`, `TrustedContact`, `TripShare` | Incidencias del viaje (tráfico, falla mecánica, pasajero, accidente, clima) y alertas SOS que atiende la central de transporte. Centro de seguridad: contactos de confianza y enlace para compartir el viaje en vivo. |
 | `inspections` | `PreTripCheck` | Chequeo previo del bus antes de cada viaje: sensores revisados solos y revisión visual del conductor. Sin un chequeo aprobado el viaje no inicia. |
-| `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
+| `monitoring` | `VehicleAlert`, `RiskZone` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal, batería baja y bus en zona de riesgo, que se cierran solas al normalizarse. |
 | `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
 | `conduct` | `PassengerReport`, `Suspension`, `Appeal` | Reportes de pasajeros que hacen los conductores, revisión de Seguridad UCE (advertir, suspender o descartar), bloqueo de reservas durante la suspensión y apelaciones. |
 | `support` | `SupportTicket`, `LostItemReport`, `FoundItem` | Ayuda y soporte: conversaciones de estudiantes y conductores con la central, respuestas del personal (administradores y Soporte), preguntas frecuentes con búsqueda y objetos perdidos. |
@@ -172,6 +172,12 @@ Cada aviso que se guarda en la bandeja se envía también como notificación pus
 2. Al cerrar sesión, la app llama a `DELETE /notifications/me/devices/{id}`. Si otra persona inicia sesión en el mismo teléfono, el token pasa a su cuenta.
 3. Cuando se crea un aviso, el servidor envía la notificación en un hilo aparte, para no retrasar la respuesta. La notificación lleva en `data` el `trip_id` y el tipo de aviso (`kind`), para que la app abra la pantalla del viaje al tocarla.
 4. Si Expo responde que el teléfono ya no está registrado (`DeviceNotRegistered`, la app se desinstaló), el token se borra.
+5. **Recibos:** que Expo acepte la notificación no significa que llegó. Por eso se guarda el *ticket* de cada notificación aceptada (tabla `notifications_push_tickets`, migración 0022). Cada 15 minutos (`PUSH_RECEIPT_CHECK_INTERVAL_SECONDS`) se piden a Expo los recibos (`/push/getReceipts`) de los tickets con más de 15 minutos, como recomienda Expo:
+   - `ok`: llegó y el ticket se borra.
+   - `DeviceNotRegistered`: se borra el token de ese teléfono.
+   - Otro error (`MessageTooBig`, `MessageRateExceeded`…): queda en el log.
+   - Sin recibo: se vuelve a preguntar. A las 24 horas el ticket vence, porque Expo ya no guarda el recibo.
+   - Si Expo no responde, no se toca ningún ticket.
 
 Se activa con `PUSH_NOTIFICATIONS_ENABLED=true`. `EXPO_ACCESS_TOKEN` solo hace falta si en expo.dev se activa "Enhanced push security". Las pruebas no salen a internet: usan un servidor de Expo simulado.
 
@@ -220,6 +226,32 @@ Pantalla del prototipo que cubre: *Ayuda y soporte* (preguntas frecuentes y "Esc
 - **Sin leer:** al abrir una conversación (`GET /support/tickets/{id}`) se marcan como leídos los mensajes del otro lado. Las listas devuelven `unread` para quien consulta.
 - **Cerrar:** la central o quien escribió la cierran con `POST .../close`; si la cierra la central, quien escribió recibe un aviso. Cerrada ya no recibe mensajes (`409`): se abre otra.
 - **Avisos:** cada consulta nueva llega a los administradores (`SUPPORT_TICKET_OPENED`); cada respuesta y cada cierre, a quien escribió (`SUPPORT_REPLY`, `SUPPORT_CLOSED`).
+
+## Zonas de riesgo
+
+- **Zonas:** la central dibuja en el mapa un círculo con `POST /risk-zones`: nombre, centro, radio (50 a 5000 m), nivel (`LOW`, `MEDIUM`, `HIGH`) y descripción ("asaltos frecuentes en la noche").
+  - Se editan con `PATCH /risk-zones/{id}` y se activan o desactivan con `PUT /risk-zones/{id}/status`.
+  - Las ven el administrador, Soporte y los conductores (para su mapa). Los estudiantes no.
+- **Alerta automática `RISK_ZONE`:** con cada posición de un bus en viaje se revisa si está dentro de una zona activa.
+  - Al entrar se abre la alerta y la central recibe "Bus en zona de riesgo" con el nombre y el nivel.
+  - Hay una sola alerta abierta por bus. Si pasa por zonas que se superponen, la alerta queda con la de mayor nivel (`value` = 1 bajo, 2 medio, 3 alto; `zone_id` dice cuál).
+  - Se cierra sola cuando el bus se aleja **50 m más allá del borde**, para que no se abra y cierre sin parar en el límite. También la puede cerrar la central como cualquier alerta.
+- **Migración 0021:** tabla `monitoring_risk_zones` y columna `zone_id` en `monitoring_vehicle_alerts`.
+
+## Paradas cercanas y "Para ti"
+
+- **Paradas cercanas:** `GET /stops/nearby?lat=..&lng=..&radius_m=800` devuelve las paradas activas dentro del radio, de la más cercana a la más lejana.
+  - Cada una trae la distancia, los minutos caminando (a unos 80 m por minuto) y las rutas activas que pasan por ella.
+  - Una parada por donde no pasa ninguna ruta no se muestra, porque no le sirve al estudiante.
+  - El radio va de 50 a 3000 m.
+- **Para ti:** `GET /riders/me/for-you` arma las tarjetas de la pantalla de inicio. Cada tarjeta es la próxima salida con asientos libres (en las próximas 12 horas) de una ruta que le puede servir, con el motivo:
+  - `FAVOURITE`: "Tu ruta favorita «Casa»".
+  - `FREQUENT`: "Viajas seguido en esta ruta (6 viajes)", desde dos viajes.
+  - `NEARBY`: "Pasa por El Ejido, a 1 min de ti", solo si se envían `lat` y `lng`. Incluye la parada sugerida.
+- **Reglas de "Para ti":**
+  - Si una ruta cumple varios motivos, gana el primero de la lista.
+  - Hay una tarjeta por ruta, ordenadas por hora de salida, con un máximo de 5.
+  - Sin favoritas, historial ni ubicación, la lista viene vacía.
 
 ## Horarios semanales y suscripciones
 
@@ -481,7 +513,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Roles y accesos | `GET /security/roles` (admin y Soporte), `GET /security/access-log` (admin) |
 | Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/me/password`, `POST /auth/password/forgot`, `POST /auth/password/reset` |
 | Usuarios (admin) | `GET/POST /users`, `GET /users/{id}`, `PATCH /users/{id}/status` |
-| Paradas | `GET/POST /stops`, `GET/PATCH/DELETE /stops/{id}` |
+| Paradas | `GET/POST /stops`, `GET /stops/nearby?lat=..&lng=..`, `GET/PATCH/DELETE /stops/{id}` |
 | Rutas | `GET/POST /routes`, `GET/PATCH /routes/{id}`, `PATCH /routes/{id}/status` |
 | Vehículos | `GET/POST /vehicles`, `GET/PATCH /vehicles/{id}`, `PATCH /vehicles/{id}/status` |
 | Conductores | `GET/PATCH /drivers/me`, `PUT /drivers/me/availability`, `GET /drivers/me/summary`, `GET/POST /drivers`, `GET/PATCH /drivers/{id}` |
@@ -489,10 +521,11 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Viajes | `POST/GET /trips`, `GET /trips/upcoming`, `GET /trips/me/student`, `GET /trips/me/driver`, `GET /trips/{id}`, `POST/DELETE /trips/{id}/reservations[/me]`, `POST /trips/{id}/board`, `/alight`, `/start`, `/complete`, `/cancel`, `POST /trips/{id}/passengers/{student_id}/board`, `/alight`, `PUT /trips/{id}/bus-status`, `POST /trips/{id}/announcements`, `GET /trips/{id}/ticket`, `POST /trips/{id}/board-by-code` |
 | Rastreo | `POST /tracking/trips/{id}/positions`, `GET /tracking/trips/{id}/position`, `/history`, `/eta?stop_id=`, `GET /tracking/vehicles/{id}/position`, `WS /tracking/trips/{id}/live` |
 | Dispositivos | `GET/POST /devices`, `PUT /devices/{id}/vehicle`, `PATCH /devices/{id}/status`, `POST /devices/{id}/rotate-key`, `POST /devices/telemetry/location`, `POST /devices/telemetry/heartbeat` |
-| Perfil del estudiante | `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage`, `GET/POST /riders/me/reminders`, `PATCH/DELETE /riders/me/reminders/{id}` |
+| Perfil del estudiante | `GET /riders/me/for-you`, `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage`, `GET/POST /riders/me/reminders`, `PATCH/DELETE /riders/me/reminders/{id}` |
 | Avisos | `GET /notifications/me`, `POST /notifications/me/read-all`, `POST /notifications/{id}/read`, `POST/GET /notifications/me/devices`, `DELETE /notifications/me/devices/{id}` |
 | Calificaciones | `POST /ratings/trips/{id}`, `GET /ratings/trips/{id}/me`, `GET /ratings/drivers/me` (conductor), `GET /ratings/drivers/{driver_id}` |
 | Chequeo previo | `GET /inspections/trips/{trip_id}`, `POST /inspections/trips/{trip_id}` (conductor), `GET /inspections` (admin) |
+| Zonas de riesgo | `GET /risk-zones`, `GET /risk-zones/{id}` (admin, soporte, conductor), `POST /risk-zones`, `PATCH /risk-zones/{id}`, `PUT /risk-zones/{id}/status` (admin) |
 | Alertas de la flota (admin) | `GET /monitoring/alerts`, `GET /monitoring/alerts/{id}`, `POST /monitoring/alerts/{id}/resolve` |
 | Centro de seguridad (estudiante) | `GET /safety/center`, `GET/POST /safety/contacts`, `PATCH/DELETE /safety/contacts/{id}`, `POST/DELETE /safety/trips/{trip_id}/share`, `GET /safety/shared/{token}` (público) |
 | Conducta | `GET /conduct/trips/{trip_id}/passengers/{student_id}`, `POST /conduct/trips/{trip_id}/reports` (conductor), `GET /conduct/overview`, `GET /conduct/reports`, `POST /conduct/reports/{id}/warn`, `/suspend`, `/dismiss`, `GET /conduct/appeals`, `POST /conduct/appeals/{id}/resolve` (admin), `GET /conduct/me`, `POST /conduct/me/appeal` (estudiante) |
@@ -514,7 +547,6 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 
 - **Pagos**: fuera de este alcance hasta definirlo con el profesor; el contexto `trips` no guarda tarifas.
 - **Notificaciones push en la app móvil**: el backend ya guarda los tokens y envía; falta que la app pida el permiso y registre su token.
-- **Recibos de Expo**: hoy solo se revisa la respuesta inmediata de Expo. Para saber si Apple o Google entregaron la notificación se consultan los recibos (`/push/getReceipts`) unos minutos después.
 - **Varias réplicas de la API**: el canal en vivo funciona en un solo proceso; para escalar se cambia por Redis Pub/Sub o MQTT con la misma interfaz.
 - **Revocación inmediata del token de acceso**: el token de acceso no tiene estado, pero cada petición revisa que la cuenta siga activa. Un cambio de contraseña corta las renovaciones al instante, aunque el token de acceso que ya se había entregado sirve hasta que vence (como máximo 15 minutos).
 - **Datos de cámaras y sensores de puerta**: los tipos de dispositivo ya existen, falta la ingesta de esos datos. Con ella se agregan las alertas "puerta abierta en marcha" y "cámara desconectada" de *Admin/Alertas*. La velocidad y la batería ya llegan con la posición GPS.

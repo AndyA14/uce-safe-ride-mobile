@@ -84,3 +84,17 @@ class RouteOut(BaseModel):
             operable=route.is_operable,
             stops=[StopOut.from_domain(s) for s in detail.stops],
         )
+
+
+class RouteRefOut(BaseModel):
+    id: UUID
+    name: str
+
+
+class NearbyStopOut(BaseModel):
+    """Parada cercana: distancia, minutos caminando y rutas que pasan por ella."""
+
+    stop: StopOut
+    distance_m: int
+    walk_minutes: int
+    routes: list[RouteRefOut]

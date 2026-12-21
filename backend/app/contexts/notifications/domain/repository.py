@@ -1,7 +1,9 @@
 from abc import ABC, abstractmethod
+from datetime import datetime
 from uuid import UUID
 
 from app.contexts.notifications.domain.model import Notification, NotificationKind, PushDevice
+from app.contexts.notifications.domain.push_receipts import PushTicket
 from app.contexts.notifications.domain.templates import MessageTemplate
 
 
@@ -68,3 +70,19 @@ class MessageTemplateRepository(ABC):
 
     @abstractmethod
     def save(self, template: MessageTemplate) -> None: ...
+
+
+class PushTicketRepository(ABC):
+    """Tickets de Expo cuyo recibo falta revisar."""
+
+    @abstractmethod
+    def add_many(self, tickets: list[PushTicket]) -> None:
+        """Guarda los tickets de un envío."""
+
+    @abstractmethod
+    def sent_before(self, moment: datetime, limit: int) -> list[PushTicket]:
+        """Tickets enviados antes de ``moment``, los más antiguos primero."""
+
+    @abstractmethod
+    def delete(self, ticket_ids: list[str]) -> None:
+        """Borra los tickets ya revisados."""

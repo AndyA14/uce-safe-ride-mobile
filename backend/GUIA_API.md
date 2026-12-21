@@ -108,7 +108,7 @@ Ahí `detail` es una lista y viene en inglés: conviene validar los formularios 
 ### Estudiante
 
 1. **Registro:** `POST /auth/register` con `email` (`@uce.edu.ec`), `full_name` y `password` (8 a 72 caracteres). Luego, login.
-2. **Inicio:** `GET /trips/upcoming` (viajes que se pueden reservar), `GET /riders/me/favourites`, `GET /notifications/me`.
+2. **Inicio:** `GET /riders/me/for-you?lat=..&lng=..` (tarjetas "Para ti" con el motivo de cada sugerencia), `GET /stops/nearby?lat=..&lng=..` (paradas cercanas con minutos caminando), `GET /trips/upcoming` (viajes que se pueden reservar), `GET /riders/me/favourites`, `GET /notifications/me`.
 3. **Reservar:** `POST /trips/{id}/reservations` con `{"stop_id": "..."}` (parada donde sube; opcional).
 4. **Boleto:** `GET /trips/{id}/ticket` devuelve el asiento, el `boarding_code` y el `qr_payload`, que la app dibuja como QR.
 5. **Seguir el bus:** abre el canal en vivo (sección 5). `GET /tracking/trips/{id}/eta?stop_id=...` da el tiempo estimado a su parada.
@@ -132,7 +132,8 @@ Ahí `detail` es una lista y viene en inglés: conviene validar los formularios 
 9. **Terminar:** `POST /trips/{id}/complete`.
 10. **Resumen del día:** `GET /drivers/me/summary`.
 11. **Ayuda:** igual que el estudiante, `POST /support/tickets` para escribir a la central.
-12. **Objeto olvidado en el bus:** `POST /support/found-items` con `category`, `description` y, si lo sabe, `trip_id`.
+12. **Zonas de riesgo:** `GET /risk-zones` devuelve los círculos activos (centro, radio, nivel y descripción) para pintarlos en el mapa del conductor.
+13. **Objeto olvidado en el bus:** `POST /support/found-items` con `category`, `description` y, si lo sabe, `trip_id`.
 
 ## 5. Canal en vivo (WebSocket)
 

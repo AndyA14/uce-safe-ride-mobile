@@ -6,7 +6,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.background_jobs import gps_watchdog_loop, reminders_loop, schedules_loop, stale_trips_loop
+from app.background_jobs import (
+    gps_watchdog_loop,
+    push_receipts_loop,
+    reminders_loop,
+    schedules_loop,
+    stale_trips_loop,
+)
 from app.contexts.conduct.api.router import router as conduct_router
 from app.contexts.devices.api.router import router as devices_router
 from app.contexts.fleet.api.router import drivers_router, vehicles_router
@@ -18,16 +24,21 @@ from app.contexts.identity.infrastructure.account_status import is_account_activ
 from app.contexts.identity.infrastructure.mailer import LogPasswordResetMailer, SmtpPasswordResetMailer
 from app.contexts.identity.infrastructure.repository import SqlAlchemyRefreshTokenRepository, SqlAlchemyUserRepository
 from app.contexts.inspections.api.router import router as inspections_router
+from app.contexts.monitoring.api.risk_zones_router import router as risk_zones_router
 from app.contexts.monitoring.api.router import router as monitoring_router
 from app.contexts.notifications.api.router import router as notifications_router
 from app.contexts.notifications.api.templates_router import router as templates_router
 from app.contexts.notifications.application.ports import PushGateway
+from app.contexts.notifications.domain.push_receipts import PushTicket
 from app.contexts.notifications.infrastructure.expo_push import ExpoPushClient
 from app.contexts.notifications.infrastructure.push_dispatcher import (
     BackgroundPushDispatcher,
     DisabledPushDispatcher,
 )
-from app.contexts.notifications.infrastructure.repository import SqlAlchemyPushDeviceRepository
+from app.contexts.notifications.infrastructure.repository import (
+    SqlAlchemyPushDeviceRepository,
+    SqlAlchemyPushTicketRepository,
+)
 from app.contexts.ratings.api.router import router as ratings_router
 from app.contexts.reports.api.router import driver_router as driver_summary_router
 from app.contexts.reports.api.router import router as reports_router
@@ -92,6 +103,8 @@ ROUTERS = (
     lost_and_found_router,
     # Horarios semanales y suscripciones.
     schedules_router,
+    # Zonas de riesgo del mapa.
+    risk_zones_router,
     security_router,
 )
 
@@ -127,6 +140,15 @@ def _build_push_gateway(settings: Settings, database: Database) -> PushGateway:
     if not settings.push_notifications_enabled:
         return DisabledPushDispatcher()
 
+    def keep_tickets(tickets: list[PushTicket]) -> None:
+        """Guarda los tickets aceptados para revisar sus recibos después (en el hilo de envío)."""
+        session = database.session_factory()
+        try:
+            SqlAlchemyPushTicketRepository(session).add_many(tickets)
+            session.commit()
+        finally:
+            session.close()
+
     def forget_tokens(tokens: list[str]) -> None:
         """Borra los tokens que Expo rechazó. Corre en el hilo de envío, con su propia sesión."""
         session = database.session_factory()
@@ -136,7 +158,8 @@ def _build_push_gateway(settings: Settings, database: Database) -> PushGateway:
         finally:
             session.close()
 
-    return BackgroundPushDispatcher(ExpoPushClient(access_token=settings.expo_access_token), forget_tokens)
+    client = ExpoPushClient(access_token=settings.expo_access_token, ticket_sink=keep_tickets)
+    return BackgroundPushDispatcher(client, forget_tokens)
 
 
 def _check_production_settings(settings: Settings) -> None:
@@ -213,6 +236,19 @@ def create_app(
             jobs.append(
                 asyncio.create_task(
                     schedules_loop(app.state.database, app.state.event_bus, settings.schedule_check_interval_seconds)
+                )
+            )
+        # Y los recibos de Expo (solo si el envío push está activo y sabe pedirlos).
+        fetch_receipts = getattr(app.state.push, "receipts", None)
+        if settings.push_receipt_check_interval_seconds > 0 and fetch_receipts is not None:
+            jobs.append(
+                asyncio.create_task(
+                    push_receipts_loop(
+                        app.state.database,
+                        app.state.event_bus,
+                        settings.push_receipt_check_interval_seconds,
+                        fetch_receipts,
+                    )
                 )
             )
         yield

@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, Index, String, Text, Uuid, text
+from sqlalchemy import Boolean, DateTime, Float, Index, Integer, String, Text, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.infrastructure.database import Base
@@ -50,3 +50,28 @@ class VehicleAlertRecord(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolved_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     resolution_note: Mapped[str | None] = mapped_column(Text)
+    # Zona de riesgo de las alertas RISK_ZONE.
+    zone_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+
+
+class RiskZoneRecord(Base):
+    """Zonas de riesgo dibujadas por la central."""
+
+    __tablename__ = "monitoring_risk_zones"
+
+    # Identificador de la zona.
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    # Nombre visible y descripción del riesgo.
+    name: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str | None] = mapped_column(Text)
+    # Centro y radio del círculo.
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+    radius_m: Mapped[int] = mapped_column(Integer)
+    # LOW, MEDIUM o HIGH.
+    level: Mapped[str] = mapped_column(String(10))
+    # Las desactivadas no abren alertas.
+    active: Mapped[bool] = mapped_column(Boolean, index=True)
+    # Quién la creó y cuándo.
+    created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

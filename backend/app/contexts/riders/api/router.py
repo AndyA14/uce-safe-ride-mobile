@@ -1,8 +1,11 @@
+from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
+from pydantic import BaseModel
 
-from app.contexts.riders.api.dependencies import ReminderServiceDep, RiderServiceDep
+from app.contexts.riders.api.dependencies import ForYouServiceDep, ReminderServiceDep, RiderServiceDep
 from app.contexts.riders.api.schemas import (
     CustomRouteIn,
     CustomRouteOut,
@@ -17,6 +20,7 @@ from app.contexts.riders.api.schemas import (
     UsageOut,
 )
 from app.shared.api.dependencies import StudentUser
+from app.shared.domain.geo import GeoPoint
 
 router = APIRouter(prefix="/riders/me", tags=["riders"])
 
@@ -83,6 +87,44 @@ def remove_custom_route(route_id: UUID, user: StudentUser, service: RiderService
 def my_usage(user: StudentUser, service: RiderServiceDep, limit: int = 5) -> list[UsageOut]:
     profile = service.profile(user.user_id)
     return [UsageOut.from_domain(u) for u in profile.most_used_routes(max(1, min(limit, 20)))]
+
+
+# ---------- Para ti ----------
+class ForYouOut(BaseModel):
+    trip_id: UUID
+    route_id: UUID
+    route_name: str
+    departure: datetime
+    available_seats: int
+    # FAVOURITE, FREQUENT o NEARBY, y el texto para la tarjeta.
+    reason: str
+    reason_text: str
+    # Parada sugerida (la cercana, si la sugerencia es por ubicación).
+    stop_id: UUID | None
+
+
+@router.get("/for-you", response_model=list[ForYouOut])
+def for_you(
+    user: StudentUser,
+    service: ForYouServiceDep,
+    lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
+    lng: Annotated[float | None, Query(ge=-180, le=180)] = None,
+) -> list[ForYouOut]:
+    """Próximas salidas sugeridas: rutas favoritas, frecuentes y, con ubicación, las que pasan cerca."""
+    location = GeoPoint(lat, lng) if lat is not None and lng is not None else None
+    return [
+        ForYouOut(
+            trip_id=s.departure.trip_id,
+            route_id=s.departure.route_id,
+            route_name=s.departure.route_name,
+            departure=s.departure.departure,
+            available_seats=s.departure.available_seats,
+            reason=s.reason,
+            reason_text=s.reason_text,
+            stop_id=s.stop_id,
+        )
+        for s in service.suggestions(user.user_id, location)
+    ]
 
 
 # ---------- Recordatorios de viaje ----------

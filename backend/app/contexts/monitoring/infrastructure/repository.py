@@ -6,8 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.contexts.monitoring.domain.model import AlertKind, AlertStatus, VehicleAlert
-from app.contexts.monitoring.domain.repository import AlertFilter, VehicleAlertRepository
-from app.contexts.monitoring.infrastructure.orm import VehicleAlertRecord
+from app.contexts.monitoring.domain.repository import AlertFilter, RiskZoneRepository, VehicleAlertRepository
+from app.contexts.monitoring.domain.risk_zones import RiskLevel, RiskZone
+from app.contexts.monitoring.infrastructure.orm import RiskZoneRecord, VehicleAlertRecord
 from app.shared.domain.geo import GeoPoint
 from app.shared.domain.time import as_utc
 
@@ -28,6 +29,7 @@ def _to_domain(r: VehicleAlertRecord) -> VehicleAlert:
         resolved_at=as_utc(r.resolved_at) if r.resolved_at else None,
         resolved_by=r.resolved_by,
         resolution_note=r.resolution_note,
+        zone_id=r.zone_id,
     )
 
 
@@ -45,6 +47,7 @@ def _apply(alert: VehicleAlert, r: VehicleAlertRecord) -> None:
     r.resolved_at = alert.resolved_at
     r.resolved_by = alert.resolved_by
     r.resolution_note = alert.resolution_note
+    r.zone_id = alert.zone_id
 
 
 class SqlAlchemyVehicleAlertRepository(VehicleAlertRepository):
@@ -92,3 +95,46 @@ class SqlAlchemyVehicleAlertRepository(VehicleAlertRepository):
             query = query.where(VehicleAlertRecord.vehicle_id == criteria.vehicle_id)
         query = query.order_by(VehicleAlertRecord.opened_at.desc()).limit(criteria.limit).offset(criteria.offset)
         return [_to_domain(r) for r in self._session.scalars(query)]
+
+
+class SqlAlchemyRiskZoneRepository(RiskZoneRepository):
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def save(self, zone: RiskZone) -> None:
+        record = self._session.get(RiskZoneRecord, zone.id)
+        if record is None:
+            record = RiskZoneRecord(id=zone.id, created_by=zone.created_by, created_at=zone.created_at)
+            self._session.add(record)
+        record.name = zone.name
+        record.description = zone.description
+        record.latitude = zone.center.latitude
+        record.longitude = zone.center.longitude
+        record.radius_m = zone.radius_m
+        record.level = zone.level.value
+        record.active = zone.active
+
+    def get(self, zone_id: UUID) -> RiskZone | None:
+        record = self._session.get(RiskZoneRecord, zone_id)
+        return _zone(record) if record else None
+
+    def zones(self, include_inactive: bool = False) -> list[RiskZone]:
+        query = select(RiskZoneRecord).order_by(RiskZoneRecord.name)
+        if not include_inactive:
+            query = query.where(RiskZoneRecord.active.is_(True))
+        return [_zone(r) for r in self._session.scalars(query)]
+
+
+def _zone(r: RiskZoneRecord) -> RiskZone:
+    """Convierte una fila en el objeto de dominio RiskZone."""
+    return RiskZone(
+        id=r.id,
+        name=r.name,
+        description=r.description,
+        center=GeoPoint(r.latitude, r.longitude),
+        radius_m=r.radius_m,
+        level=RiskLevel(r.level),
+        active=r.active,
+        created_by=r.created_by,
+        created_at=as_utc(r.created_at),
+    )
