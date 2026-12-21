@@ -108,7 +108,7 @@ Ahí `detail` es una lista y viene en inglés: conviene validar los formularios 
 ### Estudiante
 
 1. **Registro:** `POST /auth/register` con `email` (`@uce.edu.ec`), `full_name` y `password` (8 a 72 caracteres). Luego, login.
-2. **Inicio:** `GET /trips/upcoming` (viajes que se pueden reservar), `GET /riders/me/favourites`, `GET /notifications/me`.
+2. **Inicio:** `GET /riders/me/for-you?lat=..&lng=..` (tarjetas "Para ti" con el motivo de cada sugerencia), `GET /stops/nearby?lat=..&lng=..` (paradas cercanas con minutos caminando), `GET /trips/upcoming` (viajes que se pueden reservar), `GET /riders/me/favourites`, `GET /notifications/me`.
 3. **Reservar:** `POST /trips/{id}/reservations` con `{"stop_id": "..."}` (parada donde sube; opcional).
 4. **Boleto:** `GET /trips/{id}/ticket` devuelve el asiento, el `boarding_code` y el `qr_payload`, que la app dibuja como QR.
 5. **Seguir el bus:** abre el canal en vivo (sección 5). `GET /tracking/trips/{id}/eta?stop_id=...` da el tiempo estimado a su parada.

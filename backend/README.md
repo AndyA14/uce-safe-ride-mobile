@@ -221,6 +221,21 @@ Pantalla del prototipo que cubre: *Ayuda y soporte* (preguntas frecuentes y "Esc
 - **Cerrar:** la central o quien escribió la cierran con `POST .../close`; si la cierra la central, quien escribió recibe un aviso. Cerrada ya no recibe mensajes (`409`): se abre otra.
 - **Avisos:** cada consulta nueva llega a los administradores (`SUPPORT_TICKET_OPENED`); cada respuesta y cada cierre, a quien escribió (`SUPPORT_REPLY`, `SUPPORT_CLOSED`).
 
+## Paradas cercanas y "Para ti"
+
+- **Paradas cercanas:** `GET /stops/nearby?lat=..&lng=..&radius_m=800` devuelve las paradas activas dentro del radio, de la más cercana a la más lejana.
+  - Cada una trae la distancia, los minutos caminando (a unos 80 m por minuto) y las rutas activas que pasan por ella.
+  - Una parada por donde no pasa ninguna ruta no se muestra, porque no le sirve al estudiante.
+  - El radio va de 50 a 3000 m.
+- **Para ti:** `GET /riders/me/for-you` arma las tarjetas de la pantalla de inicio. Cada tarjeta es la próxima salida con asientos libres (en las próximas 12 horas) de una ruta que le puede servir, con el motivo:
+  - `FAVOURITE`: "Tu ruta favorita «Casa»".
+  - `FREQUENT`: "Viajas seguido en esta ruta (6 viajes)", desde dos viajes.
+  - `NEARBY`: "Pasa por El Ejido, a 1 min de ti", solo si se envían `lat` y `lng`. Incluye la parada sugerida.
+- **Reglas de "Para ti":**
+  - Si una ruta cumple varios motivos, gana el primero de la lista.
+  - Hay una tarjeta por ruta, ordenadas por hora de salida, con un máximo de 5.
+  - Sin favoritas, historial ni ubicación, la lista viene vacía.
+
 ## Horarios semanales y suscripciones
 
 - **Horario semanal:** la central define una salida que se repite con `POST /schedules`: ruta, conductor, bus, días (`0` = lunes … `6` = domingo), hora local y, si quiere, menos asientos que los del bus. Se validan la ruta, el conductor y la capacidad igual que al programar un viaje.
@@ -481,7 +496,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Roles y accesos | `GET /security/roles` (admin y Soporte), `GET /security/access-log` (admin) |
 | Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/me/password`, `POST /auth/password/forgot`, `POST /auth/password/reset` |
 | Usuarios (admin) | `GET/POST /users`, `GET /users/{id}`, `PATCH /users/{id}/status` |
-| Paradas | `GET/POST /stops`, `GET/PATCH/DELETE /stops/{id}` |
+| Paradas | `GET/POST /stops`, `GET /stops/nearby?lat=..&lng=..`, `GET/PATCH/DELETE /stops/{id}` |
 | Rutas | `GET/POST /routes`, `GET/PATCH /routes/{id}`, `PATCH /routes/{id}/status` |
 | Vehículos | `GET/POST /vehicles`, `GET/PATCH /vehicles/{id}`, `PATCH /vehicles/{id}/status` |
 | Conductores | `GET/PATCH /drivers/me`, `PUT /drivers/me/availability`, `GET /drivers/me/summary`, `GET/POST /drivers`, `GET/PATCH /drivers/{id}` |
@@ -489,7 +504,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Viajes | `POST/GET /trips`, `GET /trips/upcoming`, `GET /trips/me/student`, `GET /trips/me/driver`, `GET /trips/{id}`, `POST/DELETE /trips/{id}/reservations[/me]`, `POST /trips/{id}/board`, `/alight`, `/start`, `/complete`, `/cancel`, `POST /trips/{id}/passengers/{student_id}/board`, `/alight`, `PUT /trips/{id}/bus-status`, `POST /trips/{id}/announcements`, `GET /trips/{id}/ticket`, `POST /trips/{id}/board-by-code` |
 | Rastreo | `POST /tracking/trips/{id}/positions`, `GET /tracking/trips/{id}/position`, `/history`, `/eta?stop_id=`, `GET /tracking/vehicles/{id}/position`, `WS /tracking/trips/{id}/live` |
 | Dispositivos | `GET/POST /devices`, `PUT /devices/{id}/vehicle`, `PATCH /devices/{id}/status`, `POST /devices/{id}/rotate-key`, `POST /devices/telemetry/location`, `POST /devices/telemetry/heartbeat` |
-| Perfil del estudiante | `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage`, `GET/POST /riders/me/reminders`, `PATCH/DELETE /riders/me/reminders/{id}` |
+| Perfil del estudiante | `GET /riders/me/for-you`, `GET/PATCH /riders/me`, `GET/POST /riders/me/favourites`, `DELETE /riders/me/favourites/{route_id}`, `GET/POST /riders/me/custom-routes`, `PATCH/DELETE /riders/me/custom-routes/{id}`, `GET /riders/me/usage`, `GET/POST /riders/me/reminders`, `PATCH/DELETE /riders/me/reminders/{id}` |
 | Avisos | `GET /notifications/me`, `POST /notifications/me/read-all`, `POST /notifications/{id}/read`, `POST/GET /notifications/me/devices`, `DELETE /notifications/me/devices/{id}` |
 | Calificaciones | `POST /ratings/trips/{id}`, `GET /ratings/trips/{id}/me`, `GET /ratings/drivers/me` (conductor), `GET /ratings/drivers/{driver_id}` |
 | Chequeo previo | `GET /inspections/trips/{trip_id}`, `POST /inspections/trips/{trip_id}` (conductor), `GET /inspections` (admin) |
