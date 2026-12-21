@@ -130,6 +130,7 @@ Reglas que sigue el código:
 | `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
 | `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
 | `conduct` | `PassengerReport`, `Suspension`, `Appeal` | Reportes de pasajeros que hacen los conductores, revisión de Seguridad UCE (advertir, suspender o descartar), bloqueo de reservas durante la suspensión y apelaciones. |
+| `support` | `SupportTicket` | Ayuda y soporte: conversaciones de estudiantes y conductores con la central, respuestas del personal (administradores y Soporte) y preguntas frecuentes con búsqueda. |
 | `reports` | — (solo lectura) | Panel del administrador, reportes de viajes, puntualidad y satisfacción con descarga en CSV y PDF, y resumen del día del conductor. |
 
 ### Roles
@@ -202,6 +203,23 @@ Pantalla del prototipo que cubre: *Estudiante/Programar recordatorio*.
 - **Envío:** una tarea en segundo plano revisa los recordatorios cada `REMINDER_CHECK_INTERVAL_SECONDS` (60 por defecto) y envía el aviso "Tu bus sale pronto" (`kind: TRIP_REMINDER`) a la bandeja y por push. Nunca avisa dos veces el mismo día. Si el servidor estuvo apagado en el minuto exacto, avisa al volver, siempre que el bus todavía no haya pasado.
 - **Endpoints:** `GET/POST /riders/me/reminders` y `PATCH/DELETE /riders/me/reminders/{id}`, hasta 10 por estudiante. `active: false` lo apaga sin borrarlo. La parada tiene que pertenecer a la ruta. La respuesta incluye un `summary` listo para la tarjeta, por ejemplo "Lunes a viernes · aviso 10 min antes".
 - **Calificar el viaje:** al terminar un viaje, quienes lo hicieron completo reciben "¿Cómo estuvo tu viaje?" (`kind: RATE_TRIP`, con `trip_id`).
+
+## Ayuda y soporte
+
+Pantalla del prototipo que cubre: *Ayuda y soporte* (preguntas frecuentes y "Escribir a la central").
+
+- **Preguntas frecuentes:** `GET /support/faq?q=...` busca por palabras sin importar tildes ("contrasena" encuentra "contraseña"). Las respuestas están en `support/domain/faq.py` porque describen reglas de la app.
+- **Escribir a la central:**
+  - Estudiantes y conductores abren una conversación con `POST /support/tickets`: tema (`TRIP`, `RESERVATION`, `ACCOUNT`, `APP`, `SUGGESTION` u `OTHER`), asunto, primer mensaje y, si aplica, el viaje.
+  - Cada persona puede tener hasta 3 conversaciones abiertas a la vez; la cuarta da `409`.
+  - Cada uno ve solo las suyas (`GET /support/tickets/me`); las ajenas dan `404`.
+- **La central responde:**
+  - Administradores y Soporte ven la bandeja con `GET /support/tickets`: primero lo que espera respuesta, con el nombre y rol de quien escribió. Se filtra por `status` y `category`.
+  - Responder (`POST /support/tickets/{id}/messages`) deja la conversación en `ANSWERED` y avisa a quien escribió. Si esa persona vuelve a escribir, regresa a `OPEN`.
+  - Este es el único lugar donde Soporte escribe: el resto del panel es de solo lectura para ese rol.
+- **Sin leer:** al abrir una conversación (`GET /support/tickets/{id}`) se marcan como leídos los mensajes del otro lado. Las listas devuelven `unread` para quien consulta.
+- **Cerrar:** la central o quien escribió la cierran con `POST .../close`; si la cierra la central, quien escribió recibe un aviso. Cerrada ya no recibe mensajes (`409`): se abre otra.
+- **Avisos:** cada consulta nueva llega a los administradores (`SUPPORT_TICKET_OPENED`); cada respuesta y cada cierre, a quien escribió (`SUPPORT_REPLY`, `SUPPORT_CLOSED`).
 
 ## Plantillas de avisos
 
@@ -423,6 +441,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 
 | Área | Endpoints |
 |---|---|
+| Ayuda y soporte | `GET /support/faq` (público), `POST /support/tickets`, `GET /support/tickets/me` (estudiante y conductor), `GET /support/tickets` (admin y Soporte), `GET /support/tickets/{id}`, `POST /support/tickets/{id}/messages`, `POST /support/tickets/{id}/close` (quien escribió y la central) |
 | Plantillas de avisos | `GET /notifications/templates`, `GET /notifications/templates/{tipo}`, `POST /notifications/templates/{tipo}/preview` (admin y Soporte), `PUT /notifications/templates/{tipo}`, `POST .../test`, `POST .../publish`, `POST .../unpublish` (admin) |
 | Roles y accesos | `GET /security/roles` (admin y Soporte), `GET /security/access-log` (admin) |
 | Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/me/password`, `POST /auth/password/forgot`, `POST /auth/password/reset` |
@@ -447,7 +466,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 
 | Original | Ahora | Por qué |
 |---|---|---|
-| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 14 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
+| 14 microservicios con Kafka, RabbitMQ, MQTT y MongoDB | Un monolito modular con 15 contextos y un bus de eventos en proceso | Mucho menos que desplegar y depurar para el tamaño actual; los límites entre contextos se mantienen. |
 | El registro aceptaba `role` desde el cliente | El registro público siempre crea `STUDENT` y exige correo institucional | Cualquiera podía crearse una cuenta de administrador. |
 | Iniciar un viaje no validaba su estado | Máquina de estados en el agregado `Trip` | Evita viajes iniciados dos veces o tras cancelarse. |
 | Contadores de pasajeros duplicados en dos servicios | El cupo se calcula desde las reservas del propio `Trip` | Los contadores se desincronizaban. |

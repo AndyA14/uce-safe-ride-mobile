@@ -10,6 +10,7 @@ from app.contexts.notifications.infrastructure import orm as notifications_orm  
 from app.contexts.ratings.infrastructure import orm as ratings_orm  # noqa: F401
 from app.contexts.riders.infrastructure import orm as riders_orm  # noqa: F401
 from app.contexts.safety.infrastructure import orm as safety_orm  # noqa: F401
+from app.contexts.support.infrastructure import orm as support_orm  # noqa: F401
 from app.contexts.tracking.infrastructure import orm as tracking_orm  # noqa: F401
 from app.contexts.transit.infrastructure import orm as transit_orm  # noqa: F401
 from app.contexts.trips.infrastructure import orm as trips_orm  # noqa: F401

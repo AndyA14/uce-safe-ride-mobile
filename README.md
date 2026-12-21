@@ -14,7 +14,7 @@ Plataforma de movilidad segura para la comunidad de la Universidad Central del E
 
 | Contexto | Responsabilidad |
 |---|---|
-| `identity` | Usuarios, autenticación y roles (estudiante, conductor, administrador y Soporte, que solo consulta). |
+| `identity` | Usuarios, autenticación y roles (estudiante, conductor, administrador y Soporte, que consulta el panel y responde las consultas de ayuda). |
 | `fleet` | Vehículos, conductores y asignaciones. |
 | `transit` | Rutas, paradas y horarios. |
 | `riders` | Perfil del pasajero y preferencias. |
@@ -27,6 +27,7 @@ Plataforma de movilidad segura para la comunidad de la Universidad Central del E
 | `monitoring` | Alertas automáticas de la flota (velocidad, GPS sin señal, batería baja). |
 | `ratings` | Calificaciones de los viajes y de los conductores. |
 | `conduct` | Reportes de pasajeros, suspensiones y apelaciones. |
+| `support` | Ayuda y soporte: conversaciones con la central y preguntas frecuentes. |
 | `reports` | Panel del administrador, reportes descargables y resumen del día del conductor. |
 
 Cada contexto sigue la misma estructura en capas:

@@ -52,6 +52,7 @@ from app.contexts.safety.domain.events import (
     IncidentReported,
     IncidentResolved,
 )
+from app.contexts.support.domain.events import SupportReplied, SupportTicketClosed, SupportTicketOpened
 from app.contexts.tracking.application.services import ArrivalWatcher
 from app.contexts.tracking.domain.events import BusApproachingStop, PositionRecorded
 from app.contexts.tracking.infrastructure.adapters import TransitStopLocator, TripsDirectoryAdapter
@@ -120,6 +121,19 @@ def register_event_handlers(
             action(service)
 
     # ---- Avisos ----
+    # Ayuda y soporte: la central se entera de cada consulta; quien escribió, de cada respuesta.
+    bus.subscribe(
+        SupportTicketOpened,
+        lambda e: with_notifications(lambda s: s.notify_support_ticket_opened(e.ticket_id, e.subject)),
+    )
+    bus.subscribe(
+        SupportReplied,
+        lambda e: with_notifications(lambda s: s.notify_support_reply(e.requester_id, e.ticket_id, e.subject)),
+    )
+    bus.subscribe(
+        SupportTicketClosed,
+        lambda e: with_notifications(lambda s: s.notify_support_closed(e.requester_id, e.ticket_id, e.subject)),
+    )
     bus.subscribe(
         TripScheduled,
         lambda e: with_notifications(lambda s: s.notify_trip_assigned(e.driver_id, e.trip_id, e.route_id, e.departure)),

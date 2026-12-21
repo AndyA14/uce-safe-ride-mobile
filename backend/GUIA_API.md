@@ -115,6 +115,7 @@ Ahí `detail` es una lista y viene en inglés: conviene validar los formularios 
 6. **Bajarse:** `POST /trips/{id}/alight`. Para cancelar la reserva antes de subir: `DELETE /trips/{id}/reservations/me`.
 7. **Calificar:** `POST /ratings/trips/{id}` cuando el viaje terminó.
 8. **Mis viajes:** `GET /trips/me/student`.
+9. **Ayuda:** `GET /support/faq?q=...` para las preguntas frecuentes. Para escribir a la central, `POST /support/tickets` con `category`, `subject` y `message`; la respuesta llega como aviso `SUPPORT_REPLY` con el `ticket_id`, y la conversación se lee con `GET /support/tickets/{id}`.
 
 ### Conductor
 
@@ -128,6 +129,7 @@ Ahí `detail` es una lista y viene en inglés: conviene validar los formularios 
 8. **Estado y avisos:** `PUT /trips/{id}/bus-status` (`DEPARTING`, `ON_ROUTE`, `ALMOST_FULL`, `FULL`, `AT_UCE`) y `POST /trips/{id}/announcements` (`DEPARTING_SOON`, `DELAYED` con `delay_minutes`, `ARRIVED_UCE`).
 9. **Terminar:** `POST /trips/{id}/complete`.
 10. **Resumen del día:** `GET /drivers/me/summary`.
+11. **Ayuda:** igual que el estudiante, `POST /support/tickets` para escribir a la central.
 
 ## 5. Canal en vivo (WebSocket)
 

@@ -54,7 +54,7 @@ def test_roles_overview(client: TestClient, world: World) -> None:
     assert list(roles) == ["STUDENT", "DRIVER", "ADMIN", "SUPPORT"]
     assert roles["STUDENT"]["users"] == 1
     assert roles["SUPPORT"]["summary"] == "1 usuario · solo lectura"
-    assert roles["STUDENT"]["permissions_count"] == len(roles["STUDENT"]["permissions"]) == 12
+    assert roles["STUDENT"]["permissions_count"] == len(roles["STUDENT"]["permissions"]) == 13
     # El administrador tiene todo lo de Soporte y más.
     support_codes = {p["code"] for p in roles["SUPPORT"]["permissions"]}
     assert support_codes < {p["code"] for p in roles["ADMIN"]["permissions"]}
