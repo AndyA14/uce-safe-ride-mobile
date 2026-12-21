@@ -50,7 +50,7 @@ pip install -r requirements.txt
 cp .env.example .env
 uvicorn app.main:app --reload
 ```
-Documentación interactiva en http://localhost:8000/docs y estado en `/health`. Arquitectura, endpoints y decisiones en [`backend/README.md`](backend/README.md).
+Documentación interactiva en http://localhost:8000/docs y estado en `/health`. Arquitectura, endpoints y decisiones en [`backend/README.md`](backend/README.md). Para conectar la app con la API: [`backend/GUIA_API.md`](backend/GUIA_API.md).
 
 ### Mobile
 ```bash
@@ -58,6 +58,7 @@ cd mobile
 npm install
 npx expo start
 ```
+Estructura de carpetas, tema y convenciones de la app en [`mobile/docs/ARQUITECTURA.md`](mobile/docs/ARQUITECTURA.md).
 
 ## Pendientes y decisiones abiertas
 
