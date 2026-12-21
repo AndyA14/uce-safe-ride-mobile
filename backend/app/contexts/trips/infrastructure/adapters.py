@@ -34,6 +34,11 @@ class TransitRouteCatalog:
     def stops_of_route(self, route_id: UUID) -> list[UUID]:
         return list(self._route(route_id).stop_ids)
 
+    def name_of(self, route_id: UUID) -> str | None:
+        """Nombre de la ruta para mostrarlo (None si no existe)."""
+        route = self._routes.get(route_id)
+        return route.name if route else None
+
 
 class FleetOperationsAdapter:
     """Adaptador hacia fleet. Usa la misma sesión: viaje, conductor y vehículo

@@ -120,7 +120,7 @@ Reglas que sigue el código:
 | `identity` | `User`, `PasswordReset` | Registro de estudiantes con correo institucional, inicio de sesión con JWT, recuperar la contraseña por correo, cuentas de conductor y administrador. |
 | `transit` | `Stop`, `Route` | Paradas georreferenciadas y rutas con paradas ordenadas (mínimo dos para operar). |
 | `fleet` | `Vehicle`, `Driver` | Buses con placa ecuatoriana, conductores con cédula validada, licencia vigente y disponibilidad. |
-| `trips` | `Trip` (con `Reservation`) | Programación, reservas con cupo, abordaje (también sin reserva), inicio, fin y cancelación. |
+| `trips` | `Trip` (con `Reservation`), `WeeklySchedule`, `ScheduleSubscription` | Programación, reservas con cupo, abordaje (también sin reserva), inicio, fin y cancelación. |
 | `tracking` | `PositionReport` | Posiciones GPS del celular del conductor o del sensor, historial, ETA a una parada y canal WebSocket en vivo. |
 | `devices` | `Device` | Dispositivos IoT por bus con clave propia (guardada como hash) e ingesta de ubicación. |
 | `riders` | `RiderProfile`, `TripReminder` | Perfil del estudiante: rutas favoritas, trayectos personales, rutas más usadas y recordatorios de viaje. |
@@ -220,6 +220,21 @@ Pantalla del prototipo que cubre: *Ayuda y soporte* (preguntas frecuentes y "Esc
 - **Sin leer:** al abrir una conversación (`GET /support/tickets/{id}`) se marcan como leídos los mensajes del otro lado. Las listas devuelven `unread` para quien consulta.
 - **Cerrar:** la central o quien escribió la cierran con `POST .../close`; si la cierra la central, quien escribió recibe un aviso. Cerrada ya no recibe mensajes (`409`): se abre otra.
 - **Avisos:** cada consulta nueva llega a los administradores (`SUPPORT_TICKET_OPENED`); cada respuesta y cada cierre, a quien escribió (`SUPPORT_REPLY`, `SUPPORT_CLOSED`).
+
+## Horarios semanales y suscripciones
+
+- **Horario semanal:** la central define una salida que se repite con `POST /schedules`: ruta, conductor, bus, días (`0` = lunes … `6` = domingo), hora local y, si quiere, menos asientos que los del bus. Se validan la ruta, el conductor y la capacidad igual que al programar un viaje.
+- **Viajes automáticos:**
+  - Un proceso en segundo plano (`SCHEDULE_CHECK_INTERVAL_SECONDS`, 300 por defecto) crea los viajes de los próximos 7 días.
+  - Crea uno solo por horario y día, gracias a la tabla `trips_schedule_runs`, aunque corra muchas veces.
+  - Si un viaje choca con otro del mismo conductor o bus, se salta y queda en el log.
+  - `POST /schedules/generate` lo hace al momento y devuelve los creados y los saltados con el motivo.
+- **Suscripción:** el estudiante se suscribe con `PUT /schedules/{id}/subscription`, con su parada si quiere (tiene que ser de la ruta).
+  - Como solo se permite una reserva activa por persona, no se aparta el asiento de toda la semana.
+  - El mismo proceso reserva solo, **2 horas antes** de cada salida, a los suscritos que estén libres; llega el aviso normal de reserva.
+  - Si no se puede (bus lleno, suspensión, otra reserva), el estudiante recibe `AUTO_RESERVE_FAILED` con el motivo.
+  - Cada viaje se intenta una sola vez por suscrito; si ya había reservado por su cuenta, no se hace nada.
+- **Desactivar:** `POST /schedules/{id}/deactivate` deja de crear viajes nuevos; los ya creados siguen y no acepta suscripciones nuevas.
 
 ## Objetos perdidos
 
@@ -470,6 +485,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Rutas | `GET/POST /routes`, `GET/PATCH /routes/{id}`, `PATCH /routes/{id}/status` |
 | Vehículos | `GET/POST /vehicles`, `GET/PATCH /vehicles/{id}`, `PATCH /vehicles/{id}/status` |
 | Conductores | `GET/PATCH /drivers/me`, `PUT /drivers/me/availability`, `GET /drivers/me/summary`, `GET/POST /drivers`, `GET/PATCH /drivers/{id}` |
+| Horarios semanales | `POST /schedules`, `POST /schedules/generate`, `POST /schedules/{id}/deactivate` (admin), `GET /schedules` (todos; el personal ve también los desactivados), `GET /schedules/me`, `PUT /schedules/{id}/subscription`, `DELETE /schedules/{id}/subscription` (estudiante) |
 | Viajes | `POST/GET /trips`, `GET /trips/upcoming`, `GET /trips/me/student`, `GET /trips/me/driver`, `GET /trips/{id}`, `POST/DELETE /trips/{id}/reservations[/me]`, `POST /trips/{id}/board`, `/alight`, `/start`, `/complete`, `/cancel`, `POST /trips/{id}/passengers/{student_id}/board`, `/alight`, `PUT /trips/{id}/bus-status`, `POST /trips/{id}/announcements`, `GET /trips/{id}/ticket`, `POST /trips/{id}/board-by-code` |
 | Rastreo | `POST /tracking/trips/{id}/positions`, `GET /tracking/trips/{id}/position`, `/history`, `/eta?stop_id=`, `GET /tracking/vehicles/{id}/position`, `WS /tracking/trips/{id}/live` |
 | Dispositivos | `GET/POST /devices`, `PUT /devices/{id}/vehicle`, `PATCH /devices/{id}/status`, `POST /devices/{id}/rotate-key`, `POST /devices/telemetry/location`, `POST /devices/telemetry/heartbeat` |

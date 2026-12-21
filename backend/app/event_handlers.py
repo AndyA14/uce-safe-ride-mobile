@@ -69,6 +69,7 @@ from app.contexts.trips.domain.events import (
     DriverAnnounced,
     PassengerBoarded,
     SeatReserved,
+    SubscriptionReservationFailed,
     TripCancelled,
     TripCompleted,
     TripScheduled,
@@ -139,6 +140,11 @@ def register_event_handlers(
     bus.subscribe(
         SupportTicketClosed,
         lambda e: with_notifications(lambda s: s.notify_support_closed(e.requester_id, e.ticket_id, e.subject)),
+    )
+    # Horarios semanales: el suscrito se entera si no se pudo reservar su asiento.
+    bus.subscribe(
+        SubscriptionReservationFailed,
+        lambda e: with_notifications(lambda s: s.notify_auto_reserve_failed(e.student_id, e.trip_id, e.reason)),
     )
     # Objetos perdidos: el estudiante se entera si apareció o si se dejó de buscar.
     bus.subscribe(

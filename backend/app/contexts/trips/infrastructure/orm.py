@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime, time
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Uuid, text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Time, UniqueConstraint, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.shared.infrastructure.database import Base
@@ -87,3 +87,49 @@ class ReservationRecord(Base):
     # Asiento asignado y código de 6 dígitos del boleto (nulos en reservas antiguas ya cerradas).
     seat_number: Mapped[int | None] = mapped_column(Integer)
     boarding_code: Mapped[str | None] = mapped_column(String(6))
+
+
+class WeeklyScheduleRecord(Base):
+    """Horarios semanales: salidas que se repiten."""
+
+    __tablename__ = "trips_weekly_schedules"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    route_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+    driver_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    vehicle_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    # Días de salida como texto: "0,2,4" = lunes, miércoles y viernes.
+    weekdays: Mapped[str] = mapped_column(String(13))
+    # Hora local de salida.
+    departure_time: Mapped[time] = mapped_column(Time)
+    capacity: Mapped[int | None] = mapped_column(Integer)
+    active: Mapped[bool] = mapped_column(Boolean, index=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ScheduleRunRecord(Base):
+    """Viaje que creó cada horario cada día (uno solo por horario y día)."""
+
+    __tablename__ = "trips_schedule_runs"
+    __table_args__ = (UniqueConstraint("schedule_id", "day", name="uq_trips_schedule_run_day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    schedule_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+    day: Mapped[date] = mapped_column(Date)
+    trip_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+
+
+class ScheduleSubscriptionRecord(Base):
+    """Estudiantes suscritos a un horario (reserva automática)."""
+
+    __tablename__ = "trips_schedule_subscriptions"
+    __table_args__ = (UniqueConstraint("schedule_id", "student_id", name="uq_trips_subscription_student"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    schedule_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+    stop_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    active: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_trip_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)

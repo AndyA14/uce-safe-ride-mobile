@@ -51,6 +51,8 @@ class NotificationKind(StrEnum):
     # Para el estudiante: apareció su objeto perdido, o la central dejó de buscarlo.
     LOST_ITEM_FOUND = "LOST_ITEM_FOUND"
     LOST_ITEM_NOT_FOUND = "LOST_ITEM_NOT_FOUND"
+    # Para el estudiante suscrito a un horario: no se pudo reservar solo su asiento.
+    AUTO_RESERVE_FAILED = "AUTO_RESERVE_FAILED"
     GENERAL = "GENERAL"
 
 

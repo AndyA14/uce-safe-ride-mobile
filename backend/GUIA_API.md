@@ -116,7 +116,8 @@ Ahí `detail` es una lista y viene en inglés: conviene validar los formularios 
 7. **Calificar:** `POST /ratings/trips/{id}` cuando el viaje terminó.
 8. **Mis viajes:** `GET /trips/me/student`.
 9. **Ayuda:** `GET /support/faq?q=...` para las preguntas frecuentes. Para escribir a la central, `POST /support/tickets` con `category`, `subject` y `message`; la respuesta llega como aviso `SUPPORT_REPLY` con el `ticket_id`, y la conversación se lee con `GET /support/tickets/{id}`.
-10. **Objetos perdidos:** `POST /support/lost-items` con `category`, `description` y `lost_on`. Si aparece, llega el aviso `LOST_ITEM_FOUND` con el lugar de retiro, que también se ve en `GET /support/lost-items/me`.
+10. **Horarios semanales:** `GET /schedules` lista las salidas que se repiten. `PUT /schedules/{id}/subscription` con `{"stop_id": "..."}` suscribe al estudiante: su asiento se reserva solo 2 horas antes de cada salida (llega `SEAT_RESERVED`, o `AUTO_RESERVE_FAILED` con el motivo). `GET /schedules/me` muestra sus suscripciones.
+11. **Objetos perdidos:** `POST /support/lost-items` con `category`, `description` y `lost_on`. Si aparece, llega el aviso `LOST_ITEM_FOUND` con el lugar de retiro, que también se ve en `GET /support/lost-items/me`.
 
 ### Conductor
 
