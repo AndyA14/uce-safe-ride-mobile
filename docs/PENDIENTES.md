@@ -18,6 +18,7 @@ este archivo resume y conecta lo que está repartido entre Jira, los PRs y las c
 |---|---|---|---|
 | [#43](https://github.com/AndyA14/uce-safe-ride-mobile/pull/43) | Ayuda y soporte: conversaciones con la central y preguntas frecuentes | @AndyA14 | Esperando revisión |
 | [#44](https://github.com/AndyA14/uce-safe-ride-mobile/pull/44) | Objetos perdidos y encontrados | @AndyA14 | Esperando revisión; depende de #43 (se fusiona después) |
+| (este PR) | Horarios semanales y suscripciones con reserva automática | @AndyA14 | Esperando revisión; depende de #44 (se fusiona después) |
 
 ## Próximos pasos
 
