@@ -7,6 +7,11 @@ from collections.abc import Callable
 from app.contexts.monitoring.application.services import GpsWatchdog
 from app.contexts.monitoring.infrastructure.adapters import TripsActiveTrips
 from app.contexts.monitoring.infrastructure.repository import SqlAlchemyVehicleAlertRepository
+from app.contexts.notifications.application.push_receipts import PushReceiptChecker, ReceiptFetcher
+from app.contexts.notifications.infrastructure.repository import (
+    SqlAlchemyPushDeviceRepository,
+    SqlAlchemyPushTicketRepository,
+)
 from app.contexts.riders.application.reminders import ReminderSweep
 from app.contexts.riders.infrastructure.repository import SqlAlchemyTripReminderRepository
 from app.contexts.trips.application.expiry import StaleTripSweep
@@ -91,6 +96,19 @@ def run_schedules_once(database: Database, bus: InMemoryEventBus) -> None:
         session.close()
 
 
+def check_push_receipts_once(database: Database, fetch: ReceiptFetcher) -> None:
+    """Revisa los recibos de Expo: borra los entregados y los tokens de teléfonos sin la app."""
+    session = database.session_factory()
+    try:
+        totals = PushReceiptChecker(
+            SqlAlchemyPushTicketRepository(session), SqlAlchemyPushDeviceRepository(session), fetch, session.commit
+        ).run()
+        if totals:
+            logger.info("Recibos de Expo: %s", dict(totals))
+    finally:
+        session.close()
+
+
 async def periodic_loop(
     name: str,
     job: Callable[[Database, InMemoryEventBus], None],
@@ -124,6 +142,15 @@ async def reminders_loop(database: Database, bus: InMemoryEventBus, interval_sec
 async def schedules_loop(database: Database, bus: InMemoryEventBus, interval_seconds: int) -> None:
     """Viajes de los horarios semanales y reservas de los suscritos."""
     await periodic_loop("horarios semanales", run_schedules_once, database, bus, interval_seconds)
+
+
+async def push_receipts_loop(
+    database: Database, bus: InMemoryEventBus, interval_seconds: int, fetch: ReceiptFetcher
+) -> None:
+    """Revisión de los recibos de Expo (Expo recomienda esperar unos 15 minutos)."""
+    await periodic_loop(
+        "recibos de Expo", lambda db, _bus: check_push_receipts_once(db, fetch), database, bus, interval_seconds
+    )
 
 
 async def stale_trips_loop(database: Database, bus: InMemoryEventBus, interval_seconds: int) -> None:

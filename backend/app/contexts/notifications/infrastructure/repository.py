@@ -1,16 +1,24 @@
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.contexts.notifications.domain.model import DevicePlatform, Notification, NotificationKind, PushDevice
+from app.contexts.notifications.domain.push_receipts import PushTicket
 from app.contexts.notifications.domain.repository import (
     MessageTemplateRepository,
     NotificationRepository,
     PushDeviceRepository,
+    PushTicketRepository,
 )
 from app.contexts.notifications.domain.templates import MessageTemplate
-from app.contexts.notifications.infrastructure.orm import MessageTemplateRecord, NotificationRecord, PushDeviceRecord
+from app.contexts.notifications.infrastructure.orm import (
+    MessageTemplateRecord,
+    NotificationRecord,
+    PushDeviceRecord,
+    PushTicketRecord,
+)
 from app.shared.domain.time import as_utc, utc_now
 
 
@@ -188,3 +196,26 @@ class SqlAlchemyMessageTemplateRepository(MessageTemplateRepository):
         record.published_at = template.published_at
         record.updated_by = template.updated_by
         record.updated_at = template.updated_at
+
+
+class SqlAlchemyPushTicketRepository(PushTicketRepository):
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add_many(self, tickets: list[PushTicket]) -> None:
+        self._session.add_all(
+            PushTicketRecord(ticket_id=t.ticket_id, token=t.token, sent_at=t.sent_at) for t in tickets
+        )
+
+    def sent_before(self, moment: datetime, limit: int) -> list[PushTicket]:
+        rows = self._session.scalars(
+            select(PushTicketRecord)
+            .where(PushTicketRecord.sent_at < moment)
+            .order_by(PushTicketRecord.sent_at)
+            .limit(limit)
+        )
+        return [PushTicket(r.ticket_id, r.token, as_utc(r.sent_at)) for r in rows]
+
+    def delete(self, ticket_ids: list[str]) -> None:
+        if ticket_ids:
+            self._session.execute(delete(PushTicketRecord).where(PushTicketRecord.ticket_id.in_(ticket_ids)))

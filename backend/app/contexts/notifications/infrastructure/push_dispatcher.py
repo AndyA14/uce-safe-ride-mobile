@@ -23,6 +23,8 @@ class PushSender(Protocol):
 
     def send(self, messages: list[PushMessage]) -> list[str]: ...
 
+    def receipts(self, ticket_ids: list[str]) -> dict[str, dict] | None: ...
+
     def close(self) -> None: ...
 
 
@@ -57,6 +59,10 @@ class BackgroundPushDispatcher:
         except Exception:
             # Un fallo aquí no debe tumbar el hilo de envío ni afectar a la API.
             logger.exception("Falló el envío de notificaciones push")
+
+    def receipts(self, ticket_ids: list[str]) -> dict[str, dict] | None:
+        """Pide a Expo los recibos de esos tickets (lo usa la revisión periódica)."""
+        return self._sender.receipts(ticket_ids)
 
     def close(self) -> None:
         """Espera a que terminen los envíos pendientes y cierra el cliente (al apagar la API)."""
