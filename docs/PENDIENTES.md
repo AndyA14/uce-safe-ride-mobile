@@ -16,8 +16,7 @@ este archivo resume y conecta lo que está repartido entre Jira, los PRs y las c
 
 | PR | Qué | Autor | Estado |
 |---|---|---|---|
-| [#34](https://github.com/AndyA14/uce-safe-ride-mobile/pull/34) | Rol Soporte, roles con permisos y registro de accesos | @AndyA14 | Esperando revisión |
-| [#36](https://github.com/AndyA14/uce-safe-ride-mobile/pull/36) | Plantillas de avisos con borrador, vista previa, prueba y publicación | @AndyA14 | Esperando revisión; depende de #34 (se fusiona después) |
+| (este PR) | Ayuda y soporte: conversaciones con la central y preguntas frecuentes | @AndyA14 | Esperando revisión |
 
 ## Próximos pasos
 
