@@ -428,6 +428,16 @@ class NotificationService:
             {"report_id": str(report_id)},
         )
 
+    def notify_auto_reserve_failed(self, student_id: UUID, trip_id: UUID, reason: str) -> None:
+        """Avisa al suscrito que no se pudo reservar su asiento, y por qué."""
+        self._send(
+            [student_id],
+            NotificationKind.AUTO_RESERVE_FAILED,
+            "No pudimos reservar tu asiento",
+            f"Tu horario semanal no reservó este viaje: {reason}",
+            {"trip_id": str(trip_id)},
+        )
+
     def send_one(self, recipient_id: UUID, kind: NotificationKind, title: str, body: str) -> None:
         """Envía un aviso ya redactado a una persona (por ejemplo, la prueba de una plantilla)."""
         self._send([recipient_id], kind, title, body, {"test": "true"})

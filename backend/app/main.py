@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.background_jobs import gps_watchdog_loop, reminders_loop, stale_trips_loop
+from app.background_jobs import gps_watchdog_loop, reminders_loop, schedules_loop, stale_trips_loop
 from app.contexts.conduct.api.router import router as conduct_router
 from app.contexts.devices.api.router import router as devices_router
 from app.contexts.fleet.api.router import drivers_router, vehicles_router
@@ -42,6 +42,7 @@ from app.contexts.tracking.api.router import router as tracking_router
 from app.contexts.tracking.infrastructure.live_hub import LiveTripHub
 from app.contexts.transit.api.router import routes_router, stops_router
 from app.contexts.trips.api.router import router as trips_router
+from app.contexts.trips.api.schedules_router import router as schedules_router
 from app.event_handlers import register_event_handlers
 from app.shared.api.errors import register_error_handlers
 from app.shared.config import Settings, get_settings
@@ -89,6 +90,8 @@ ROUTERS = (
     # Ayuda y soporte: conversaciones con la central y preguntas frecuentes.
     support_router,
     lost_and_found_router,
+    # Horarios semanales y suscripciones.
+    schedules_router,
     security_router,
 )
 
@@ -184,6 +187,7 @@ def create_app(
         # Revisión periódica de buses sin señal GPS (alertas automáticas).
         # Y envío de los recordatorios de viaje que tocan cada minuto.
         # Y cierre de los viajes programados que nunca iniciaron.
+        # Y los viajes de los horarios semanales con la reserva de los suscritos.
         jobs = []
         if settings.gps_watchdog_interval_seconds > 0:
             jobs.append(
@@ -203,6 +207,12 @@ def create_app(
                     stale_trips_loop(
                         app.state.database, app.state.event_bus, settings.stale_trip_check_interval_seconds
                     )
+                )
+            )
+        if settings.schedule_check_interval_seconds > 0:
+            jobs.append(
+                asyncio.create_task(
+                    schedules_loop(app.state.database, app.state.event_bus, settings.schedule_check_interval_seconds)
                 )
             )
         yield

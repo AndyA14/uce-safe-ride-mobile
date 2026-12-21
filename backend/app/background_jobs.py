@@ -10,7 +10,20 @@ from app.contexts.monitoring.infrastructure.repository import SqlAlchemyVehicleA
 from app.contexts.riders.application.reminders import ReminderSweep
 from app.contexts.riders.infrastructure.repository import SqlAlchemyTripReminderRepository
 from app.contexts.trips.application.expiry import StaleTripSweep
+from app.contexts.trips.application.schedules import ScheduleService
+from app.contexts.trips.application.services import TripService
+from app.contexts.trips.infrastructure.adapters import (
+    ConductRiderEligibility,
+    FleetOperationsAdapter,
+    InspectionsDepartureClearance,
+    TransitRouteCatalog,
+)
 from app.contexts.trips.infrastructure.repository import SqlAlchemyTripRepository
+from app.contexts.trips.infrastructure.schedule_repository import (
+    SqlAlchemyScheduleRunRepository,
+    SqlAlchemyScheduleSubscriptionRepository,
+    SqlAlchemyWeeklyScheduleRepository,
+)
 from app.shared.infrastructure.database import Database
 from app.shared.infrastructure.event_bus import InMemoryEventBus
 from app.shared.infrastructure.unit_of_work import SqlAlchemyUnitOfWork
@@ -49,6 +62,35 @@ def close_stale_trips_once(database: Database, bus: InMemoryEventBus) -> None:
         session.close()
 
 
+def run_schedules_once(database: Database, bus: InMemoryEventBus) -> None:
+    """Crea los viajes de los horarios semanales y reserva el asiento de los suscritos."""
+    session = database.session_factory()
+    try:
+        uow = SqlAlchemyUnitOfWork(session, bus)
+        trips = TripService(
+            trips=SqlAlchemyTripRepository(session),
+            routes=TransitRouteCatalog(session),
+            fleet=FleetOperationsAdapter(session),
+            uow=uow,
+            clearance=InspectionsDepartureClearance(session),
+            eligibility=ConductRiderEligibility(session),
+        )
+        service = ScheduleService(
+            SqlAlchemyWeeklyScheduleRepository(session),
+            SqlAlchemyScheduleRunRepository(session),
+            SqlAlchemyScheduleSubscriptionRepository(session),
+            trips,
+            TransitRouteCatalog(session),
+            uow,
+        )
+        result = service.generate()
+        for schedule_id, day, reason in result.skipped:
+            logger.warning("Horario %s no creó el viaje del %s: %s", schedule_id, day, reason)
+        service.auto_reserve()
+    finally:
+        session.close()
+
+
 async def periodic_loop(
     name: str,
     job: Callable[[Database, InMemoryEventBus], None],
@@ -77,6 +119,11 @@ async def gps_watchdog_loop(database: Database, bus: InMemoryEventBus, interval_
 async def reminders_loop(database: Database, bus: InMemoryEventBus, interval_seconds: int) -> None:
     """Envío de los recordatorios de viaje."""
     await periodic_loop("recordatorios de viaje", send_due_reminders_once, database, bus, interval_seconds)
+
+
+async def schedules_loop(database: Database, bus: InMemoryEventBus, interval_seconds: int) -> None:
+    """Viajes de los horarios semanales y reservas de los suscritos."""
+    await periodic_loop("horarios semanales", run_schedules_once, database, bus, interval_seconds)
 
 
 async def stale_trips_loop(database: Database, bus: InMemoryEventBus, interval_seconds: int) -> None:
