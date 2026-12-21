@@ -43,6 +43,11 @@ class NotificationKind(StrEnum):
     APPEAL_SUBMITTED = "APPEAL_SUBMITTED"
     # Para el estudiante: se resolvió su apelación.
     APPEAL_RESOLVED = "APPEAL_RESOLVED"
+    # Para la central: alguien escribió a soporte.
+    SUPPORT_TICKET_OPENED = "SUPPORT_TICKET_OPENED"
+    # Para quien escribió: la central respondió o cerró la conversación.
+    SUPPORT_REPLY = "SUPPORT_REPLY"
+    SUPPORT_CLOSED = "SUPPORT_CLOSED"
     GENERAL = "GENERAL"
 
 

@@ -378,6 +378,36 @@ class NotificationService:
             _incident_data(incident_id),
         )
 
+    def notify_support_ticket_opened(self, ticket_id: UUID, subject: str) -> None:
+        """Avisa a la central que alguien escribió a soporte."""
+        self._send(
+            self._admin_ids(),
+            NotificationKind.SUPPORT_TICKET_OPENED,
+            "Nueva consulta en soporte",
+            subject,
+            {"ticket_id": str(ticket_id)},
+        )
+
+    def notify_support_reply(self, requester_id: UUID, ticket_id: UUID, subject: str) -> None:
+        """Avisa a quien escribió que la central le respondió."""
+        self._send(
+            [requester_id],
+            NotificationKind.SUPPORT_REPLY,
+            "La central te respondió",
+            f"Sobre «{subject}». Abre la conversación para leerla.",
+            {"ticket_id": str(ticket_id)},
+        )
+
+    def notify_support_closed(self, requester_id: UUID, ticket_id: UUID, subject: str) -> None:
+        """Avisa a quien escribió que la central dio por resuelta su consulta."""
+        self._send(
+            [requester_id],
+            NotificationKind.SUPPORT_CLOSED,
+            "Consulta resuelta",
+            f"La central cerró «{subject}». Si necesitas algo más, escríbenos de nuevo.",
+            {"ticket_id": str(ticket_id)},
+        )
+
     def send_one(self, recipient_id: UUID, kind: NotificationKind, title: str, body: str) -> None:
         """Envía un aviso ya redactado a una persona (por ejemplo, la prueba de una plantilla)."""
         self._send([recipient_id], kind, title, body, {"test": "true"})
