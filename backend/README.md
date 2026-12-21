@@ -24,6 +24,22 @@ cp .env.example .env               # define BOOTSTRAP_ADMIN_PASSWORD (mínimo 12
 docker compose up --build
 ```
 
+### En un servicio en la nube
+El `Dockerfile` sirve tal cual en Render, Railway o Fly.io: escucha en el puerto de `PORT` (8000 si no existe) y aplica las migraciones al arrancar. La `DATABASE_URL` que entregan esos servicios (`postgres://...` o `postgresql://...`) se acepta sin cambios.
+
+Variables mínimas:
+
+| Variable | Valor |
+|---|---|
+| `ENVIRONMENT` | `production` |
+| `DATABASE_URL` | La del PostgreSQL del servicio |
+| `JWT_SECRET_KEY` | Clave aleatoria larga: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD` | Administrador inicial (contraseña propia de 12 caracteres o más) |
+| `PUSH_NOTIFICATIONS_ENABLED` | `true` para enviar notificaciones push |
+| `TRIP_SHARE_URL` | `https://<dominio>/api/v1/safety/shared` |
+
+Con `ENVIRONMENT=production` la API no arranca si `JWT_SECRET_KEY` es la de ejemplo o si la contraseña del administrador es débil. El resto de variables están en `.env.example`. Con el backend en línea, la app usa `https://<dominio>/api/v1` y el canal en vivo `wss://<dominio>/api/v1/...`.
+
 ### Datos de prueba
 Con la API corriendo, este comando crea paradas en Quito, dos rutas hacia la UCE, dos buses con su GPS, dos conductores, tres estudiantes y viajes programados desde mañana:
 ```bash
