@@ -116,6 +116,7 @@ Ahí `detail` es una lista y viene en inglés: conviene validar los formularios 
 7. **Calificar:** `POST /ratings/trips/{id}` cuando el viaje terminó.
 8. **Mis viajes:** `GET /trips/me/student`.
 9. **Ayuda:** `GET /support/faq?q=...` para las preguntas frecuentes. Para escribir a la central, `POST /support/tickets` con `category`, `subject` y `message`; la respuesta llega como aviso `SUPPORT_REPLY` con el `ticket_id`, y la conversación se lee con `GET /support/tickets/{id}`.
+10. **Objetos perdidos:** `POST /support/lost-items` con `category`, `description` y `lost_on`. Si aparece, llega el aviso `LOST_ITEM_FOUND` con el lugar de retiro, que también se ve en `GET /support/lost-items/me`.
 
 ### Conductor
 
@@ -130,6 +131,7 @@ Ahí `detail` es una lista y viene en inglés: conviene validar los formularios 
 9. **Terminar:** `POST /trips/{id}/complete`.
 10. **Resumen del día:** `GET /drivers/me/summary`.
 11. **Ayuda:** igual que el estudiante, `POST /support/tickets` para escribir a la central.
+12. **Objeto olvidado en el bus:** `POST /support/found-items` con `category`, `description` y, si lo sabe, `trip_id`.
 
 ## 5. Canal en vivo (WebSocket)
 

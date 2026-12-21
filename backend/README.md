@@ -130,7 +130,7 @@ Reglas que sigue el código:
 | `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
 | `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
 | `conduct` | `PassengerReport`, `Suspension`, `Appeal` | Reportes de pasajeros que hacen los conductores, revisión de Seguridad UCE (advertir, suspender o descartar), bloqueo de reservas durante la suspensión y apelaciones. |
-| `support` | `SupportTicket` | Ayuda y soporte: conversaciones de estudiantes y conductores con la central, respuestas del personal (administradores y Soporte) y preguntas frecuentes con búsqueda. |
+| `support` | `SupportTicket`, `LostItemReport`, `FoundItem` | Ayuda y soporte: conversaciones de estudiantes y conductores con la central, respuestas del personal (administradores y Soporte), preguntas frecuentes con búsqueda y objetos perdidos. |
 | `reports` | — (solo lectura) | Panel del administrador, reportes de viajes, puntualidad y satisfacción con descarga en CSV y PDF, y resumen del día del conductor. |
 
 ### Roles
@@ -220,6 +220,25 @@ Pantalla del prototipo que cubre: *Ayuda y soporte* (preguntas frecuentes y "Esc
 - **Sin leer:** al abrir una conversación (`GET /support/tickets/{id}`) se marcan como leídos los mensajes del otro lado. Las listas devuelven `unread` para quien consulta.
 - **Cerrar:** la central o quien escribió la cierran con `POST .../close`; si la cierra la central, quien escribió recibe un aviso. Cerrada ya no recibe mensajes (`409`): se abre otra.
 - **Avisos:** cada consulta nueva llega a los administradores (`SUPPORT_TICKET_OPENED`); cada respuesta y cada cierre, a quien escribió (`SUPPORT_REPLY`, `SUPPORT_CLOSED`).
+
+## Objetos perdidos
+
+Parte de la pantalla *Ayuda y soporte*.
+
+- **El estudiante reporta** lo que perdió con `POST /support/lost-items`:
+  - qué es (`PHONE`, `WALLET`, `BAG`, `DOCUMENTS`, `KEYS`, `CLOTHING`, `ELECTRONICS` u `OTHER`) y una descripción;
+  - qué día lo perdió: hasta 30 días atrás, nunca una fecha futura;
+  - si lo sabe, el viaje o la ruta.
+
+  Ve sus reportes en `GET /support/lost-items/me` y puede cancelarlos ("ya no lo busco").
+- **El conductor o la central registran** lo que encontraron en el bus con `POST /support/found-items`. Queda guardado (`STORED`) hasta que aparezca su dueño.
+- **La central une ambos:**
+  - `GET /support/lost-items/{id}/candidates` sugiere los objetos guardados de la misma categoría con hasta 3 días de diferencia. Primero aparecen los del mismo viaje y los más cercanos en fecha.
+  - `POST .../match` aparta el objeto para el estudiante e indica dónde retirarlo; el estudiante recibe un aviso (`LOST_ITEM_FOUND`).
+  - Un objeto apartado ya no se sugiere para otros reportes y no se puede unir a otro.
+  - `POST .../returned` marca la entrega.
+  - `POST .../close` termina la búsqueda si no apareció y avisa al estudiante (`LOST_ITEM_NOT_FOUND`).
+- **Quién:** la central es administradores y Soporte; los conductores solo registran hallazgos.
 
 ## Plantillas de avisos
 
@@ -442,6 +461,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Área | Endpoints |
 |---|---|
 | Ayuda y soporte | `GET /support/faq` (público), `POST /support/tickets`, `GET /support/tickets/me` (estudiante y conductor), `GET /support/tickets` (admin y Soporte), `GET /support/tickets/{id}`, `POST /support/tickets/{id}/messages`, `POST /support/tickets/{id}/close` (quien escribió y la central) |
+| Objetos perdidos | `POST /support/lost-items`, `GET /support/lost-items/me`, `POST /support/lost-items/{id}/cancel` (estudiante), `POST /support/found-items` (conductor, admin y Soporte), `GET /support/lost-items`, `GET /support/found-items`, `GET /support/lost-items/{id}/candidates`, `POST /support/lost-items/{id}/match`, `POST .../returned`, `POST .../close` (admin y Soporte) |
 | Plantillas de avisos | `GET /notifications/templates`, `GET /notifications/templates/{tipo}`, `POST /notifications/templates/{tipo}/preview` (admin y Soporte), `PUT /notifications/templates/{tipo}`, `POST .../test`, `POST .../publish`, `POST .../unpublish` (admin) |
 | Roles y accesos | `GET /security/roles` (admin y Soporte), `GET /security/access-log` (admin) |
 | Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/me/password`, `POST /auth/password/forgot`, `POST /auth/password/reset` |

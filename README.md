@@ -27,7 +27,7 @@ Plataforma de movilidad segura para la comunidad de la Universidad Central del E
 | `monitoring` | Alertas automáticas de la flota (velocidad, GPS sin señal, batería baja). |
 | `ratings` | Calificaciones de los viajes y de los conductores. |
 | `conduct` | Reportes de pasajeros, suspensiones y apelaciones. |
-| `support` | Ayuda y soporte: conversaciones con la central y preguntas frecuentes. |
+| `support` | Ayuda y soporte: conversaciones con la central, preguntas frecuentes y objetos perdidos. |
 | `reports` | Panel del administrador, reportes descargables y resumen del día del conductor. |
 
 Cada contexto sigue la misma estructura en capas:
