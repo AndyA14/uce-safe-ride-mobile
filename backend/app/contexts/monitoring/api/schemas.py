@@ -13,6 +13,7 @@ _TITLES = {
     AlertKind.SPEEDING: ("exceso de velocidad", "km/h"),
     AlertKind.GPS_LOST: ("GPS sin señal", "min sin posición"),
     AlertKind.LOW_BATTERY: ("GPS con batería baja", "% de batería"),
+    AlertKind.RISK_ZONE: ("en zona de riesgo", "nivel (1 bajo, 2 medio, 3 alto)"),
 }
 
 
@@ -45,6 +46,8 @@ class AlertOut(BaseModel):
     resolved_automatically: bool
     resolved_by: UUID | None
     resolution_note: str | None
+    # Zona de riesgo (solo en las alertas RISK_ZONE).
+    zone_id: UUID | None = None
 
     @classmethod
     def from_domain(cls, a: VehicleAlert, plates: dict[UUID, str]) -> "AlertOut":
@@ -67,4 +70,5 @@ class AlertOut(BaseModel):
             resolved_automatically=a.resolved_automatically,
             resolved_by=a.resolved_by,
             resolution_note=a.resolution_note,
+            zone_id=a.zone_id,
         )

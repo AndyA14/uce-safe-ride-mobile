@@ -18,6 +18,7 @@ from app.contexts.identity.infrastructure.account_status import is_account_activ
 from app.contexts.identity.infrastructure.mailer import LogPasswordResetMailer, SmtpPasswordResetMailer
 from app.contexts.identity.infrastructure.repository import SqlAlchemyRefreshTokenRepository, SqlAlchemyUserRepository
 from app.contexts.inspections.api.router import router as inspections_router
+from app.contexts.monitoring.api.risk_zones_router import router as risk_zones_router
 from app.contexts.monitoring.api.router import router as monitoring_router
 from app.contexts.notifications.api.router import router as notifications_router
 from app.contexts.notifications.api.templates_router import router as templates_router
@@ -92,6 +93,8 @@ ROUTERS = (
     lost_and_found_router,
     # Horarios semanales y suscripciones.
     schedules_router,
+    # Zonas de riesgo del mapa.
+    risk_zones_router,
     security_router,
 )
 

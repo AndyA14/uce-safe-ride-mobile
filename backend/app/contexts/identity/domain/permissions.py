@@ -42,6 +42,7 @@ ROLE_PERMISSIONS: dict[Role, tuple[tuple[str, str], ...]] = {
         ("reports.driver_day", "Ver el resumen de su jornada"),
         ("notifications.read", "Ver su bandeja de avisos"),
         ("support.write", "Escribir a la central y registrar objetos encontrados"),
+        ("risk_zones.read", "Ver las zonas de riesgo en el mapa"),
     ),
     Role.SUPPORT: (
         ("dashboard.read", "Ver el panel y los reportes"),
@@ -49,6 +50,7 @@ ROLE_PERMISSIONS: dict[Role, tuple[tuple[str, str], ...]] = {
         ("fleet.read", "Ver buses, conductores y dispositivos"),
         ("trips.read", "Ver viajes y posiciones"),
         ("monitoring.read", "Ver alertas de la flota y chequeos"),
+        ("risk_zones.read", "Ver las zonas de riesgo en el mapa"),
         ("safety.read", "Ver incidencias"),
         ("conduct.read", "Ver reportes de pasajeros y apelaciones"),
         ("reports.export", "Descargar reportes en CSV y PDF"),
@@ -66,6 +68,7 @@ ROLE_PERMISSIONS[Role.ADMIN] = ROLE_PERMISSIONS[Role.SUPPORT] + (
     ("trips.manage", "Programar y cancelar viajes"),
     ("schedules.manage", "Crear y desactivar horarios semanales"),
     ("monitoring.resolve", "Cerrar alertas de la flota"),
+    ("risk_zones.manage", "Dibujar, editar y desactivar zonas de riesgo"),
     ("safety.manage", "Atender y cerrar incidencias"),
     ("conduct.decide", "Advertir, suspender o descartar reportes"),
     ("conduct.appeals", "Resolver apelaciones"),
