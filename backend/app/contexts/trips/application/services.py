@@ -51,11 +51,7 @@ class TripService:
         departure: datetime,
         capacity: int | None = None,
     ) -> Trip:
-        self._routes.stops_of_operable_route(route_id)
-        self._fleet.ensure_driver_exists(driver_id)
-        vehicle_capacity = self._fleet.capacity_for_scheduling(vehicle_id)
-        if capacity is not None and capacity > vehicle_capacity:
-            raise InvalidValue(f"La capacidad no puede superar la del vehículo ({vehicle_capacity})")
+        vehicle_capacity = self.check_assignment(route_id, driver_id, vehicle_id, capacity)
         clashes = self._trips.open_trips_near(
             driver_id=driver_id,
             vehicle_id=vehicle_id,
@@ -73,6 +69,18 @@ class TripService:
         )
         self._save(trip)
         return trip
+
+    def check_assignment(self, route_id: UUID, driver_id: UUID, vehicle_id: UUID, capacity: int | None) -> int:
+        """Revisa que la ruta opere, el conductor exista y la capacidad quepa en el bus.
+
+        Devuelve la capacidad del vehículo. La usan también los horarios semanales al crearse.
+        """
+        self._routes.stops_of_operable_route(route_id)
+        self._fleet.ensure_driver_exists(driver_id)
+        vehicle_capacity = self._fleet.capacity_for_scheduling(vehicle_id)
+        if capacity is not None and capacity > vehicle_capacity:
+            raise InvalidValue(f"La capacidad no puede superar la del vehículo ({vehicle_capacity})")
+        return vehicle_capacity
 
     # ---------- Estudiante ----------
     def reserve(self, student_id: UUID, trip_id: UUID, stop_id: UUID | None) -> Reservation:

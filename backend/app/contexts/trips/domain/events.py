@@ -92,3 +92,13 @@ class DriverAnnounced(DomainEvent):
     reason: str | None = None
     # Estudiantes con reserva activa (esperando o a bordo) en el momento del aviso.
     passengers: tuple[UUID, ...] = field(default_factory=tuple)
+
+
+@dataclass(frozen=True, kw_only=True)
+class SubscriptionReservationFailed(DomainEvent):
+    """No se pudo reservar solo el asiento de un suscrito (bus lleno, suspensión, otra reserva)."""
+
+    student_id: UUID
+    schedule_id: UUID
+    trip_id: UUID
+    reason: str
