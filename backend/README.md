@@ -127,7 +127,7 @@ Reglas que sigue el código:
 | `notifications` | `Notification`, `PushDevice`, `MessageTemplate` | Bandeja de avisos (viaje asignado, reserva confirmada, bus en camino, bus por llegar, salida de la ruta favorita, avisos del conductor, viaje cancelado, viaje perdido, incidencias) y notificaciones push a los teléfonos con Expo. |
 | `safety` | `Incident`, `TrustedContact`, `TripShare` | Incidencias del viaje (tráfico, falla mecánica, pasajero, accidente, clima) y alertas SOS que atiende la central de transporte. Centro de seguridad: contactos de confianza y enlace para compartir el viaje en vivo. |
 | `inspections` | `PreTripCheck` | Chequeo previo del bus antes de cada viaje: sensores revisados solos y revisión visual del conductor. Sin un chequeo aprobado el viaje no inicia. |
-| `monitoring` | `VehicleAlert` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal y batería baja, que se cierran solas al normalizarse. |
+| `monitoring` | `VehicleAlert`, `RiskZone` | Alertas automáticas de la flota: exceso de velocidad, GPS sin señal, batería baja y bus en zona de riesgo, que se cierran solas al normalizarse. |
 | `ratings` | `TripRating` | Calificación de cada viaje (estrellas, destacados y comentario) y nota de los conductores. |
 | `conduct` | `PassengerReport`, `Suspension`, `Appeal` | Reportes de pasajeros que hacen los conductores, revisión de Seguridad UCE (advertir, suspender o descartar), bloqueo de reservas durante la suspensión y apelaciones. |
 | `support` | `SupportTicket`, `LostItemReport`, `FoundItem` | Ayuda y soporte: conversaciones de estudiantes y conductores con la central, respuestas del personal (administradores y Soporte), preguntas frecuentes con búsqueda y objetos perdidos. |
@@ -220,6 +220,17 @@ Pantalla del prototipo que cubre: *Ayuda y soporte* (preguntas frecuentes y "Esc
 - **Sin leer:** al abrir una conversación (`GET /support/tickets/{id}`) se marcan como leídos los mensajes del otro lado. Las listas devuelven `unread` para quien consulta.
 - **Cerrar:** la central o quien escribió la cierran con `POST .../close`; si la cierra la central, quien escribió recibe un aviso. Cerrada ya no recibe mensajes (`409`): se abre otra.
 - **Avisos:** cada consulta nueva llega a los administradores (`SUPPORT_TICKET_OPENED`); cada respuesta y cada cierre, a quien escribió (`SUPPORT_REPLY`, `SUPPORT_CLOSED`).
+
+## Zonas de riesgo
+
+- **Zonas:** la central dibuja en el mapa un círculo con `POST /risk-zones`: nombre, centro, radio (50 a 5000 m), nivel (`LOW`, `MEDIUM`, `HIGH`) y descripción ("asaltos frecuentes en la noche").
+  - Se editan con `PATCH /risk-zones/{id}` y se activan o desactivan con `PUT /risk-zones/{id}/status`.
+  - Las ven el administrador, Soporte y los conductores (para su mapa). Los estudiantes no.
+- **Alerta automática `RISK_ZONE`:** con cada posición de un bus en viaje se revisa si está dentro de una zona activa.
+  - Al entrar se abre la alerta y la central recibe "Bus en zona de riesgo" con el nombre y el nivel.
+  - Hay una sola alerta abierta por bus. Si pasa por zonas que se superponen, la alerta queda con la de mayor nivel (`value` = 1 bajo, 2 medio, 3 alto; `zone_id` dice cuál).
+  - Se cierra sola cuando el bus se aleja **50 m más allá del borde**, para que no se abra y cierre sin parar en el límite. También la puede cerrar la central como cualquier alerta.
+- **Migración 0021:** tabla `monitoring_risk_zones` y columna `zone_id` en `monitoring_vehicle_alerts`.
 
 ## Paradas cercanas y "Para ti"
 
@@ -508,6 +519,7 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 | Avisos | `GET /notifications/me`, `POST /notifications/me/read-all`, `POST /notifications/{id}/read`, `POST/GET /notifications/me/devices`, `DELETE /notifications/me/devices/{id}` |
 | Calificaciones | `POST /ratings/trips/{id}`, `GET /ratings/trips/{id}/me`, `GET /ratings/drivers/me` (conductor), `GET /ratings/drivers/{driver_id}` |
 | Chequeo previo | `GET /inspections/trips/{trip_id}`, `POST /inspections/trips/{trip_id}` (conductor), `GET /inspections` (admin) |
+| Zonas de riesgo | `GET /risk-zones`, `GET /risk-zones/{id}` (admin, soporte, conductor), `POST /risk-zones`, `PATCH /risk-zones/{id}`, `PUT /risk-zones/{id}/status` (admin) |
 | Alertas de la flota (admin) | `GET /monitoring/alerts`, `GET /monitoring/alerts/{id}`, `POST /monitoring/alerts/{id}/resolve` |
 | Centro de seguridad (estudiante) | `GET /safety/center`, `GET/POST /safety/contacts`, `PATCH/DELETE /safety/contacts/{id}`, `POST/DELETE /safety/trips/{trip_id}/share`, `GET /safety/shared/{token}` (público) |
 | Conducta | `GET /conduct/trips/{trip_id}/passengers/{student_id}`, `POST /conduct/trips/{trip_id}/reports` (conductor), `GET /conduct/overview`, `GET /conduct/reports`, `POST /conduct/reports/{id}/warn`, `/suspend`, `/dismiss`, `GET /conduct/appeals`, `POST /conduct/appeals/{id}/resolve` (admin), `GET /conduct/me`, `POST /conduct/me/appeal` (estudiante) |

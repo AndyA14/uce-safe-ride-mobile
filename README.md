@@ -24,7 +24,7 @@ Plataforma de movilidad segura para la comunidad de la Universidad Central del E
 | `notifications` | Bandeja de avisos a los usuarios y notificaciones push con Expo. |
 | `safety` | Incidencias del viaje, alertas SOS y centro de seguridad (contactos de confianza y viaje compartido). |
 | `inspections` | Chequeo previo del bus antes de cada viaje. |
-| `monitoring` | Alertas automáticas de la flota (velocidad, GPS sin señal, batería baja). |
+| `monitoring` | Alertas automáticas de la flota (velocidad, GPS sin señal, batería baja) y zonas de riesgo. |
 | `ratings` | Calificaciones de los viajes y de los conductores. |
 | `conduct` | Reportes de pasajeros, suspensiones y apelaciones. |
 | `support` | Ayuda y soporte: conversaciones con la central, preguntas frecuentes y objetos perdidos. |

@@ -132,7 +132,8 @@ Ahí `detail` es una lista y viene en inglés: conviene validar los formularios 
 9. **Terminar:** `POST /trips/{id}/complete`.
 10. **Resumen del día:** `GET /drivers/me/summary`.
 11. **Ayuda:** igual que el estudiante, `POST /support/tickets` para escribir a la central.
-12. **Objeto olvidado en el bus:** `POST /support/found-items` con `category`, `description` y, si lo sabe, `trip_id`.
+12. **Zonas de riesgo:** `GET /risk-zones` devuelve los círculos activos (centro, radio, nivel y descripción) para pintarlos en el mapa del conductor.
+13. **Objeto olvidado en el bus:** `POST /support/found-items` con `category`, `description` y, si lo sabe, `trip_id`.
 
 ## 5. Canal en vivo (WebSocket)
 
