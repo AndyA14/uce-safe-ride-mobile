@@ -16,4 +16,6 @@ RUN useradd --create-home api && chown -R api /app
 USER api
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Render y Railway indican en PORT el puerto donde escuchar; sin PORT (Docker local, Fly.io) es 8000.
+# "exec" deja a uvicorn como proceso principal para que reciba la señal de apagado.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

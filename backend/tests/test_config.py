@@ -37,3 +37,21 @@ def test_production_accepts_strong_or_missing_admin_password() -> None:
 
 def test_development_keeps_working_with_any_password() -> None:
     create_app(production_settings(environment="development", bootstrap_admin_password="CambiaEstaClave123"))
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        "postgres://user:pass@host:5432/db",
+        "postgresql://user:pass@host:5432/db",
+        "postgresql+psycopg://user:pass@host:5432/db",
+    ],
+)
+def test_database_url_from_cloud_services_uses_psycopg(given: str) -> None:
+    """Render, Railway y Fly.io entregan "postgres://" o "postgresql://"; se usa psycopg 3."""
+    settings = Settings(database_url=given, _env_file=None)
+    assert settings.database_url == "postgresql+psycopg://user:pass@host:5432/db"
+
+
+def test_sqlite_database_url_is_not_changed() -> None:
+    assert Settings(database_url="sqlite:///./safe_ride.db", _env_file=None).database_url == "sqlite:///./safe_ride.db"
