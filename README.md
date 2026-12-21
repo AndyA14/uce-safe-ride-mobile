@@ -60,9 +60,9 @@ Lo que está en revisión, lo que sigue y lo que hay que decidir como equipo est
 
 ## Flujo de ramas
 
-- `main`: rama estable, protegida; solo se actualiza mediante pull request.
-- `develop`: integración continua del trabajo.
-- `feature/<nombre>`: nuevas funcionalidades, se abren PR hacia `develop`.
+- `main`: única rama de integración, protegida. Solo se actualiza mediante pull request con la aprobación de un revisor de [`CODEOWNERS`](.github/CODEOWNERS).
+- `feature/USR-<n>-<nombre>`: una rama por tarea de Jira, con PR hacia `main`. Los commits y el PR llevan la clave de la tarea (por ejemplo `USR-53`).
+- La rama `develop` quedó de la estructura inicial y ya no se usa.
 
 ## Equipo
 
