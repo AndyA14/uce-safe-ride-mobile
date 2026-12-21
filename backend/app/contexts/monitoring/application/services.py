@@ -15,7 +15,8 @@ from app.contexts.monitoring.domain.model import (
     silent_minutes,
     speed_back_to_normal,
 )
-from app.contexts.monitoring.domain.repository import AlertFilter, VehicleAlertRepository
+from app.contexts.monitoring.domain.repository import AlertFilter, RiskZoneRepository, VehicleAlertRepository
+from app.contexts.monitoring.domain.risk_zones import worst_zone_at
 from app.shared.application.unit_of_work import UnitOfWork
 from app.shared.domain.errors import ConcurrentWriteConflict, NotFound
 from app.shared.domain.geo import GeoPoint
@@ -38,9 +39,13 @@ class PositionReading:
 class AlertDetector:
     """Revisa cada posición que llega y abre, actualiza o cierra las alertas del bus."""
 
-    def __init__(self, alerts: VehicleAlertRepository, uow: UnitOfWork) -> None:
+    def __init__(
+        self, alerts: VehicleAlertRepository, uow: UnitOfWork, zones: RiskZoneRepository | None = None
+    ) -> None:
         self._alerts = alerts
         self._uow = uow
+        # Zonas de riesgo (sin repositorio no se revisan).
+        self._zones = zones
 
     def check(self, reading: PositionReading, now: datetime | None = None) -> None:
         now = now or utc_now()
@@ -66,8 +71,40 @@ class AlertDetector:
             battery.resolve_automatically(now)
             changed.append(battery)
 
+        if self._zones is not None and reading.trip_id is not None:
+            if zone_alert := self._check_zones(open_alerts.get(AlertKind.RISK_ZONE), reading, now):
+                changed.append(zone_alert)
+
         if changed:
             _persist(self._alerts, self._uow, changed)
+
+    def _check_zones(
+        self, current: VehicleAlert | None, reading: PositionReading, now: datetime
+    ) -> VehicleAlert | None:
+        """Abre, actualiza o cierra la alerta de zona de riesgo del bus. Devuelve la que cambió."""
+        zones = self._zones.active()
+        zone = worst_zone_at(zones, reading.location)
+        if zone is not None:
+            if current is not None:
+                current.enter_zone(zone.id, zone.level.rank, reading.location, now)
+                return current
+            return VehicleAlert.raise_new(
+                vehicle_id=reading.vehicle_id,
+                trip_id=reading.trip_id,
+                kind=AlertKind.RISK_ZONE,
+                value=zone.level.rank,
+                location=reading.location,
+                now=now,
+                zone_id=zone.id,
+                zone_name=zone.name,
+            )
+        if current is None:
+            return None
+        # Fuera de toda zona: se cierra solo si ya se alejó del borde de las zonas activas.
+        if all(z.has_left(reading.location) for z in zones):
+            current.resolve_automatically(now)
+            return current
+        return None
 
     @staticmethod
     def _raise_or_observe(

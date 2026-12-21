@@ -43,6 +43,8 @@ class AlertKind(StrEnum):
     GPS_LOST = "GPS_LOST"
     # "Bus 9 · GPS con batería baja".
     LOW_BATTERY = "LOW_BATTERY"
+    # "Bus 4 · en zona de riesgo" (ver risk_zones.py).
+    RISK_ZONE = "RISK_ZONE"
 
 
 class AlertStatus(StrEnum):
@@ -58,6 +60,8 @@ _WORST = {
     AlertKind.SPEEDING: max,
     AlertKind.GPS_LOST: lambda _old, new: new,
     AlertKind.LOW_BATTERY: min,
+    # Nivel de la zona (1 a 3): el más alto por el que pasó.
+    AlertKind.RISK_ZONE: max,
 }
 
 
@@ -81,6 +85,8 @@ class VehicleAlert(AggregateRoot):
     # Administrador que la cerró; None con la alerta resuelta significa que se cerró sola.
     resolved_by: UUID | None = None
     resolution_note: str | None = None
+    # Zona de riesgo de la alerta RISK_ZONE (la de mayor nivel por la que pasó el bus).
+    zone_id: UUID | None = None
 
     @classmethod
     def raise_new(
@@ -92,6 +98,8 @@ class VehicleAlert(AggregateRoot):
         value: float,
         location: GeoPoint | None = None,
         now: datetime | None = None,
+        zone_id: UUID | None = None,
+        zone_name: str | None = None,
     ) -> "VehicleAlert":
         """Abre una alerta y avisa a la central (evento VehicleAlertRaised)."""
         now = now or utc_now()
@@ -103,9 +111,17 @@ class VehicleAlert(AggregateRoot):
             location=location,
             opened_at=now,
             updated_at=now,
+            zone_id=zone_id,
         )
         alert.record(
-            VehicleAlertRaised(alert_id=alert.id, vehicle_id=vehicle_id, trip_id=trip_id, kind=kind.value, value=value)
+            VehicleAlertRaised(
+                alert_id=alert.id,
+                vehicle_id=vehicle_id,
+                trip_id=trip_id,
+                kind=kind.value,
+                value=value,
+                zone_name=zone_name,
+            )
         )
         return alert
 
@@ -125,6 +141,12 @@ class VehicleAlert(AggregateRoot):
         self.value = _WORST[self.kind](self.value, value)
         self.location = location or self.location
         self.updated_at = now or utc_now()
+
+    def enter_zone(self, zone_id: UUID, level_rank: int, location: GeoPoint, now: datetime | None = None) -> None:
+        """El bus sigue en zona de riesgo: si esta es de mayor nivel, la alerta pasa a ser de ella."""
+        if self.is_open and level_rank > self.value:
+            self.zone_id = zone_id
+        self.observe(level_rank, location, now)
 
     def resolve_automatically(self, now: datetime | None = None) -> None:
         """El dato volvió a la normalidad: la alerta se cierra sola."""

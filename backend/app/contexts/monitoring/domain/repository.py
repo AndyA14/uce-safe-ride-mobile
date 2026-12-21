@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.contexts.monitoring.domain.model import AlertKind, AlertStatus, VehicleAlert
+from app.contexts.monitoring.domain.risk_zones import RiskZone
 
 
 @dataclass(frozen=True)
@@ -40,3 +41,23 @@ class VehicleAlertRepository(ABC):
     @abstractmethod
     def find(self, criteria: AlertFilter) -> list[VehicleAlert]:
         """Lista alertas de la más reciente a la más antigua."""
+
+
+class RiskZoneRepository(ABC):
+    """Guarda y consulta las zonas de riesgo."""
+
+    @abstractmethod
+    def save(self, zone: RiskZone) -> None:
+        """Crea o actualiza la zona."""
+
+    @abstractmethod
+    def get(self, zone_id: UUID) -> RiskZone | None:
+        """Busca una zona por id."""
+
+    @abstractmethod
+    def zones(self, include_inactive: bool = False) -> list[RiskZone]:
+        """Zonas ordenadas por nombre."""
+
+    def active(self) -> list[RiskZone]:
+        """Zonas activas (las que se revisan con cada posición)."""
+        return self.zones(include_inactive=False)

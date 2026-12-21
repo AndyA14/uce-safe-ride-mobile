@@ -316,7 +316,13 @@ class NotificationService:
         self._send(self._admin_ids(), NotificationKind.SAFETY_ALERT, title, body, _incident_data(incident_id, trip_id))
 
     def notify_vehicle_alert(
-        self, alert_id: UUID, vehicle_id: UUID, trip_id: UUID | None, kind: str, value: float
+        self,
+        alert_id: UUID,
+        vehicle_id: UUID,
+        trip_id: UUID | None,
+        kind: str,
+        value: float,
+        zone_name: str | None = None,
     ) -> None:
         """Avisa a la central que se abrió una alerta automática de un bus."""
         texts = {
@@ -324,6 +330,11 @@ class NotificationService:
             "GPS_LOST": ("GPS sin señal", f"Un bus en viaje no envía su posición hace {value:.0f} min."),
             "LOW_BATTERY": ("GPS con batería baja", f"Al equipo GPS de un bus le queda {value:.0f} % de batería."),
         }
+        if kind == "RISK_ZONE":
+            # El valor es el nivel de la zona: 1 bajo, 2 medio, 3 alto.
+            level = {1: "bajo", 2: "medio", 3: "alto"}.get(round(value), "desconocido")
+            place = f"«{zone_name}»" if zone_name else "una zona de riesgo"
+            texts[kind] = ("Bus en zona de riesgo", f"Un bus en viaje entró en {place} (riesgo {level}).")
         if kind not in texts:
             return
         title, body = texts[kind]

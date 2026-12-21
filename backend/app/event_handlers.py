@@ -19,7 +19,10 @@ from app.contexts.conduct.domain.events import (
 from app.contexts.inspections.domain.events import PreTripCheckFailed
 from app.contexts.monitoring.application.services import AlertDetector, PositionReading
 from app.contexts.monitoring.domain.events import VehicleAlertRaised
-from app.contexts.monitoring.infrastructure.repository import SqlAlchemyVehicleAlertRepository
+from app.contexts.monitoring.infrastructure.repository import (
+    SqlAlchemyRiskZoneRepository,
+    SqlAlchemyVehicleAlertRepository,
+)
 from app.contexts.notifications.application.ports import PushGateway
 from app.contexts.notifications.application.services import NotificationService
 from app.contexts.notifications.infrastructure.adapters import (
@@ -264,7 +267,7 @@ def register_event_handlers(
     def on_position_alerts(event: PositionRecorded) -> None:
         """Con cada posición revisa la velocidad, la batería y si el GPS volvió."""
         with scope() as (session, uow):
-            AlertDetector(SqlAlchemyVehicleAlertRepository(session), uow).check(
+            AlertDetector(SqlAlchemyVehicleAlertRepository(session), uow, SqlAlchemyRiskZoneRepository(session)).check(
                 PositionReading(
                     vehicle_id=event.vehicle_id,
                     trip_id=event.trip_id,
@@ -306,7 +309,7 @@ def register_event_handlers(
     bus.subscribe(
         VehicleAlertRaised,
         lambda e: with_notifications(
-            lambda s: s.notify_vehicle_alert(e.alert_id, e.vehicle_id, e.trip_id, e.kind, e.value)
+            lambda s: s.notify_vehicle_alert(e.alert_id, e.vehicle_id, e.trip_id, e.kind, e.value, e.zone_name)
         ),
     )
     # El aviso de llegada se guarda en la bandeja del estudiante y se envía por push.
