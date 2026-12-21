@@ -36,6 +36,9 @@ class SqlAlchemySupportTicketRepository(SupportTicketRepository):
         record = SupportTicketRecord(id=ticket.id)
         self._fill(record, ticket)
         self._session.add(record)
+        # La conversación se escribe antes que sus mensajes: PostgreSQL revisa la llave foránea
+        # y SQLAlchemy no sabe el orden porque los modelos no declaran la relación.
+        self._session.flush()
         self._add_new_messages(ticket, stored=set())
 
     def save(self, ticket: SupportTicket) -> None:
