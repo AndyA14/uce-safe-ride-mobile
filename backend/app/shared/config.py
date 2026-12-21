@@ -1,6 +1,13 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Prefijos con que los servicios en la nube (Render, Railway, Fly.io, Heroku) entregan la
+# URL de PostgreSQL. SQLAlchemy no acepta "postgres://" y, con "postgresql://", buscaría
+# psycopg2, que el proyecto no instala: se cambian por el driver psycopg 3.
+_POSTGRES_PREFIXES = ("postgres://", "postgresql://")
+_PSYCOPG_PREFIX = "postgresql+psycopg://"
 
 
 class Settings(BaseSettings):
@@ -62,6 +69,14 @@ class Settings(BaseSettings):
     cors_origins: str = "*"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_psycopg_driver(cls, url: str) -> str:
+        for prefix in _POSTGRES_PREFIXES:
+            if url.startswith(prefix):
+                return _PSYCOPG_PREFIX + url.removeprefix(prefix)
+        return url
 
     @property
     def cors_origin_list(self) -> list[str]:
