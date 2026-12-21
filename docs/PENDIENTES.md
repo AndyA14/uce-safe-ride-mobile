@@ -21,6 +21,7 @@ este archivo resume y conecta lo que está repartido entre Jira, los PRs y las c
 | [#45](https://github.com/AndyA14/uce-safe-ride-mobile/pull/45) | Horarios semanales y suscripciones con reserva automática | @AndyA14 | Esperando revisión; depende de #44 (se fusiona después) |
 | [#46](https://github.com/AndyA14/uce-safe-ride-mobile/pull/46) | Paradas cercanas y sección "Para ti" | @AndyA14 | Esperando revisión; depende de #45 (se fusiona después) |
 | [#47](https://github.com/AndyA14/uce-safe-ride-mobile/pull/47) | Zonas de riesgo y alerta automática al entrar en una | @AndyA14 | Esperando revisión; depende de #46 (se fusiona después) |
+| (este PR) | Recibos de las notificaciones push de Expo | @AndyA14 | Esperando revisión; depende de #47 (se fusiona después) |
 
 ## Próximos pasos
 
@@ -31,7 +32,6 @@ este archivo resume y conecta lo que está repartido entre Jira, los PRs y las c
 | Despliegue gratuito del backend con PostgreSQL | Que la app se pruebe desde el teléfono contra un servidor real | Bloqueado: ver decisión 1 |
 | Guía de la API para la app móvil (flujos por rol, errores `409`, ejemplo del WebSocket) | Que el equipo móvil consuma la API sin leer el código | *Sin tarea*. Conviene esperar a que se fusionen #34 y #36, que cambian la API |
 | Corregir el README raíz: dice que se trabaja en `develop` (todo va a `main` por PR) y lista 9 contextos, pero hoy hay más (`inspections`, `monitoring`, `ratings`, `reports`, entre otros) | Que quien llega al repo vea el flujo y la arquitectura reales | *Sin tarea* |
-| Recibos de las notificaciones push de Expo (saber si llegaron y limpiar tokens inválidos) | Continuación de USR-24 | *Sin tarea*. Coordinar con @AndyA14, que hizo el envío push |
 | Correr toda la suite de pruebas contra PostgreSQL en CI (hoy solo las migraciones; el resto usa SQLite) | Detectar diferencias entre SQLite y PostgreSQL | USR-26 (@AndyA14) |
 
 ### App móvil (`mobile/`)

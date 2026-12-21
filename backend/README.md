@@ -172,6 +172,12 @@ Cada aviso que se guarda en la bandeja se envía también como notificación pus
 2. Al cerrar sesión, la app llama a `DELETE /notifications/me/devices/{id}`. Si otra persona inicia sesión en el mismo teléfono, el token pasa a su cuenta.
 3. Cuando se crea un aviso, el servidor envía la notificación en un hilo aparte, para no retrasar la respuesta. La notificación lleva en `data` el `trip_id` y el tipo de aviso (`kind`), para que la app abra la pantalla del viaje al tocarla.
 4. Si Expo responde que el teléfono ya no está registrado (`DeviceNotRegistered`, la app se desinstaló), el token se borra.
+5. **Recibos:** que Expo acepte la notificación no significa que llegó. Por eso se guarda el *ticket* de cada notificación aceptada (tabla `notifications_push_tickets`, migración 0022). Cada 15 minutos (`PUSH_RECEIPT_CHECK_INTERVAL_SECONDS`) se piden a Expo los recibos (`/push/getReceipts`) de los tickets con más de 15 minutos, como recomienda Expo:
+   - `ok`: llegó y el ticket se borra.
+   - `DeviceNotRegistered`: se borra el token de ese teléfono.
+   - Otro error (`MessageTooBig`, `MessageRateExceeded`…): queda en el log.
+   - Sin recibo: se vuelve a preguntar. A las 24 horas el ticket vence, porque Expo ya no guarda el recibo.
+   - Si Expo no responde, no se toca ningún ticket.
 
 Se activa con `PUSH_NOTIFICATIONS_ENABLED=true`. `EXPO_ACCESS_TOKEN` solo hace falta si en expo.dev se activa "Enhanced push security". Las pruebas no salen a internet: usan un servidor de Expo simulado.
 
@@ -541,7 +547,6 @@ El modelo ya distingue tipos de dispositivo (GPS, cámara, sensor de velocidad) 
 
 - **Pagos**: fuera de este alcance hasta definirlo con el profesor; el contexto `trips` no guarda tarifas.
 - **Notificaciones push en la app móvil**: el backend ya guarda los tokens y envía; falta que la app pida el permiso y registre su token.
-- **Recibos de Expo**: hoy solo se revisa la respuesta inmediata de Expo. Para saber si Apple o Google entregaron la notificación se consultan los recibos (`/push/getReceipts`) unos minutos después.
 - **Varias réplicas de la API**: el canal en vivo funciona en un solo proceso; para escalar se cambia por Redis Pub/Sub o MQTT con la misma interfaz.
 - **Revocación inmediata del token de acceso**: el token de acceso no tiene estado, pero cada petición revisa que la cuenta siga activa. Un cambio de contraseña corta las renovaciones al instante, aunque el token de acceso que ya se había entregado sirve hasta que vence (como máximo 15 minutos).
 - **Datos de cámaras y sensores de puerta**: los tipos de dispositivo ya existen, falta la ingesta de esos datos. Con ella se agregan las alertas "puerta abierta en marcha" y "cámara desconectada" de *Admin/Alertas*. La velocidad y la batería ya llegan con la posición GPS.
