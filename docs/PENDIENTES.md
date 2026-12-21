@@ -21,7 +21,7 @@ este archivo resume y conecta lo que está repartido entre Jira, los PRs y las c
 | [#45](https://github.com/AndyA14/uce-safe-ride-mobile/pull/45) | Horarios semanales y suscripciones con reserva automática | @AndyA14 | Esperando revisión; depende de #44 (se fusiona después) |
 | [#46](https://github.com/AndyA14/uce-safe-ride-mobile/pull/46) | Paradas cercanas y sección "Para ti" | @AndyA14 | Esperando revisión; depende de #45 (se fusiona después) |
 | [#47](https://github.com/AndyA14/uce-safe-ride-mobile/pull/47) | Zonas de riesgo y alerta automática al entrar en una | @AndyA14 | Esperando revisión; depende de #46 (se fusiona después) |
-| (este PR) | Recibos de las notificaciones push de Expo | @AndyA14 | Esperando revisión; depende de #47 (se fusiona después) |
+| [#48](https://github.com/AndyA14/uce-safe-ride-mobile/pull/48) | Recibos de las notificaciones push de Expo | @AndyA14 | Esperando revisión; depende de #47 (se fusiona después) |
 
 ## Próximos pasos
 
