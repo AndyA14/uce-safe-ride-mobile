@@ -22,6 +22,7 @@ ROLE_PERMISSIONS: dict[Role, tuple[tuple[str, str], ...]] = {
         ("safety.contacts", "Gestionar contactos de confianza"),
         ("safety.share", "Compartir su viaje en vivo"),
         ("conduct.appeal", "Ver su suspensión y apelarla"),
+        ("support.write", "Escribir a la central"),
     ),
     Role.DRIVER: (
         ("routes.read", "Ver rutas y paradas"),
@@ -39,6 +40,7 @@ ROLE_PERMISSIONS: dict[Role, tuple[tuple[str, str], ...]] = {
         ("ratings.read", "Ver su nota y comentarios"),
         ("reports.driver_day", "Ver el resumen de su jornada"),
         ("notifications.read", "Ver su bandeja de avisos"),
+        ("support.write", "Escribir a la central"),
     ),
     Role.SUPPORT: (
         ("dashboard.read", "Ver el panel y los reportes"),
@@ -50,6 +52,7 @@ ROLE_PERMISSIONS: dict[Role, tuple[tuple[str, str], ...]] = {
         ("conduct.read", "Ver reportes de pasajeros y apelaciones"),
         ("reports.export", "Descargar reportes en CSV y PDF"),
         ("templates.read", "Ver las plantillas de avisos"),
+        ("support.reply", "Responder y cerrar consultas de soporte"),
     ),
 }
 

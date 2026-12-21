@@ -21,12 +21,22 @@ class SqlAlchemySupportTicketRepository(SupportTicketRepository):
         self._session = session
 
     def add(self, ticket: SupportTicket) -> None:
-        self._session.add(SupportTicketRecord(id=ticket.id))
-        self._session.flush()
-        self.save(ticket)
+        record = SupportTicketRecord(id=ticket.id)
+        self._fill(record, ticket)
+        self._session.add(record)
+        self._add_new_messages(ticket, stored=set())
 
     def save(self, ticket: SupportTicket) -> None:
         record = self._session.get(SupportTicketRecord, ticket.id)
+        self._fill(record, ticket)
+        stored = set(
+            self._session.scalars(select(SupportMessageRecord.id).where(SupportMessageRecord.ticket_id == ticket.id))
+        )
+        self._add_new_messages(ticket, stored)
+
+    @staticmethod
+    def _fill(record: SupportTicketRecord, ticket: SupportTicket) -> None:
+        """Copia los datos de la conversación a la fila."""
         record.requester_id = ticket.requester_id
         record.category = ticket.category.value
         record.subject = ticket.subject
@@ -38,10 +48,9 @@ class SqlAlchemySupportTicketRepository(SupportTicketRepository):
         record.staff_read_at = ticket.staff_read_at
         record.closed_at = ticket.closed_at
         record.closed_by = ticket.closed_by
-        # Los mensajes no se editan: solo se agregan los que faltan.
-        stored = set(
-            self._session.scalars(select(SupportMessageRecord.id).where(SupportMessageRecord.ticket_id == ticket.id))
-        )
+
+    def _add_new_messages(self, ticket: SupportTicket, stored: set[UUID]) -> None:
+        """Los mensajes no se editan: solo se agregan los que faltan."""
         for m in ticket.messages:
             if m.id not in stored:
                 self._session.add(
