@@ -7,6 +7,23 @@ from app.shared.application.unit_of_work import UnitOfWork
 from app.shared.domain.errors import BusinessRuleViolation, NotFound
 from app.shared.domain.geo import GeoPoint
 
+# Radio por defecto y máximo de "Paradas cercanas", en metros.
+DEFAULT_NEARBY_RADIUS_M = 800
+MAX_NEARBY_RADIUS_M = 3000
+# Paso promedio al caminar (unos 4,8 km/h), para estimar los minutos hasta la parada.
+WALKING_METERS_PER_MINUTE = 80
+
+
+@dataclass(frozen=True)
+class NearbyStop:
+    """Parada cerca de una ubicación, con las rutas activas que pasan por ella."""
+
+    stop: Stop
+    distance_m: int
+    walk_minutes: int
+    # (id, nombre) de cada ruta activa que para ahí.
+    routes: list[tuple[UUID, str]]
+
 
 @dataclass(frozen=True)
 class RouteDetail:
@@ -57,6 +74,36 @@ class TransitService:
 
     def list_stops(self, include_inactive: bool = False) -> list[Stop]:
         return self._stops.list(include_inactive)
+
+    def nearby_stops(
+        self, point: GeoPoint, radius_m: int = DEFAULT_NEARBY_RADIUS_M, limit: int = 10
+    ) -> list[NearbyStop]:
+        """Paradas activas dentro del radio, de la más cercana a la más lejana.
+
+        Solo se muestran las paradas por donde pasa al menos una ruta activa: una parada sin
+        rutas no le sirve al estudiante.
+        """
+        radius_m = max(50, min(radius_m, MAX_NEARBY_RADIUS_M))
+        routes_by_stop: dict[UUID, list[tuple[UUID, str]]] = {}
+        for route in self._routes.list(include_inactive=False):
+            for stop_id in route.stop_ids:
+                routes_by_stop.setdefault(stop_id, []).append((route.id, route.name))
+        found = []
+        for stop in self._stops.list(include_inactive=False):
+            routes = routes_by_stop.get(stop.id)
+            if not routes:
+                continue
+            distance = point.distance_to(stop.location)
+            if distance <= radius_m:
+                found.append(
+                    NearbyStop(
+                        stop=stop,
+                        distance_m=round(distance),
+                        walk_minutes=max(1, -(-round(distance) // WALKING_METERS_PER_MINUTE)),
+                        routes=sorted(routes, key=lambda r: r[1]),
+                    )
+                )
+        return sorted(found, key=lambda n: n.distance_m)[:limit]
 
     # ---- Rutas ----
     def create_route(

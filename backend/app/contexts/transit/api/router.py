@@ -1,18 +1,23 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 
 from app.contexts.transit.api.dependencies import TransitServiceDep
 from app.contexts.transit.api.schemas import (
+    NearbyStopOut,
     RouteIn,
     RouteOut,
+    RouteRefOut,
     RouteStatusIn,
     RouteUpdateIn,
     StopIn,
     StopOut,
     StopUpdateIn,
 )
+from app.contexts.transit.application.services import DEFAULT_NEARBY_RADIUS_M, MAX_NEARBY_RADIUS_M
 from app.shared.api.dependencies import AdminUser, CurrentUser
+from app.shared.domain.geo import GeoPoint
 
 stops_router = APIRouter(prefix="/stops", tags=["transit"])
 routes_router = APIRouter(prefix="/routes", tags=["transit"])
@@ -27,6 +32,27 @@ def list_stops(_: CurrentUser, service: TransitServiceDep, include_inactive: boo
 def create_stop(payload: StopIn, _: AdminUser, service: TransitServiceDep) -> StopOut:
     stop = service.create_stop(payload.name, payload.location.to_domain(), payload.reference)
     return StopOut.from_domain(stop)
+
+
+@stops_router.get("/nearby", response_model=list[NearbyStopOut])
+def nearby_stops(
+    _: CurrentUser,
+    service: TransitServiceDep,
+    lat: Annotated[float, Query(ge=-90, le=90)],
+    lng: Annotated[float, Query(ge=-180, le=180)],
+    radius_m: Annotated[int, Query(ge=50, le=MAX_NEARBY_RADIUS_M)] = DEFAULT_NEARBY_RADIUS_M,
+    limit: Annotated[int, Query(ge=1, le=30)] = 10,
+) -> list[NearbyStopOut]:
+    """Paradas cerca de la ubicación del teléfono, con minutos caminando y sus rutas."""
+    return [
+        NearbyStopOut(
+            stop=StopOut.from_domain(n.stop),
+            distance_m=n.distance_m,
+            walk_minutes=n.walk_minutes,
+            routes=[RouteRefOut(id=i, name=name) for i, name in n.routes],
+        )
+        for n in service.nearby_stops(GeoPoint(lat, lng), radius_m, limit)
+    ]
 
 
 @stops_router.get("/{stop_id}", response_model=StopOut)
