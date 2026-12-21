@@ -36,6 +36,7 @@ from app.contexts.safety.api.router import router as safety_router
 from app.contexts.safety.api.sharing_router import router as safety_sharing_router
 from app.contexts.safety.application.ports import ContactMessenger
 from app.contexts.safety.infrastructure.messenger import LogContactMessenger
+from app.contexts.support.api.lost_and_found_router import router as lost_and_found_router
 from app.contexts.support.api.router import router as support_router
 from app.contexts.tracking.api.router import router as tracking_router
 from app.contexts.tracking.infrastructure.live_hub import LiveTripHub
@@ -87,6 +88,7 @@ ROUTERS = (
     conduct_router,
     # Ayuda y soporte: conversaciones con la central y preguntas frecuentes.
     support_router,
+    lost_and_found_router,
     security_router,
 )
 
