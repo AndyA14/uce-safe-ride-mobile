@@ -25,10 +25,12 @@ jobs:
       - run: ruff format --check .
       - run: pytest -q
 
-  # Aplica las migraciones sobre un PostgreSQL real (las demás pruebas usan SQLite).
-  # Detecta diferencias entre motores: tipos, índices o claves foráneas que SQLite acepta
-  # pero PostgreSQL no.
+  # Corre todas las pruebas, migraciones incluidas, sobre un PostgreSQL real, el motor de
+  # producción (el job ``test`` usa SQLite). Detecta diferencias entre motores: tipos,
+  # índices, claves foráneas, zonas horarias o bloqueos que SQLite acepta o ignora.
+  # El id del job se mantiene para no romper reglas de protección que lo usen.
   migrations-postgres:
+    name: tests-postgres
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -50,7 +52,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # tests/test_migrations.py usa esta base en lugar de SQLite en memoria.
+      # Las pruebas usan esta base en lugar de SQLite en memoria (tests/conftest.py).
       TEST_DATABASE_URL: postgresql+psycopg://safe_ride:safe_ride@localhost:5432/safe_ride_test
     steps:
       - uses: actions/checkout@v4
@@ -60,4 +62,4 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements-dev.txt
-      - run: pytest -q tests/test_migrations.py
+      - run: pytest -q
