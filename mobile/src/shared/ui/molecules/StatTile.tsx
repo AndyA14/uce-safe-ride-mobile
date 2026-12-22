@@ -19,6 +19,9 @@ const TILE_GAP = 10;
 const TILE_BORDER_WIDTH = 1;
 const ICON_BUBBLE_SIZE = 36;
 const ICON_SIZE = 18;
+// Overline tiene interlineado 12 con letra 13: en Android recorta los trazos bajos ("j" de "Viajes").
+// Se agranda el área del texto con padding y se devuelve con margen negativo: no cambia el diseño.
+const OVERLINE_CLIP_FIX = 4;
 
 type ToneStyle = { icon: string; bubble: string };
 
@@ -69,7 +72,14 @@ export function StatTile({ tone, icon, value, label }: StatTileProps) {
         <Icon name={icon} size={ICON_SIZE} color={toneStyle.icon} />
       </View>
       <Text style={[typography.numericStat, { color: colors.text.primary }]}>{value}</Text>
-      <Text style={[typography.overline, { color: colors.text.muted }]}>{label}</Text>
+      <Text
+        style={[
+          typography.overline,
+          { color: colors.text.muted, paddingBottom: OVERLINE_CLIP_FIX, marginBottom: -OVERLINE_CLIP_FIX },
+        ]}
+      >
+        {label}
+      </Text>
     </View>
   );
 }
