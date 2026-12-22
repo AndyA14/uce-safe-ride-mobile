@@ -1,0 +1,3 @@
+// API pública de los átomos: lo demás se importa desde aquí.
+export { Icon } from './Icon';
+export type { IconName } from './Icon';
