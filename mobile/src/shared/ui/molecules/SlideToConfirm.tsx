@@ -1,5 +1,5 @@
 // Molécula SlideToConfirm del Figma: pista con perilla que se desliza para iniciar o finalizar un viaje.
-import { useRef } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Animated,
   PanResponder,
@@ -77,41 +77,36 @@ export function SlideToConfirm({ action, onConfirm, disabled = false }: SlideToC
   // Gesto: es lo único que el Figma no puede mostrar. Decisión mínima: la perilla se arrastra solo en
   // horizontal (PanResponder + Animated, sin librerías). Al soltar, si pasó CONFIRM_THRESHOLD del
   // recorrido se llama onConfirm y vuelve al inicio; si no, vuelve con un resorte. Sin otros efectos.
-  const translateX = useRef(new Animated.Value(0)).current;
-  const maxTravel = useRef(0);
-  // Refs para que el PanResponder (creado una sola vez) lea siempre los valores actuales.
-  const onConfirmRef = useRef(onConfirm);
-  const disabledRef = useRef(disabled);
-  onConfirmRef.current = onConfirm;
-  disabledRef.current = disabled;
+  const [translateX] = useState(() => new Animated.Value(0));
+  const [maxTravel, setMaxTravel] = useState(0);
 
-  const springBack = () => {
-    Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
-  };
+  const panResponder = useMemo(() => {
+    const springBack = () => {
+      Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
+    };
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => !disabledRef.current,
-      onMoveShouldSetPanResponder: () => !disabledRef.current,
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => !disabled,
+      onMoveShouldSetPanResponder: () => !disabled,
       onPanResponderMove: (_, gesture) => {
-        translateX.setValue(Math.min(Math.max(gesture.dx, 0), maxTravel.current));
+        translateX.setValue(Math.min(Math.max(gesture.dx, 0), maxTravel));
       },
       onPanResponderRelease: (_, gesture) => {
-        if (maxTravel.current > 0 && gesture.dx >= maxTravel.current * CONFIRM_THRESHOLD) {
-          onConfirmRef.current();
+        if (!disabled && maxTravel > 0 && gesture.dx >= maxTravel * CONFIRM_THRESHOLD) {
+          onConfirm();
           translateX.setValue(0);
         } else {
           springBack();
         }
       },
       onPanResponderTerminate: springBack,
-    }),
-  ).current;
+    });
+  }, [disabled, maxTravel, onConfirm, translateX]);
 
   // Recorrido máximo: ancho de la pista menos la perilla y un margen de 6 a cada lado, para que al final
   // quede a 6 del borde derecho, simétrica a su posición inicial (el padding derecho de 18 no cuenta).
   const handleLayout = (event: LayoutChangeEvent) => {
-    maxTravel.current = Math.max(event.nativeEvent.layout.width - KNOB_SIZE - KNOB_EDGE_MARGIN * 2, 0);
+    setMaxTravel(Math.max(event.nativeEvent.layout.width - KNOB_SIZE - KNOB_EDGE_MARGIN * 2, 0));
   };
 
   const handleAccessibilityAction = (event: AccessibilityActionEvent) => {
