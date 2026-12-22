@@ -5,3 +5,7 @@ export { Button } from './Button';
 export type { ButtonProps, ButtonVariant, ButtonSize } from './Button';
 export { IconButton } from './IconButton';
 export type { IconButtonProps, IconButtonVariant } from './IconButton';
+export { Badge } from './Badge';
+export type { BadgeProps, BadgeTone } from './Badge';
+export { RouteBadge } from './RouteBadge';
+export type { RouteBadgeProps, RouteBadgeLine } from './RouteBadge';
