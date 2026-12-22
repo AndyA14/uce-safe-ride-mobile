@@ -61,10 +61,6 @@ npx expo start
 ```
 Estructura de carpetas, tema y convenciones de la app en [`mobile/docs/ARQUITECTURA.md`](mobile/docs/ARQUITECTURA.md).
 
-## Pendientes y decisiones abiertas
-
-Lo que está en revisión, lo que sigue y lo que hay que decidir como equipo está en [`docs/PENDIENTES.md`](docs/PENDIENTES.md).
-
 ## Flujo de ramas
 
 - `main`: única rama de integración, protegida. Solo se actualiza mediante pull request con la aprobación de un revisor de [`CODEOWNERS`](.github/CODEOWNERS).
