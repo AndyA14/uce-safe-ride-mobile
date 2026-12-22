@@ -20,9 +20,17 @@ function readApiUrl(): string {
 
 const apiUrl = readApiUrl();
 
+// Convierte la URL del servidor en su equivalente WebSocket:
+// http:// pasa a ws:// y https:// pasa a wss:// (el resto queda igual).
+function toWebSocketUrl(url: string): string {
+  return url.replace(/^http(s?):\/\//i, 'ws$1://');
+}
+
 export const env = {
   /** URL del servidor, sin barra final. Ejemplo: http://localhost:8000 */
   apiUrl,
   /** URL base de los endpoints del backend. Ejemplo: http://localhost:8000/api/v1 */
   apiBaseUrl: `${apiUrl}${API_PREFIX}`,
+  /** URL base del canal en vivo (WebSocket) del backend. Ejemplo: ws://localhost:8000/api/v1 */
+  wsBaseUrl: `${toWebSocketUrl(apiUrl)}${API_PREFIX}`,
 } as const;
