@@ -13,3 +13,7 @@ export { StopTimelineItem } from './StopTimelineItem';
 export type { StopTimelineItemProps, StopTimelineState } from './StopTimelineItem';
 export { SegmentedControl } from './SegmentedControl';
 export type { SegmentedControlProps, SegmentedControlOption } from './SegmentedControl';
+export { SlideToConfirm } from './SlideToConfirm';
+export type { SlideToConfirmProps, SlideToConfirmAction } from './SlideToConfirm';
+export { PaymentOption } from './PaymentOption';
+export type { PaymentOptionProps } from './PaymentOption';
