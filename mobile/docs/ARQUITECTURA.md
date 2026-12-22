@@ -157,18 +157,21 @@ Cada módulo se crea en la tarea que lo usa, no antes.
 |---|---|---|
 | `identity` | Cuentas, sesión y roles | Previsto |
 | `fleet` | Buses y conductores | Previsto |
-| `transit` | Rutas y paradas | Previsto |
-| `riders` | Perfil del estudiante, favoritas y recordatorios | Previsto |
-| `trips` | Viajes, reservas y abordaje | Previsto |
+| `transit` | Rutas, paradas y paradas cercanas | Previsto |
+| `riders` | Perfil del estudiante, favoritas, recordatorios y sección Para ti | Previsto |
+| `trips` | Viajes, reservas, abordaje y horarios semanales con suscripción y reserva automática | Previsto |
 | `tracking` | Posición del bus en vivo y hora de llegada | Previsto |
 | `devices` | Equipos IoT de los buses | **No tendrá** |
-| `notifications` | Avisos y notificaciones push | Previsto |
+| `notifications` | Avisos, notificaciones push y plantillas de avisos | Previsto |
 | `safety` | SOS, incidencias, contactos de confianza y viaje compartido | Previsto |
 | `inspections` | Chequeo previo del bus | Previsto |
-| `monitoring` | Alertas automáticas de la flota | Previsto |
+| `monitoring` | Alertas automáticas de la flota y zonas de riesgo | Previsto |
 | `ratings` | Calificación de los viajes | Previsto |
 | `conduct` | Reportes de pasajeros, suspensiones y apelaciones | Previsto |
 | `reports` | Panel, reportes y resumen del día del conductor | Previsto |
+| `support` | Ayuda: preguntas frecuentes y conversaciones con la central; objetos perdidos y encontrados | Previsto |
+
+Los horarios semanales (`/schedules`) son parte de `trips` y las zonas de riesgo (`/risk-zones`) de `monitoring`; por eso no tienen módulo aparte.
 
 `devices` no tiene módulo porque la app no maneja los equipos IoT: ellos envían sus datos directamente al backend y el administrador los registra con la API. La app recibe las posiciones a través de `tracking`.
 
