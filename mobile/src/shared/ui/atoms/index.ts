@@ -3,3 +3,5 @@ export { Icon } from './Icon';
 export type { IconName } from './Icon';
 export { Button } from './Button';
 export type { ButtonProps, ButtonVariant, ButtonSize } from './Button';
+export { IconButton } from './IconButton';
+export type { IconButtonProps, IconButtonVariant } from './IconButton';
