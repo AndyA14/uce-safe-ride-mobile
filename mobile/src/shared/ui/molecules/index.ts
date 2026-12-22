@@ -5,3 +5,7 @@ export { SearchBar } from './SearchBar';
 export type { SearchBarProps } from './SearchBar';
 export { ListItem } from './ListItem';
 export type { ListItemProps } from './ListItem';
+export { StatTile } from './StatTile';
+export type { StatTileProps, StatTileTone } from './StatTile';
+export { AlertCard } from './AlertCard';
+export type { AlertCardProps, AlertCardTone } from './AlertCard';
