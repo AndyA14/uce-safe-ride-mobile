@@ -46,7 +46,7 @@ src/modules/<contexto>/
 |---|---|---|
 | `app/` | Arranque, navegación y conexión entre módulos | Es el único lugar que conoce todos los módulos; así no dependen unos de otros para arrancar. |
 | `shared/api/` | Cliente HTTP común y manejo de errores de la API | Todos los módulos llaman al backend de la misma forma. |
-| `shared/config/` | Variables de entorno (`env.ts`) | Un solo lugar lee la configuración y avisa si falta algo. |
+| `shared/config/` | Variables de entorno (`env.ts`): URL del servidor, de la API y del canal en vivo | Un solo lugar lee la configuración y avisa si falta algo. |
 | `shared/theme/` | Colores, espacios y tipografía | La línea gráfica se cambia en un solo sitio. |
 | `shared/ui/` | Componentes visuales reutilizables | Evita repetir botones, campos o tarjetas en cada módulo. |
 | `modules/` | Las funciones de la app, una carpeta por contexto | Cada función se entiende y se cambia sin tocar las demás. |
@@ -157,18 +157,21 @@ Cada módulo se crea en la tarea que lo usa, no antes.
 |---|---|---|
 | `identity` | Cuentas, sesión y roles | Previsto |
 | `fleet` | Buses y conductores | Previsto |
-| `transit` | Rutas y paradas | Previsto |
-| `riders` | Perfil del estudiante, favoritas y recordatorios | Previsto |
-| `trips` | Viajes, reservas y abordaje | Previsto |
+| `transit` | Rutas, paradas y paradas cercanas | Previsto |
+| `riders` | Perfil del estudiante, favoritas, recordatorios y sección Para ti | Previsto |
+| `trips` | Viajes, reservas, abordaje y horarios semanales con suscripción y reserva automática | Previsto |
 | `tracking` | Posición del bus en vivo y hora de llegada | Previsto |
 | `devices` | Equipos IoT de los buses | **No tendrá** |
-| `notifications` | Avisos y notificaciones push | Previsto |
+| `notifications` | Avisos, notificaciones push y plantillas de avisos | Previsto |
 | `safety` | SOS, incidencias, contactos de confianza y viaje compartido | Previsto |
 | `inspections` | Chequeo previo del bus | Previsto |
-| `monitoring` | Alertas automáticas de la flota | Previsto |
+| `monitoring` | Alertas automáticas de la flota y zonas de riesgo | Previsto |
 | `ratings` | Calificación de los viajes | Previsto |
 | `conduct` | Reportes de pasajeros, suspensiones y apelaciones | Previsto |
 | `reports` | Panel, reportes y resumen del día del conductor | Previsto |
+| `support` | Ayuda: preguntas frecuentes y conversaciones con la central; objetos perdidos y encontrados | Previsto |
+
+Los horarios semanales (`/schedules`) son parte de `trips` y las zonas de riesgo (`/risk-zones`) de `monitoring`; por eso no tienen módulo aparte.
 
 `devices` no tiene módulo porque la app no maneja los equipos IoT: ellos envían sus datos directamente al backend y el administrador los registra con la API. La app recibe las posiciones a través de `tracking`.
 
@@ -202,6 +205,38 @@ El detalle de los endpoints está en [`backend/README.md`](../../backend/README.
    ```
 
 4. Escanea el QR con Expo Go. El celular y la PC deben estar en la misma red wifi.
+
+### Probar con el backend local
+
+1. Levanta el backend:
+
+   ```bash
+   cd backend
+   uvicorn app.main:app --reload --host 0.0.0.0
+   ```
+
+2. Carga los datos de prueba (con la API corriendo):
+
+   ```bash
+   python -m scripts.seed_demo --base-url http://localhost:8000
+   ```
+
+   Crea estas cuentas, todas con la contraseña `SafeRideDemo2026`:
+
+   | Rol | Correo |
+   |---|---|
+   | Estudiante | `estudiante1@uce.edu.ec`, `estudiante2@uce.edu.ec`, `estudiante3@uce.edu.ec` |
+   | Conductor | `conductor1@uce.edu.ec`, `conductor2@uce.edu.ec` |
+
+3. Para ver un bus moviéndose, usa el simulador de GPS:
+
+   ```bash
+   python -m scripts.gps_simulator --device-key <clave del GPS> --route "Sur - UCE"
+   ```
+
+   La clave del GPS la muestra `seed_demo`. Para que el bus se vea en el mapa en vivo, el conductor de ese bus debe tener el viaje en curso.
+
+4. La documentación interactiva de la API está en `http://<IP de tu PC>:8000/docs`.
 
 ## Notas
 
