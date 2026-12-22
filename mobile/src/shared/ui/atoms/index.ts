@@ -13,3 +13,7 @@ export { Chip } from './Chip';
 export type { ChipProps } from './Chip';
 export { Switch } from './Switch';
 export type { SwitchProps } from './Switch';
+export { Avatar } from './Avatar';
+export type { AvatarProps, AvatarSize } from './Avatar';
+export { Progress } from './Progress';
+export type { ProgressProps } from './Progress';
