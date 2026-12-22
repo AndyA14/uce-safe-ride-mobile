@@ -24,6 +24,17 @@ src/
     │   └── index.ts
     └── ui/
         ├── atoms/
+        │   ├── Icon.tsx
+        │   ├── Button.tsx
+        │   ├── IconButton.tsx
+        │   ├── Badge.tsx
+        │   ├── RouteBadge.tsx
+        │   ├── Chip.tsx
+        │   ├── Switch.tsx
+        │   ├── Avatar.tsx
+        │   ├── Progress.tsx
+        │   ├── Logo.tsx
+        │   └── index.ts
         ├── molecules/
         ├── organisms/
         └── templates/
@@ -72,6 +83,32 @@ Todo se importa desde `@shared/theme`, no desde cada archivo:
 import { useLayout, useTheme } from '@shared/theme';
 ```
 
+### Átomos de `shared/ui/atoms/`
+
+| Átomo | Variantes o tamaños | Props principales |
+|---|---|---|
+| `Icon` | 80 íconos (`IconName`) | `name`, `size` (24), `color`, `strokeWidth` (2), `accessibilityLabel` |
+| `Button` | Variantes `primary`, `accent`, `secondary`, `on-dark`, `danger`, `success`; tamaños `lg` y `md` | `label`, `onPress`, `variant`, `size`, `icon`, `fullWidth`, `disabled`, `accessibilityLabel` |
+| `IconButton` | `surface`, `on-brand`, `primary`, `accent` | `icon`, `onPress`, `variant`, `accessibilityLabel` (obligatoria), `disabled` |
+| `Badge` | Tonos `success`, `warning`, `danger`, `info`, `neutral`, `on-dark` | `label`, `tone` |
+| `RouteBadge` | Líneas `N`, `S`, `V`, `C` | `line`, `label`, `accessibilityLabel` |
+| `Chip` | Sin seleccionar y seleccionado | `label`, `selected`, `icon`, `onPress`, `disabled` |
+| `Switch` | Apagado y encendido | `value`, `onValueChange`, `accessibilityLabel` (obligatoria), `disabled` |
+| `Avatar` | Tamaños `sm`, `md`, `lg` | `name`, `size`, `accessibilityLabel` |
+| `Progress` | Una sola | `value` (de 0 a 1) |
+| `Logo` | Tamaño libre (64 por defecto) | `size`, `accessibilityLabel` |
+
+Todos se importan desde `@shared/ui/atoms`, no desde cada archivo:
+
+```ts
+import { Button, Icon } from '@shared/ui/atoms';
+```
+
+- Los íconos son de Lucide (paquete `lucide-react-native`). Los 80 nombres salen del Figma.
+- Los degradados de `Avatar` y `Progress` usan `expo-linear-gradient`; los íconos usan `react-native-svg`.
+- `disabled` en `Button`, `IconButton`, `Chip` y `Switch` no está en el Figma. Se agregó porque la app lo necesita para bloquear acciones mientras se envía una petición, y no cambia el aspecto salvo la opacidad.
+- Los valores que el Figma no define como variable (por ejemplo, las alturas de los botones y algunos radios) quedaron como constantes con nombre dentro de cada componente.
+
 ## DDD en el frontend
 
 **El backend manda.** Las reglas de negocio (cupos, horarios, suspensiones, permisos) se aplican en el backend y la app no las duplica: muestra el resultado y los errores que recibe. La app sí puede revisar un formulario antes de enviarlo, como un campo vacío, para ayudar a la persona.
@@ -89,7 +126,7 @@ Los adaptadores convierten las respuestas de la API (por ejemplo, `trip_id`) en 
 
 | Nivel | Qué es | Ejemplos |
 |---|---|---|
-| `atoms/` | Pieza mínima | Botón, texto, ícono |
+| `atoms/` | Pieza mínima | Botón, ícono, insignia (Badge) |
 | `molecules/` | Unos pocos átomos con una función | Campo con etiqueta y mensaje de error |
 | `organisms/` | Sección completa de una pantalla | Encabezado, formulario |
 | `templates/` | Distribución de una pantalla, sin datos | Pantalla con encabezado y contenido desplazable |
