@@ -36,6 +36,16 @@ src/
         │   ├── Logo.tsx
         │   └── index.ts
         ├── molecules/
+        │   ├── InputField.tsx
+        │   ├── SearchBar.tsx
+        │   ├── ListItem.tsx
+        │   ├── StatTile.tsx
+        │   ├── AlertCard.tsx
+        │   ├── StopTimelineItem.tsx
+        │   ├── SegmentedControl.tsx
+        │   ├── SlideToConfirm.tsx
+        │   ├── PaymentOption.tsx
+        │   └── index.ts
         ├── organisms/
         └── templates/
 ```
@@ -109,6 +119,38 @@ import { Button, Icon } from '@shared/ui/atoms';
 - `disabled` en `Button`, `IconButton`, `Chip` y `Switch` no está en el Figma. Se agregó porque la app lo necesita para bloquear acciones mientras se envía una petición, y no cambia el aspecto salvo la opacidad.
 - Los valores que el Figma no define como variable (por ejemplo, las alturas de los botones y algunos radios) quedaron como constantes con nombre dentro de cada componente.
 
+### Moléculas de `shared/ui/molecules/`
+
+| Molécula | Variantes o estados | Props principales |
+|---|---|---|
+| `InputField` | Normal, enfocado y con error | `label`, `icon`, `helperText`, `error` y las de `TextInput` (menos `style` y `accessibilityLabel`) |
+| `SearchBar` | Con o sin botón de filtros | `onFilterPress`, `filterAccessibilityLabel` y las de `TextInput` (menos `style`) |
+| `ListItem` | Tocable, informativa o con interruptor | `icon`, `title`, `description`, `badge`, `showChevron`, `onPress`, `accessibilityLabel`, `switchValue`, `onSwitchChange` |
+| `StatTile` | Tonos `info`, `success`, `warning`, `danger` | `tone`, `icon`, `value`, `label` |
+| `AlertCard` | Tonos `warning`, `success`, `danger`, `info` | `tone`, `title`, `description`, `icon` (`triangle-alert` por defecto) |
+| `StopTimelineItem` | Estados `done`, `current`, `next`, `last` | `state`, `name`, `detail`, `time` |
+| `SegmentedControl` | 2 o más opciones | `options`, `value`, `onChange` |
+| `SlideToConfirm` | Acciones `start` y `end` | `action`, `onConfirm`, `disabled` |
+| `PaymentOption` | Sin seleccionar y seleccionada | `title`, `description`, `icon`, `selected`, `onPress` |
+
+Todas se importan desde `@shared/ui/molecules`, no desde cada archivo:
+
+```ts
+import { InputField, ListItem } from '@shared/ui/molecules';
+```
+
+- `InputField`: el halo del enfoque usa el token `brand.primary18`. En el Figma es azul fijo al 15 %, que no se vería en modo oscuro.
+- `SearchBar`: sin `onFilterPress` no se dibuja la burbuja de filtros.
+- `ListItem`: la insignia, el interruptor y la flecha son opcionales. Con interruptor no se permite `onPress`; lo controla el tipo de las props.
+- `StatTile`: el ícono tiene un solo color por tono. En el Figma algunos trazos salen en `text.primary`.
+- `StatTile`: la etiqueta lleva un ajuste para que Android no recorte las letras con trazo hacia abajo.
+- `AlertCard`: el tono `danger` se expone como alerta accesible.
+- `StopTimelineItem`: el alto mínimo es 64 (en el Figma es fijo). El estado `last` no dibuja la línea.
+- `SlideToConfirm`: el arrastre usa `PanResponder` y `Animated`, sin librerías, y confirma al pasar el umbral `CONFIRM_THRESHOLD`. La sombra es la del Figma. Incluye la acción de accesibilidad `activate`.
+- `SlideToConfirm`: `disabled` no está en el Figma. Solo baja la opacidad y bloquea el gesto, para bloquear mientras se envía la petición.
+- `PaymentOption`: el padding se ajusta según el grosor del borde, para que el contenido no se mueva al seleccionar.
+- Los números sin token quedaron como constantes con nombre dentro de cada componente.
+
 ## DDD en el frontend
 
 **El backend manda.** Las reglas de negocio (cupos, horarios, suspensiones, permisos) se aplican en el backend y la app no las duplica: muestra el resultado y los errores que recibe. La app sí puede revisar un formulario antes de enviarlo, como un campo vacío, para ayudar a la persona.
@@ -127,7 +169,7 @@ Los adaptadores convierten las respuestas de la API (por ejemplo, `trip_id`) en 
 | Nivel | Qué es | Ejemplos |
 |---|---|---|
 | `atoms/` | Pieza mínima | Botón, ícono, insignia (Badge) |
-| `molecules/` | Unos pocos átomos con una función | Campo con etiqueta y mensaje de error |
+| `molecules/` | Unos pocos átomos con una función | Campo de texto, buscador, ítem de lista, tarjeta de alerta |
 | `organisms/` | Sección completa de una pantalla | Encabezado, formulario |
 | `templates/` | Distribución de una pantalla, sin datos | Pantalla con encabezado y contenido desplazable |
 
