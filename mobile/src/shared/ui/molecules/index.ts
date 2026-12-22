@@ -9,3 +9,7 @@ export { StatTile } from './StatTile';
 export type { StatTileProps, StatTileTone } from './StatTile';
 export { AlertCard } from './AlertCard';
 export type { AlertCardProps, AlertCardTone } from './AlertCard';
+export { StopTimelineItem } from './StopTimelineItem';
+export type { StopTimelineItemProps, StopTimelineState } from './StopTimelineItem';
+export { SegmentedControl } from './SegmentedControl';
+export type { SegmentedControlProps, SegmentedControlOption } from './SegmentedControl';
