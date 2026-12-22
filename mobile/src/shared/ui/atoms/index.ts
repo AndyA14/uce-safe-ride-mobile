@@ -17,3 +17,5 @@ export { Avatar } from './Avatar';
 export type { AvatarProps, AvatarSize } from './Avatar';
 export { Progress } from './Progress';
 export type { ProgressProps } from './Progress';
+export { Logo } from './Logo';
+export type { LogoProps } from './Logo';
