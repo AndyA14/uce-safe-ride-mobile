@@ -9,6 +9,7 @@ export { Badge } from './Badge';
 export type { BadgeProps, BadgeTone } from './Badge';
 export { RouteBadge } from './RouteBadge';
 export type { RouteBadgeProps, RouteBadgeLine } from './RouteBadge';
+export { getLineStyle } from './RouteBadge';
 export { Chip } from './Chip';
 export type { ChipProps } from './Chip';
 export { Switch } from './Switch';

@@ -178,11 +178,13 @@ export type IconProps = {
   color?: string;
   /** Grosor del trazo. Por defecto 2. */
   strokeWidth?: number;
+  /** Relleno del ícono, por ejemplo una estrella llena. Sin relleno si no se pasa. */
+  fill?: string;
   /** Si se pasa, el lector de pantalla anuncia el ícono; si no, es decorativo. */
   accessibilityLabel?: string;
 };
 
-export function Icon({ name, size = 24, color, strokeWidth = 2, accessibilityLabel }: IconProps) {
+export function Icon({ name, size = 24, color, strokeWidth = 2, fill, accessibilityLabel }: IconProps) {
   const { colors } = useTheme();
   const LucideIcon = iconMap[name];
 
@@ -196,6 +198,8 @@ export function Icon({ name, size = 24, color, strokeWidth = 2, accessibilityLab
       size={size}
       color={color ?? colors.text.primary}
       strokeWidth={strokeWidth}
+      // Solo si llega: pasar fill={undefined} quitaría el relleno 'none' que Lucide pone por defecto.
+      {...(fill && { fill })}
       {...a11y}
     />
   );

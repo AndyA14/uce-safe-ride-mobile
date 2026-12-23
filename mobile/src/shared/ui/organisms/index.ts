@@ -3,3 +3,7 @@ export { TopBar } from './TopBar';
 export type { TopBarProps } from './TopBar';
 export { BottomNav } from './BottomNav';
 export type { BottomNavProps } from './BottomNav';
+export { TripCard } from './TripCard';
+export type { TripCardProps } from './TripCard';
+export { DriverCard } from './DriverCard';
+export type { DriverCardProps } from './DriverCard';
