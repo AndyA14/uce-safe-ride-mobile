@@ -1,6 +1,8 @@
 import {
+  getCashCodeCardLabel,
   getLiveBusHeroLabel,
   getNextStopBannerLabel,
+  getPaymentSummaryLabel,
   getRouteCardCompactLabel,
 } from '@shared/ui/organisms/organismLabels';
 
@@ -43,5 +45,31 @@ describe('getLiveBusHeroLabel', () => {
       'En vivo, bus 12, ruta N1. Llega a tu parada, El Ejido, en 6 minutos. ' +
         'Sal de casa a las 06:20 · caminas 4 min. Actualizado hace 1 s.',
     );
+  });
+});
+
+describe('getCashCodeCardLabel', () => {
+  it('lee el título, el código y la indicación', () => {
+    expect(
+      getCashCodeCardLabel({
+        code: 'UCE-4821',
+        title: 'Muestra este código al subir',
+        hint: 'El conductor confirma tu pago desde su app',
+      }),
+    ).toBe('Muestra este código al subir: UCE-4821. El conductor confirma tu pago desde su app.');
+  });
+});
+
+describe('getPaymentSummaryLabel', () => {
+  it('resume ruta, título, detalle, zona y precio', () => {
+    expect(
+      getPaymentSummaryLabel({
+        lineLabel: 'N1',
+        title: 'Ruta Norte · sale 06:30',
+        detail: 'La Prensa → UCE Ciudadela · asiento 14',
+        zoneLabel: 'Zona 1 · urbano',
+        priceLabel: '$0,60',
+      }),
+    ).toBe('Ruta N1, Ruta Norte · sale 06:30. La Prensa → UCE Ciudadela · asiento 14. Zona 1 · urbano, $0,60.');
   });
 });

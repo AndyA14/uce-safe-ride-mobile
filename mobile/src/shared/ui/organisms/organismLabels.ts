@@ -39,3 +39,17 @@ export function getLiveBusHeroLabel(p: {
     `${p.detail}. Actualizado ${p.updatedLabel}.`
   );
 }
+
+export function getCashCodeCardLabel(p: { code: string; title: string; hint: string }): string {
+  return `${p.title}: ${p.code}. ${p.hint}.`;
+}
+
+export function getPaymentSummaryLabel(p: {
+  lineLabel: string;
+  title: string;
+  detail: string;
+  zoneLabel: string;
+  priceLabel: string;
+}): string {
+  return `Ruta ${p.lineLabel}, ${p.title}. ${p.detail}. ${p.zoneLabel}, ${p.priceLabel}.`;
+}
