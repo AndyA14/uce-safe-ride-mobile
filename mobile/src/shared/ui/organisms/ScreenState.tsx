@@ -95,7 +95,11 @@ export function ScreenState({ state, title, message, actionLabel, onActionPress 
 
       {/* Desviación del Figma: el botón solo aparece si hay texto y qué hacer al tocarlo. */}
       {actionLabel && onActionPress && (
-        <Button label={actionLabel} onPress={onActionPress} variant={config.buttonVariant} size="md" />
+        // Envuelto en un View: Button en tamaño md se alinea a la izquierda (alignSelf flex-start)
+        // y le gana al centrado del padre. El View sí se centra y mide lo mismo que el botón.
+        <View>
+          <Button label={actionLabel} onPress={onActionPress} variant={config.buttonVariant} size="md" />
+        </View>
       )}
     </View>
   );
