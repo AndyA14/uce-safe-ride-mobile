@@ -50,6 +50,32 @@ src/
         │   ├── PaymentOption.tsx
         │   └── index.ts
         ├── organisms/
+        │   ├── TopBar.tsx
+        │   ├── BottomNav.tsx
+        │   ├── TripCard.tsx
+        │   ├── DriverCard.tsx
+        │   ├── ScreenState.tsx
+        │   ├── BoardingToast.tsx
+        │   ├── NextStopBanner.tsx
+        │   ├── RouteCardCompact.tsx
+        │   ├── LiveBusHero.tsx
+        │   ├── CashCodeCard.tsx
+        │   ├── PaymentSummary.tsx
+        │   ├── DigitalCard.tsx
+        │   ├── SensorTile.tsx
+        │   ├── ChartCard.tsx
+        │   ├── ChatInput.tsx
+        │   ├── PushNotification.tsx
+        │   ├── PlacesCarousel.tsx
+        │   ├── PermissionIllustration.tsx
+        │   ├── ChatBubble.tsx
+        │   ├── bottomNavTabs.ts
+        │   ├── driverRating.ts
+        │   ├── screenStateConfig.ts
+        │   ├── organismLabels.ts
+        │   ├── chartMath.ts
+        │   ├── placesCarouselMath.ts
+        │   └── index.ts
         └── templates/
 ```
 
@@ -100,7 +126,7 @@ import { useLayout, useTheme } from '@shared/theme';
 
 | Átomo | Variantes o tamaños | Props principales |
 |---|---|---|
-| `Icon` | 80 íconos (`IconName`) | `name`, `size` (24), `color`, `strokeWidth` (2), `accessibilityLabel` |
+| `Icon` | 80 íconos (`IconName`) | `name`, `size` (24), `color`, `strokeWidth` (2), `fill`, `accessibilityLabel` |
 | `Button` | Variantes `primary`, `accent`, `secondary`, `on-dark`, `danger`, `success`; tamaños `lg` y `md` | `label`, `onPress`, `variant`, `size`, `icon`, `fullWidth`, `disabled`, `accessibilityLabel` |
 | `IconButton` | `surface`, `on-brand`, `primary`, `accent` | `icon`, `onPress`, `variant`, `accessibilityLabel` (obligatoria), `disabled` |
 | `Badge` | Tonos `success`, `warning`, `danger`, `info`, `neutral`, `on-dark` | `label`, `tone` |
@@ -124,6 +150,9 @@ import { Button, Icon } from '@shared/ui/atoms';
 - Los valores que el Figma no define como variable (por ejemplo, las alturas de los botones y algunos radios) quedaron como constantes con nombre dentro de cada componente.
 - `KunturAvatar` usa las imágenes exportadas del Figma en `assets/kuntur/`: 6 PNG de 480 × 480, cada una un círculo con el anillo amarillo incluido. La imagen se elige por estado y por el modo del tema, sin recortes ni bordes extra.
 - En `KunturAvatar`, `size` es obligatoria para no inventar un tamaño por defecto. El Figma pide un mínimo de 32 px: si se pasa menos, se usa 32.
+- Dos cambios hechos para los organismos (USR-47):
+  - `Icon` acepta `fill` (opcional) para íconos rellenos, como las estrellas de `DriverCard` y la de favorita de `RouteCardCompact`. Solo se pasa a Lucide si llega; si no, se mantiene el relleno `none` por defecto.
+  - `RouteBadge` exporta `getLineStyle(line, colors)`, los colores de cada línea, para que `TripCard` pinte su franja con el mismo color que la insignia.
 
 ### Moléculas de `shared/ui/molecules/`
 
@@ -156,6 +185,85 @@ import { InputField, ListItem } from '@shared/ui/molecules';
 - `SlideToConfirm`: `disabled` no está en el Figma. Solo baja la opacidad y bloquea el gesto, para bloquear mientras se envía la petición.
 - `PaymentOption`: el padding se ajusta según el grosor del borde, para que el contenido no se mueva al seleccionar.
 - Los números sin token quedaron como constantes con nombre dentro de cada componente.
+
+### Organismos de `shared/ui/organisms/`
+
+| Uso | Organismo | Para qué sirve |
+|---|---|---|
+| Estructura de pantalla | `TopBar` | Barra superior: saludo con avatar (`greeting`) o botón para volver con título (`back`), con la campana de notificaciones. |
+| | `BottomNav` | Barra inferior con 4 pestañas según el rol. |
+| | `ScreenState` | Pantalla vacía, con error, sin conexión o sin ubicación, con un botón opcional. |
+| Viajes y rutas | `TripCard` | Un viaje: ruta, estado, paradas, minutos que faltan, salida, asientos y bus. |
+| | `RouteCardCompact` | Tarjeta pequeña de una ruta para carruseles, con favorita y próximo bus. |
+| | `PlacesCarousel` | Paradas cercanas en una fila desplazable, con foto, nombre y detalle. |
+| | `NextStopBanner` | Siguiente parada: distancia, nombre, personas esperando y hora de llegada. |
+| | `LiveBusHero` | El bus en vivo sobre el mapa, con la píldora "En vivo" y los minutos de llegada. |
+| | `DriverCard` | El conductor: foto, verificado, nombre, calificación y un detalle. |
+| | `BoardingToast` | Resultado del abordaje al leer un QR (`ok` o `error`). |
+| Pagos y carnet | `CashCodeCard` | Código para pagar en efectivo al subir. |
+| | `PaymentSummary` | Resumen del viaje que se paga: ruta, salida, paradas, zona y precio. |
+| | `DigitalCard` | Carnet digital del estudiante con el QR. |
+| Flota y reportes | `SensorTile` | Un sensor del bus (por ejemplo la velocidad) con mini-gráfica y estado. |
+| | `ChartCard` | Gráfica de barras con título y variación. |
+| Asistente y avisos | `ChatBubble` | Mensaje del chat, de Kuntur (con su avatar) o del usuario. |
+| | `ChatInput` | Campo para escribir con el botón de enviar. |
+| | `PushNotification` | Aviso de la app con ícono, nombre, hora, título y texto. |
+| | `PermissionIllustration` | Ilustración de un permiso (ubicación, cámara, teléfono, notificaciones) por solicitar o denegado. |
+
+Todos se importan desde `@shared/ui/organisms`, no desde cada archivo:
+
+```ts
+import { TripCard, TopBar } from '@shared/ui/organisms';
+```
+
+**Lógica pura en archivos aparte.** Lo que no dibuja vive en archivos sin imports de `@shared/theme` ni de componentes, y no se exporta en `index.ts`:
+
+| Archivo | Qué contiene |
+|---|---|
+| `bottomNavTabs.ts` | Pestañas de `BottomNav` por rol. |
+| `driverRating.ts` | Estrellas y texto de reseñas de `DriverCard`. |
+| `screenStateConfig.ts` | Ícono, botón y textos por defecto de cada estado de `ScreenState`. |
+| `organismLabels.ts` | Frases de accesibilidad de los organismos. |
+| `chartMath.ts` | Cálculos de las gráficas de `SensorTile` y `ChartCard`. |
+| `placesCarouselMath.ts` | Ancho de cada parada de `PlacesCarousel`. |
+
+Sus pruebas están en `tests/src/shared/ui/organisms/`, con la misma estructura que `src/`. La lógica va aparte porque las pruebas que importan `@shared/theme` fallan en Jest por `expo-asset` (ver Notas); si una prueba necesita el tema, usa `jest.mock('@shared/theme', ...)`. No hay librería para probar el dibujo de los componentes (ni `@testing-library/react-native` ni `react-test-renderer`), así que el aspecto se revisa en el teléfono.
+
+**Huecos para contenido de fuera (slots) y decisiones:**
+- `LiveBusHero` recibe el mapa como `children`. Si no llega, muestra un color liso `colors.map.land`.
+- `DigitalCard` recibe el QR en la prop `qr`. Si no llega, muestra el ícono `qr-code`.
+- `PlacesCarousel` muestra un recuadro neutro (`bg.surfaceAlt` con el ícono `map-pin`) si la parada no trae `image`.
+- Quedan fuera de USR-47, pendientes de acordar con el equipo: los componentes de mapa (MapView, BusMarker, StopMarker, UserDot) y las librerías de mapa, QR y gráficas. Las gráficas de hoy son propias: `SensorTile` usa `react-native-svg` y `ChartCard` dibuja las barras con vistas.
+
+**Accesibilidad.** Cada organismo se anuncia como un solo elemento, con una frase armada en `organismLabels.ts`; las partes vacías se saltan. Por ejemplo:
+- `TripCard`: "Ruta N1, Ruta Norte, A tiempo. De La Prensa a UCE · Ciudadela, en 6 minutos."
+- `ChatBubble`: "Kuntur dice: ¿A dónde vas hoy?" (el nombre sale de `brand.mascotName`).
+
+**Desviaciones del Figma** (cada una está comentada en su componente):
+- Los anchos se adaptan al contenedor; el Figma usa anchos fijos (342, 358…).
+- Lo tocable baja la opacidad a 0,85 al presionarlo (`TripCard`, `RouteCardCompact`, `PushNotification`, `PlacesCarousel`, `BottomNav`); el Figma no lo define.
+- `TopBar`, `ScreenState` y `RouteCardCompact`: la campana, el botón y la estrella solo aparecen si hay qué hacer o mostrar.
+- `ChartCard`: la barra más alta mide 98 (en el Figma 110, recortada por el área de 120). `deltaTone` permite mostrar una caída en otro color; en el Figma siempre es verde.
+- `TripCard`: en pantallas angostas los datos de salida, asientos y bus pasan a una segunda línea.
+- `DriverCard`: el desenfoque del brillo se imita con un degradado radial, y el nombre queda centrado si ocupa dos líneas.
+- `LiveBusHero`: la píldora y el panel quedan a 12 del borde derecho (9 en el Figma).
+- `PushNotification`: el título se corta en 2 líneas y el cuerpo en 3.
+- `ChatBubble`: la burbuja tiene un ancho máximo de 250/342 del contenedor (fijo de 250 en el Figma).
+- `PlacesCarousel`: cada parada mide min(107, (ancho − 20) / 3), para que quepan 3 completas en pantallas angostas.
+- `PermissionIllustration`: la opacidad de las sombras de "solicitar" y de la insignia es aproximada, porque el Figma no deja leerla.
+- Textos en estilo `overline` (letra 13 con interlineado 12): `DigitalCard` y `NextStopBanner` llevan un ajuste por abajo y `PushNotification` uno por arriba (la tilde de "Ñan"), para que Android no los recorte.
+- Los números sin token quedaron como constantes con nombre dentro de cada componente.
+
+**Preguntas abiertas para el equipo:**
+1. **Modo oscuro.** Allí `brand.primary` es amarillo (`#FFC400`), así que los degradados que lo usan pasan por amarillo. El prototipo solo muestra el modo claro: ¿qué se hace en oscuro?
+   - `DriverCard`, `NextStopBanner`, `DigitalCard` y `PermissionIllustration` llevan texto o ícono blanco (`text.onBrand`) encima, con poco contraste.
+   - En `DigitalCard`, "Carnet digital" es amarillo (`status.warning`) sobre amarillo.
+   - En `PushNotification`, el ícono del bus también es amarillo sobre el degradado.
+   - En `ChartCard`, la barra destacada pasa por amarillo, pero no lleva texto encima.
+   - `BoardingToast` (`ok`) queda verde claro (`#22C55E`, contador `#6EE7B7`) con texto verde oscuro (`status.onSuccess`, `#052E16`), no blanco.
+   - Todo sigue los tokens del Figma.
+2. **`overline` en Android.** El token (letra 13, interlineado 12) recorta las tildes y las letras con cola. Hoy hay arreglos locales: por abajo en `DigitalCard` y `NextStopBanner` (`OVERLINE_CLIP_FIX`) y en `StatTile`, y por arriba en `PushNotification`. Subir el interlineado del token a 16 haría el `Badge` de 26 de alto (22 en el Figma) y cambiaría los 9 componentes que usan `overline`. Queda a decisión del equipo.
+3. **Pista en `PlacesCarousel`.** Con más de 3 paradas el carrusel se desliza, pero no se ve ninguna parada a medias que avise de que hay más; el Figma solo dibuja 3. ¿Se quiere una pista visual?
 
 ## DDD en el frontend
 

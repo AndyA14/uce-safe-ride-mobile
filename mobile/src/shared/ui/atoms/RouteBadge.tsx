@@ -26,7 +26,8 @@ const ICON_SIZE = 14;
 type LineStyle = { background: string; foreground: string };
 
 // Relleno y color del ícono y del texto de cada línea.
-function getLineStyle(line: RouteBadgeLine, colors: ColorTokens): LineStyle {
+// Exportada para que TripCard pinte su franja con el mismo color de la línea.
+export function getLineStyle(line: RouteBadgeLine, colors: ColorTokens): LineStyle {
   switch (line) {
     case 'N':
       return { background: colors.status.info, foreground: colors.status.onInfo };
