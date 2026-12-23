@@ -16,7 +16,7 @@ const config: ExpoConfig = {
   android: {
     package: 'ec.edu.uce.saferide',
   },
-  plugins: ['expo-font'],
+      plugins: ['expo-font', 'expo-secure-store'],
 };
 
 export default config;
