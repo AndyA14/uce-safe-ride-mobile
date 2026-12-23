@@ -35,3 +35,5 @@ export { PlacesCarousel } from './PlacesCarousel';
 export type { PlacesCarouselItem, PlacesCarouselProps } from './PlacesCarousel';
 export { PermissionIllustration } from './PermissionIllustration';
 export type { PermissionIllustrationProps, PermissionKind, PermissionState } from './PermissionIllustration';
+export { ChatBubble } from './ChatBubble';
+export type { ChatAuthor, ChatBubbleProps } from './ChatBubble';

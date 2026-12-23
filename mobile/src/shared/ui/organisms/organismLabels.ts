@@ -1,6 +1,7 @@
 // Frases que lee el lector de pantalla en los organismos.
 // Lógica pura: no importa el tema ni componentes, para poder probarla.
 // Las partes vacías (o solo con espacios) se saltan, para que no queden ". ." ni ", ,".
+import type { ChatAuthor } from './ChatBubble';
 import { getReviewsText, hasRating, STAR_COUNT } from './driverRating';
 import type { PermissionKind, PermissionState } from './PermissionIllustration';
 
@@ -193,4 +194,10 @@ const PERMISSION_STATE_TEXTS: Record<PermissionState, string> = {
 
 export function getPermissionIllustrationLabel(permission: PermissionKind, state: PermissionState): string {
   return sentences(`Permiso de ${PERMISSION_NAMES[permission]}: ${PERMISSION_STATE_TEXTS[state]}`);
+}
+
+/** "Kuntur dice: {mensaje}" o "Tú dices: {mensaje}". Sin mensaje, solo el prefijo: "Kuntur dice.". */
+export function getChatBubbleLabel(p: { author: ChatAuthor; message: string; mascotName: string }): string {
+  const prefix = p.author === 'bot' ? `${clean(p.mascotName)} dice` : 'Tú dices';
+  return withPrefix(`${prefix}: `, p.message) || sentences(prefix);
 }

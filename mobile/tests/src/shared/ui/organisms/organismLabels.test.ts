@@ -2,6 +2,7 @@ import {
   getBoardingToastLabel,
   getCashCodeCardLabel,
   getChartCardLabel,
+  getChatBubbleLabel,
   getDigitalCardLabel,
   getDriverCardLabel,
   getLiveBusHeroLabel,
@@ -310,5 +311,24 @@ describe('getPermissionIllustrationLabel', () => {
       'Permiso de notificaciones: pendiente de solicitar.',
     );
     expect(getPermissionIllustrationLabel('location', 'denied')).toBe('Permiso de ubicación: denegado.');
+  });
+});
+
+describe('getChatBubbleLabel', () => {
+  it('lee el mensaje de la mascota con su nombre', () => {
+    expect(getChatBubbleLabel({ author: 'bot', message: '¿A dónde vas hoy?', mascotName: 'Kuntur' })).toBe(
+      'Kuntur dice: ¿A dónde vas hoy?',
+    );
+  });
+
+  it('lee el mensaje del usuario', () => {
+    expect(getChatBubbleLabel({ author: 'user', message: 'A la Facultad', mascotName: 'Kuntur' })).toBe(
+      'Tú dices: A la Facultad',
+    );
+  });
+
+  it('sin mensaje deja solo el prefijo, sin dos puntos', () => {
+    expect(getChatBubbleLabel({ author: 'bot', message: '  ', mascotName: 'Kuntur' })).toBe('Kuntur dice.');
+    expect(getChatBubbleLabel({ author: 'user', message: '', mascotName: 'Kuntur' })).toBe('Tú dices.');
   });
 });
