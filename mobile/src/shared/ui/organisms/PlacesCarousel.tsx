@@ -1,11 +1,13 @@
 // Organismo PlacesCarousel del Figma: encabezado con enlace y fila desplazable de paradas con foto, nombre y detalle.
 // Colores, texto y radios salen del tema.
+import { useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View, type ImageSourcePropType, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@shared/theme';
 import { Icon } from '@shared/ui/atoms';
 
 import { getPlacesCarouselItemLabel } from './organismLabels';
+import { getPlaceItemWidth, PLACE_ITEMS_GAP } from './placesCarouselMath';
 
 export type PlacesCarouselItem = {
   id: string;
@@ -33,10 +35,7 @@ const DEFAULT_ACTION_LABEL = 'Ver mapa';
 
 // Medidas del Figma. Las que coinciden con un token lo usan.
 const SECTION_GAP = 10; // no hay token para 10
-const ITEMS_GAP = 10; // no hay token para 10
-// Desviación: ancho fijo por parada. En el Figma son 3 que llenan 342 (3 × 107 + 2 × 10 ≈ 342);
-// con más paradas, el carrusel se desplaza.
-const ITEM_WIDTH = 107;
+// Separación entre paradas (10, sin token) y ancho de cada una: en placesCarouselMath.ts.
 const ITEM_GAP = 4; // = spacing.xs, pero se deja junto a las otras medidas de la parada
 const PHOTO_HEIGHT = 84;
 const PHOTO_RADIUS = 16; // no hay token para 16 (radius.md es 14 y radius.lg es 20)
@@ -52,9 +51,12 @@ export function PlacesCarousel({
   onItemPress,
 }: PlacesCarouselProps) {
   const { colors, typography } = useTheme();
+  // Ancho medido del componente; antes de la primera medición, cada parada mide 107 (getPlaceItemWidth(0)).
+  const [containerWidth, setContainerWidth] = useState(0);
+  const itemWidth = getPlaceItemWidth(containerWidth);
 
   const photoStyle: ViewStyle = {
-    width: ITEM_WIDTH,
+    width: itemWidth,
     height: PHOTO_HEIGHT,
     borderRadius: PHOTO_RADIUS,
     overflow: 'hidden',
@@ -64,7 +66,8 @@ export function PlacesCarousel({
     justifyContent: 'center',
   };
 
-  const itemStyle: ViewStyle = { width: ITEM_WIDTH, gap: ITEM_GAP };
+  // Ancho fijo y sin encogerse dentro del ScrollView (flexShrink 0 explícito, aunque ya es el valor por defecto en RN).
+  const itemStyle: ViewStyle = { width: itemWidth, flexShrink: 0, gap: ITEM_GAP };
 
   const renderItemContent = (item: PlacesCarouselItem) => (
     <>
@@ -86,7 +89,10 @@ export function PlacesCarousel({
 
   return (
     // Ancho del contenedor: el Figma usa 342, pero no se fija.
-    <View style={{ alignSelf: 'stretch', gap: SECTION_GAP }}>
+    <View
+      style={{ alignSelf: 'stretch', gap: SECTION_GAP }}
+      onLayout={(event) => setContainerWidth(event.nativeEvent.layout.width)}
+    >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <Text accessibilityRole="header" style={[typography.titleMedium, { color: colors.text.primary }]}>
           {title}
@@ -104,7 +110,7 @@ export function PlacesCarousel({
 
       {/* Con la lista vacía solo se muestra el encabezado. */}
       {items.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: ITEMS_GAP }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: PLACE_ITEMS_GAP }}>
           {items.map((item) => {
             // Frase que lee el lector de pantalla en lugar de cada texto suelto.
             const a11yLabel = getPlacesCarouselItemLabel(item);

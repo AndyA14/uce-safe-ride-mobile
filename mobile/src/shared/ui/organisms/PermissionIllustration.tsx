@@ -36,7 +36,6 @@ const CORE_RADIUS = 36;
 const CORE_ICON_SIZE = 52;
 const CORE_SHADOW_OFFSET_Y = 12;
 const CORE_SHADOW_BLUR_REQUEST = 32;
-const CORE_SHADOW_BLUR_DENIED = 48;
 const BADGE_SIZE = 44;
 const BADGE_LEFT = 150;
 const BADGE_TOP = 40;
@@ -49,10 +48,12 @@ const CORE_GRADIENT_START = { x: 0, y: 0 };
 const CORE_GRADIENT_END = { x: 1, y: 1 };
 const CORE_GRADIENT_LOCATIONS = [0, 0.6, 1] as const;
 
-// Desviación aproximada: el Figma no deja leer la opacidad de estas sombras (solo color, desenfoque y
-// desplazamiento). Se toman las de los tokens con el mismo desplazamiento y desenfoque: glowPrimary
-// (0, 12, 32) está al 35 % y elevation2 (0, 8, 32) al 10 %. No se usan los tokens tal cual porque su
-// color es azul fijo, y aquí la sombra va del color del tema (en modo oscuro brand.primary es amarillo).
+// La sombra del núcleo en "denegado" es la del Figma: 0, 12, desenfoque 48, #1F2687 al 22 % (= elevation3).
+// Desviación aproximada: solo la sombra del núcleo en "solicitar" y la de la insignia usan el color del tema
+// (brand.primary). El Figma no deja leer su opacidad (solo color, desenfoque y desplazamiento); se toman las de
+// los tokens con el mismo desplazamiento y desenfoque: glowPrimary (0, 12, 32) está al 35 % y elevation2
+// (0, 8, 32) al 10 %. No se usan esos tokens tal cual porque su color es azul fijo, y en modo oscuro
+// brand.primary es amarillo.
 const CORE_SHADOW_OPACITY = 0.35;
 const BADGE_SHADOW_OPACITY = 0.1;
 
@@ -66,7 +67,7 @@ function withOpacity(color: string, opacity: number): string {
 }
 
 export function PermissionIllustration({ permission, state }: PermissionIllustrationProps) {
-  const { colors } = useTheme();
+  const { colors, elevation } = useTheme();
   const denied = state === 'denied';
 
   const circleColor = denied ? colors.status.dangerSoft : colors.brand.soft;
@@ -82,7 +83,6 @@ export function PermissionIllustration({ permission, state }: PermissionIllustra
   });
 
   // Capa exterior del núcleo: sombra y radio. El degradado va dentro, recortado (dos capas, como en TripCard).
-  const coreShadowColor = denied ? colors.status.danger : colors.brand.primary;
   const coreStyle: ViewStyle = {
     position: 'absolute',
     left: CORE_OFFSET,
@@ -92,15 +92,19 @@ export function PermissionIllustration({ permission, state }: PermissionIllustra
     borderRadius: CORE_RADIUS,
     backgroundColor: denied ? colors.status.danger : undefined,
     // En Android, boxShadow (nueva arquitectura) sí admite color y desenfoque: no hace falta aproximar con elevation.
-    boxShadow: [
-      {
-        offsetX: 0,
-        offsetY: CORE_SHADOW_OFFSET_Y,
-        blurRadius: denied ? CORE_SHADOW_BLUR_DENIED : CORE_SHADOW_BLUR_REQUEST,
-        spreadDistance: 0,
-        color: withOpacity(coreShadowColor, CORE_SHADOW_OPACITY),
-      },
-    ],
+    ...(denied
+      ? elevation.elevation3
+      : {
+          boxShadow: [
+            {
+              offsetX: 0,
+              offsetY: CORE_SHADOW_OFFSET_Y,
+              blurRadius: CORE_SHADOW_BLUR_REQUEST,
+              spreadDistance: 0,
+              color: withOpacity(colors.brand.primary, CORE_SHADOW_OPACITY),
+            },
+          ],
+        }),
   };
 
   const coreFill: ViewStyle = {

@@ -31,8 +31,13 @@ const APP_ICON_GRADIENT_START = { x: 0, y: 0 };
 const APP_ICON_GRADIENT_END = { x: 1, y: 1 };
 const TEXTS_GAP = spacing['2xs']; // 2
 const HEADER_GAP = 6; // no hay token para 6
+// Desviación: el Figma no limita las líneas; aquí el título se corta en 2 y el cuerpo en 3 para que un
+// aviso largo no crezca sin fin.
 const TITLE_MAX_LINES = 2;
 const BODY_MAX_LINES = 3;
+// En Android, overline (letra 13 con lineHeight 12) recorta por arriba la tilde de la Ñ de "Ñan".
+// Se da espacio por arriba y se compensa con un margen negativo: el texto no se mueve y la altura total no cambia.
+const OVERLINE_TOP_CLIP_FIX = 4;
 // No está en el Figma: misma respuesta al toque que TripCard.
 const PRESSED_OPACITY = 0.85;
 
@@ -72,7 +77,14 @@ export function PushNotification({ title, body, timeLabel, onPress }: PushNotifi
       {/* Ocupa el espacio que queda. */}
       <View style={{ flex: 1, gap: TEXTS_GAP }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: HEADER_GAP }}>
-          <Text style={[typography.overline, { color: colors.text.muted }]}>{brand.appName}</Text>
+          <Text
+            style={[
+              typography.overline,
+              { color: colors.text.muted, paddingTop: OVERLINE_TOP_CLIP_FIX, marginTop: -OVERLINE_TOP_CLIP_FIX },
+            ]}
+          >
+            {brand.appName}
+          </Text>
           {/* Espacio flexible: deja la hora a la derecha. */}
           <View style={{ flex: 1 }} />
           <Text style={[typography.caption, { color: colors.text.muted }]}>{timeLabel}</Text>
