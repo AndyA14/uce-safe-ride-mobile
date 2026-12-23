@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Text, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
 
-import { useTheme, type ColorTokens } from '@shared/theme';
+import { spacing, useTheme, type ColorTokens } from '@shared/theme';
 import { Badge, Icon, type BadgeTone, type IconName } from '@shared/ui/atoms';
 
 import { getSparklinePoints, toPolylinePoints } from './chartMath';
@@ -30,7 +30,7 @@ export type SensorTileProps = {
 const TILE_PADDING = 14; // no hay token para 14
 const TILE_GAP = 10; // no hay token para 10
 const TILE_BORDER_WIDTH = 1;
-const TOP_ROW_GAP = 8;
+const TOP_ROW_GAP = spacing.sm; // 8
 const ICON_BOX_SIZE = 34;
 const ICON_BOX_RADIUS = 10; // no hay token para 10
 const ICON_SIZE = 18;

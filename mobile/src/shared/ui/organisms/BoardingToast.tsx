@@ -37,6 +37,8 @@ const DETAIL_OPACITY = 0.9;
 const COUNTER_RADIUS = 12; // no hay token para 12
 const COUNTER_PADDING_VERTICAL = 6;
 const COUNTER_PADDING_HORIZONTAL = 10;
+// En el Figma el contador mide 70 × 44: ancho mínimo para que no cambie entre "—" y "10/30".
+const COUNTER_MIN_WIDTH = 70;
 const ERROR_BOX_SIZE = 44;
 const ERROR_ICON_SIZE = 22;
 // En el estado error el contador no tiene valor.
@@ -98,6 +100,7 @@ export function BoardingToast(props: BoardingToastProps) {
 
       <View
         style={{
+          minWidth: COUNTER_MIN_WIDTH,
           alignItems: 'center',
           paddingVertical: COUNTER_PADDING_VERTICAL,
           paddingHorizontal: COUNTER_PADDING_HORIZONTAL,

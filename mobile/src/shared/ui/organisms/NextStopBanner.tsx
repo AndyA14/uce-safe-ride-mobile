@@ -29,6 +29,10 @@ const ICON_SIZE = 28;
 const TEXTS_GAP = spacing['2xs']; // 2
 const OVERLINE_OPACITY = 0.75;
 const CAPTION_OPACITY = 0.85;
+// Overline tiene interlineado 12 con letra 13: en Android recorta los trazos bajos (la "g").
+// Se agranda el área del texto con padding y se devuelve con margen negativo: no cambia el diseño
+// (mismo arreglo que StatTile).
+const OVERLINE_CLIP_FIX = 4;
 
 export function NextStopBanner(props: NextStopBannerProps) {
   const { stopName, distance, waitingCount, arrivalTime } = props;
@@ -70,7 +74,17 @@ export function NextStopBanner(props: NextStopBannerProps) {
 
       {/* Ocupa el espacio que queda. */}
       <View style={{ flex: 1, gap: TEXTS_GAP }}>
-        <Text style={[typography.overline, { color: colors.text.onBrand, opacity: OVERLINE_OPACITY }]}>
+        <Text
+          style={[
+            typography.overline,
+            {
+              color: colors.text.onBrand,
+              opacity: OVERLINE_OPACITY,
+              paddingBottom: OVERLINE_CLIP_FIX,
+              marginBottom: -OVERLINE_CLIP_FIX,
+            },
+          ]}
+        >
           Siguiente parada · {distance}
         </Text>
         <Text numberOfLines={1} style={[typography.displayLarge, { color: colors.text.onBrand }]}>

@@ -29,12 +29,14 @@ const HERO_RADIUS = 24; // no hay token para 24
 const EDGE_OFFSET = spacing.md; // 12: distancia de la píldora y del panel a los bordes
 const LIVE_PILL_GAP = 6;
 const LIVE_PILL_PADDING_VERTICAL = 6;
-const LIVE_PILL_PADDING_RIGHT = 12;
+const LIVE_PILL_PADDING_RIGHT = spacing.md; // 12
 const LIVE_PILL_PADDING_LEFT = 10;
 const LIVE_DOT_SIZE = 8;
 const ROUTE_BADGE_TOP = 14;
 // Desviación del Figma: allí queda a 9 del borde derecho; 12 es simétrico con la píldora "En vivo".
 const ROUTE_BADGE_RIGHT = spacing.md; // 12
+// Desviación del Figma: allí el panel de llegada queda a 9 del borde derecho (321 de ancho en 342).
+// Se usa EDGE_OFFSET (12) a los dos lados para que sea simétrico con la píldora "En vivo", igual que el RouteBadge.
 const PANEL_RADIUS = 18; // no hay token para 18
 const PANEL_PADDING_VERTICAL = spacing.md; // 12
 const PANEL_PADDING_HORIZONTAL = spacing.lg; // 16

@@ -42,6 +42,10 @@ const QR_BOX_RADIUS = 12; // no hay token para 12
 const QR_BACKGROUND_COLOR = '#FFFFFF';
 const QR_ICON_SIZE = 48;
 const CAPTION_OPACITY = 0.8;
+// Overline tiene interlineado 12 con letra 13: en Android recorta los trazos bajos (la "g").
+// Se agranda el área del texto con padding y se devuelve con margen negativo: no cambia el diseño
+// (mismo arreglo que StatTile).
+const OVERLINE_CLIP_FIX = 4;
 const DEFAULT_QR_ACCESSIBILITY_LABEL = 'Código QR del carnet';
 
 export function DigitalCard({
@@ -88,7 +92,14 @@ export function DigitalCard({
 
         {/* Ocupa el espacio que queda; sin separación entre los dos textos. */}
         <View style={{ flex: 1 }}>
-          <Text style={[typography.overline, { color: colors.status.warning }]}>Carnet digital</Text>
+          <Text
+            style={[
+              typography.overline,
+              { color: colors.status.warning, paddingBottom: OVERLINE_CLIP_FIX, marginBottom: -OVERLINE_CLIP_FIX },
+            ]}
+          >
+            Carnet digital
+          </Text>
           <Text style={[typography.labelLarge, { color: colors.text.onBrand }]}>{brand.appName}</Text>
         </View>
 
