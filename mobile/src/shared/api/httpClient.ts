@@ -64,7 +64,7 @@ async function sendRequest(
 }
 
 // El canje se envía sin token de acceso y nunca se reintenta a sí mismo.
-function exchangeRefreshToken(refreshToken: string): Promise<unknown> {
+export function exchangeRefreshToken(refreshToken: string): Promise<unknown> {
     return sendRequest('/auth/refresh', {
         method: 'POST',
         body: { refresh_token: refreshToken },

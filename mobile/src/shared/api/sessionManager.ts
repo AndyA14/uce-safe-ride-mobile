@@ -73,6 +73,16 @@ function refreshOnce(id: number, exchange: Exchange): Promise<string> {
   return promise;
 }
 
+// HTTP y WebSocket comparten el mismo canje, incluso si el rechazo llega tarde.
+export async function sessionToken(exchange: Exchange, rejected?: string): Promise<string> {
+  const id = getSessionId();
+  const current = getAccessToken();
+  if (current && current !== rejected) return current;
+  const token = await refreshOnce(id, exchange);
+  requireSameSession(id);
+  return token;
+}
+
 // La operación se ejecuta una vez y, solo si el acceso expiró, se reintenta una vez.
 export async function withSession<T>(
   request: (accessToken: string) => Promise<T>,
@@ -91,11 +101,7 @@ export async function withSession<T>(
     }
   }
 
-  // Un 401 tardío puede llegar cuando otra petición ya renovó.
-  const current = getAccessToken();
-  const accessToken = current && current !== token
-    ? current
-    : await refreshOnce(id, exchange);
+  const accessToken = await sessionToken(exchange, token ?? undefined);
   requireSameSession(id);
   const result = await request(accessToken);
   requireSameSession(id);
