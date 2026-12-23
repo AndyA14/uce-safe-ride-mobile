@@ -5,6 +5,8 @@ import { Text, View, type ViewStyle } from 'react-native';
 import { spacing, useTheme } from '@shared/theme';
 import { Avatar, Icon } from '@shared/ui/atoms';
 
+import { getBoardingToastLabel } from './organismLabels';
+
 type OkBoardingToast = {
   state: 'ok';
   /** El avatar usa su inicial. */
@@ -40,12 +42,6 @@ const ERROR_ICON_SIZE = 22;
 // En el estado error el contador no tiene valor.
 const EMPTY_COUNTER = '—';
 
-// Frase que lee el lector de pantalla en lugar de cada texto suelto (en error, sin el guion).
-function getAccessibilityLabel(props: BoardingToastProps): string {
-  const base = `${props.title}. ${props.detail}.`;
-  return props.state === 'ok' ? `${base} ${props.boardedCount} de ${props.capacity} a bordo.` : base;
-}
-
 export function BoardingToast(props: BoardingToastProps) {
   const { colors, typography, radius, elevation } = useTheme();
   const isOk = props.state === 'ok';
@@ -74,7 +70,8 @@ export function BoardingToast(props: BoardingToastProps) {
       accessible
       accessibilityRole="alert"
       accessibilityLiveRegion={isOk ? 'polite' : 'assertive'}
-      accessibilityLabel={getAccessibilityLabel(props)}
+      // Frase que lee el lector de pantalla en lugar de cada texto suelto (en error, sin el guion).
+      accessibilityLabel={getBoardingToastLabel(props)}
     >
       {props.state === 'ok' ? (
         <Avatar name={props.name} size="md" />

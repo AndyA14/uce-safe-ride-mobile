@@ -15,7 +15,10 @@ export type DigitalCardProps = {
   career: string;
   /** Ya enmascarada, por ejemplo "1750XXXXXX": el componente no enmascara ni formatea. */
   idLabel: string;
-  /** Desviación del Figma (allí es solo un ícono de marcador): si llega, reemplaza al ícono dentro del cuadro QR. */
+  /**
+   * Desviación del Figma (allí es solo un ícono de marcador): si llega, reemplaza al ícono dentro del cuadro QR.
+   * Debe ser un componente (por ejemplo el QR dibujado), no texto suelto: un texto fuera de <Text> da error.
+   */
   qr?: ReactNode;
   /**
    * Por defecto "Código QR del carnet". Decisión: la tarjeta es un solo elemento para el lector de pantalla,

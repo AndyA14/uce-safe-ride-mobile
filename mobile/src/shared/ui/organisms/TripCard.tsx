@@ -13,6 +13,8 @@ import {
   type RouteBadgeLine,
 } from '@shared/ui/atoms';
 
+import { getTripCardLabel } from './organismLabels';
+
 export type TripCardProps = {
   /** Línea de la ruta: da el color de la franja y del RouteBadge. */
   line: RouteBadgeLine;
@@ -52,12 +54,6 @@ const FACT_GAP = 5; // no hay token para 5
 const FACT_ICON_SIZE = 14;
 // No está en el Figma: misma respuesta al toque que SegmentedControl y BottomNav.
 const PRESSED_OPACITY = 0.85;
-
-// Frase que lee el lector de pantalla en lugar de cada texto suelto.
-function getAccessibilityLabel(p: TripCardProps): string {
-  const minutes = p.etaMinutes === 1 ? 'minuto' : 'minutos';
-  return `Ruta ${p.lineLabel}, ${p.title}, ${p.statusLabel}. De ${p.originStop} a ${p.destinationStop}, en ${p.etaMinutes} ${minutes}.`;
-}
 
 export function TripCard(props: TripCardProps) {
   const { colors, typography, radius, elevation } = useTheme();
@@ -113,7 +109,8 @@ export function TripCard(props: TripCardProps) {
     </View>
   );
 
-  const a11yLabel = getAccessibilityLabel(props);
+  // Frase que lee el lector de pantalla en lugar de cada texto suelto.
+  const a11yLabel = getTripCardLabel(props);
 
   if (!onPress) {
     return (

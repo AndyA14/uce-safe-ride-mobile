@@ -1,12 +1,15 @@
 import {
+  getBoardingToastLabel,
   getCashCodeCardLabel,
   getChartCardLabel,
   getDigitalCardLabel,
+  getDriverCardLabel,
   getLiveBusHeroLabel,
   getNextStopBannerLabel,
   getPaymentSummaryLabel,
   getRouteCardCompactLabel,
   getSensorTileLabel,
+  getTripCardLabel,
 } from '@shared/ui/organisms/organismLabels';
 
 describe('getNextStopBannerLabel', () => {
@@ -121,5 +124,137 @@ describe('getChartCardLabel', () => {
     expect(getChartCardLabel({ title: 'Viajes', subtitle: 'Esta semana', data })).toBe(
       'Viajes. Esta semana. L 120, M 90.',
     );
+  });
+});
+
+describe('getTripCardLabel', () => {
+  const base = {
+    lineLabel: 'N1',
+    title: 'Ruta Norte',
+    statusLabel: 'A tiempo',
+    originStop: 'La Prensa',
+    destinationStop: 'UCE · Ciudadela',
+    etaMinutes: 6,
+  };
+
+  it('resume ruta, estado, paradas y minutos', () => {
+    expect(getTripCardLabel(base)).toBe('Ruta N1, Ruta Norte, A tiempo. De La Prensa a UCE · Ciudadela, en 6 minutos.');
+  });
+
+  it('usa "minuto" en singular y salta las partes vacías', () => {
+    expect(getTripCardLabel({ ...base, statusLabel: ' ', originStop: '', etaMinutes: 1 })).toBe(
+      'Ruta N1, Ruta Norte. A UCE · Ciudadela, en 1 minuto.',
+    );
+  });
+});
+
+describe('getDriverCardLabel', () => {
+  it('lee nombre, calificación, reseñas y verificado', () => {
+    expect(getDriverCardLabel({ name: 'Carlos Patiño', rating: 4.9, reviewCount: 128, verified: true })).toBe(
+      'Carlos Patiño, calificación 4.9 de 5, 128 reseñas, conductor verificado.',
+    );
+  });
+
+  it('sin calificación válida no la menciona, y usa "1 reseña"', () => {
+    expect(getDriverCardLabel({ name: 'Carlos Patiño', rating: NaN, reviewCount: 1, verified: false })).toBe(
+      'Carlos Patiño, 1 reseña.',
+    );
+  });
+});
+
+describe('getBoardingToastLabel', () => {
+  it('en ok lee título, detalle y contador', () => {
+    expect(
+      getBoardingToastLabel({
+        state: 'ok',
+        title: 'María Torres subió al bus',
+        detail: 'Asiento 3 · Sistemas de Información',
+        boardedCount: 10,
+        capacity: 30,
+      }),
+    ).toBe('María Torres subió al bus. Asiento 3 · Sistemas de Información. 10 de 30 a bordo.');
+  });
+
+  it('en error lee título y detalle, sin el guion', () => {
+    expect(
+      getBoardingToastLabel({ state: 'error', title: 'QR no válido', detail: 'Carnet de otra ruta o reserva vencida' }),
+    ).toBe('QR no válido. Carnet de otra ruta o reserva vencida.');
+  });
+});
+
+describe('partes vacías en las frases', () => {
+  it('getNextStopBannerLabel sin nombre ni hora', () => {
+    expect(getNextStopBannerLabel({ stopName: '', distance: '350 m', waitingCount: 0, arrivalTime: '  ' })).toBe(
+      'Siguiente parada, a 350 m. 0 esperando.',
+    );
+  });
+
+  it('getRouteCardCompactLabel sin subtítulo', () => {
+    expect(getRouteCardCompactLabel({ lineLabel: 'N1', title: 'Ruta Norte', subtitle: '', etaMinutes: 0 })).toBe(
+      'Ruta N1, Ruta Norte. Próximo en 0 minutos.',
+    );
+  });
+
+  it('getLiveBusHeroLabel sin parada ni detalle', () => {
+    expect(
+      getLiveBusHeroLabel({
+        busNumber: '12',
+        lineLabel: 'N1',
+        etaMinutes: 1,
+        stopName: '',
+        detail: ' ',
+        updatedLabel: 'hace 1 s',
+      }),
+    ).toBe('En vivo, bus 12, ruta N1. Llega a tu parada en 1 minuto. Actualizado hace 1 s.');
+  });
+
+  it('getCashCodeCardLabel sin indicación', () => {
+    expect(getCashCodeCardLabel({ code: 'UCE-4821', title: 'Muestra este código al subir', hint: '' })).toBe(
+      'Muestra este código al subir: UCE-4821.',
+    );
+  });
+
+  it('getPaymentSummaryLabel sin detalle ni zona', () => {
+    expect(
+      getPaymentSummaryLabel({ lineLabel: 'N1', title: 'Ruta Norte', detail: '', zoneLabel: ' ', priceLabel: '$0,60' }),
+    ).toBe('Ruta N1, Ruta Norte. $0,60.');
+  });
+
+  it('getDigitalCardLabel sin carrera y con un label que ya termina en punto', () => {
+    expect(
+      getDigitalCardLabel({
+        appName: 'Ñan',
+        name: 'Andrés Aucancela',
+        career: '',
+        idLabel: '1750XXXXXX',
+        qrLabel: 'Código QR del carnet.',
+      }),
+    ).toBe('Carnet digital de Ñan. Andrés Aucancela, 1750XXXXXX. Código QR del carnet.');
+  });
+
+  it('getSensorTileLabel sin etiqueta', () => {
+    expect(getSensorTileLabel({ label: '', value: '18 km/h', offline: false, statusLabel: 'En línea' })).toBe(
+      '18 km/h. Estado: En línea.',
+    );
+  });
+
+  it('getChartCardLabel sin datos no deja un punto suelto', () => {
+    expect(getChartCardLabel({ title: 'Viajes', subtitle: 'Esta semana', deltaLabel: '+12%', data: [] })).toBe(
+      'Viajes. Esta semana. +12%.',
+    );
+  });
+
+  it('getChartCardLabel sin subtítulo, con deltaLabel vacío y un valor no finito', () => {
+    expect(
+      getChartCardLabel({
+        title: 'Viajes',
+        subtitle: '',
+        deltaLabel: '',
+        data: [
+          { label: 'L', value: 6 },
+          { label: 'M', value: NaN },
+        ],
+      }),
+    ).toBe('Viajes. L 6, M sin dato.');
   });
 });

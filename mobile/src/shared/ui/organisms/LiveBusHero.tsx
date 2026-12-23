@@ -59,8 +59,9 @@ export function LiveBusHero(props: LiveBusHeroProps) {
 
   return (
     <View style={heroStyle} accessible accessibilityLabel={getLiveBusHeroLabel(props)}>
-      {/* El mapa, detrás de todo. */}
-      {children && <View style={StyleSheet.absoluteFill}>{children}</View>}
+      {/* El mapa, detrás de todo. Ternario con null: con children "" o 0 un && dejaría un texto suelto
+          y React Native daría error. */}
+      {children ? <View style={StyleSheet.absoluteFill}>{children}</View> : null}
 
       <View
         style={{

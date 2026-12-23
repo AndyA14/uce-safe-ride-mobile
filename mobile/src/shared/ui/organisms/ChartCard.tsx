@@ -69,12 +69,13 @@ export function ChartCard({ title, subtitle, data, deltaLabel, deltaTone = 'succ
           <Text style={[typography.titleMedium, { color: colors.text.primary }]}>{title}</Text>
           <Text style={[typography.caption, { color: colors.text.muted }]}>{subtitle}</Text>
         </View>
-        {/* Envuelto en un View: Badge se alinea arriba (alignSelf flex-start) y le gana al centrado de la fila. */}
-        {deltaLabel && (
+        {/* Envuelto en un View: Badge se alinea arriba (alignSelf flex-start) y le gana al centrado de la fila.
+            Ternario con null: con deltaLabel "" un && dejaría un texto suelto y React Native daría error. */}
+        {deltaLabel ? (
           <View>
             <Badge label={deltaLabel} tone={deltaTone} />
           </View>
-        )}
+        ) : null}
       </View>
 
       {/* Barras y etiquetas: decorativas, la frase de la tarjeta ya las lee. */}

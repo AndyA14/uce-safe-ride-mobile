@@ -7,11 +7,12 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { spacing, useTheme } from '@shared/theme';
 import { Avatar, Icon } from '@shared/ui/atoms';
 
-import { getFilledStarCount, STAR_COUNT } from './driverRating';
+import { getFilledStarCount, getRatingText, STAR_COUNT } from './driverRating';
+import { getDriverCardLabel } from './organismLabels';
 
 export type DriverCardProps = {
   name: string;
-  /** De 0 a 5, por ejemplo 4.9. */
+  /** De 0 a 5, por ejemplo 4.9. Si no es un número finito, no se muestra y no se rellena ninguna estrella. */
   rating: number;
   reviewCount: number;
   /** Texto pequeño de abajo, por ejemplo "Licencia tipo D · 6 años en la UCE". */
@@ -46,13 +47,6 @@ const RATING_GAP = 3;
 const STAR_SIZE = 16;
 const DETAIL_OPACITY = 0.8;
 
-// Frase que lee el lector de pantalla en lugar de cada texto suelto.
-function getAccessibilityLabel({ name, rating, reviewCount, verified }: DriverCardProps): string {
-  const verifiedText = verified ? ', conductor verificado' : '';
-  const reviews = reviewCount === 1 ? 'reseña' : 'reseñas';
-  return `${name}, calificación ${rating} de ${STAR_COUNT}, ${reviewCount} ${reviews}${verifiedText}.`;
-}
-
 export function DriverCard(props: DriverCardProps) {
   const { name, rating, reviewCount, detail, verified = false } = props;
   const { colors, typography, radius, elevation } = useTheme();
@@ -79,7 +73,12 @@ export function DriverCard(props: DriverCardProps) {
   };
 
   return (
-    <View style={cardStyle} accessible accessibilityLabel={getAccessibilityLabel(props)}>
+    <View
+      style={cardStyle}
+      accessible
+      // Frase que lee el lector de pantalla en lugar de cada texto suelto.
+      accessibilityLabel={getDriverCardLabel({ name, rating, reviewCount, verified })}
+    >
       <LinearGradient
         colors={[colors.brand.deep, colors.brand.primary, colors.brand.mid]}
         locations={GRADIENT_LOCATIONS}
@@ -154,7 +153,7 @@ export function DriverCard(props: DriverCardProps) {
             />
           ))}
           <Text style={[typography.labelMedium, { color: colors.text.onBrand }]}>
-            {rating} · {reviewCount} {reviewCount === 1 ? 'reseña' : 'reseñas'}
+            {getRatingText(rating, reviewCount)}
           </Text>
         </View>
 
