@@ -12,7 +12,9 @@ src/
 └── shared/
     ├── api/
     ├── config/
-    │   └── env.ts
+    │   ├── env.ts
+    │   ├── brand.js
+    │   └── brand.d.ts
     ├── theme/
     │   ├── colors.ts
     │   ├── typography.ts
@@ -34,6 +36,7 @@ src/
         │   ├── Avatar.tsx
         │   ├── Progress.tsx
         │   ├── Logo.tsx
+        │   ├── KunturAvatar.tsx
         │   └── index.ts
         ├── molecules/
         │   ├── InputField.tsx
@@ -67,7 +70,7 @@ src/modules/<contexto>/
 |---|---|---|
 | `app/` | Arranque, navegación y conexión entre módulos | Es el único lugar que conoce todos los módulos; así no dependen unos de otros para arrancar. |
 | `shared/api/` | Cliente HTTP común y manejo de errores de la API | Todos los módulos llaman al backend de la misma forma. |
-| `shared/config/` | Variables de entorno (`env.ts`): URL del servidor, de la API y del canal en vivo | Un solo lugar lee la configuración y avisa si falta algo. |
+| `shared/config/` | Variables de entorno (`env.ts`): URL del servidor, de la API y del canal en vivo. Marca (`brand`): nombre de la app y de la mascota | Un solo lugar lee la configuración y avisa si falta algo. Un solo lugar define el nombre de la app y de la mascota. |
 | `shared/theme/` | Colores, espacios y tipografía | La línea gráfica se cambia en un solo sitio. |
 | `shared/ui/` | Componentes visuales reutilizables | Evita repetir botones, campos o tarjetas en cada módulo. |
 | `modules/` | Las funciones de la app, una carpeta por contexto | Cada función se entiende y se cambia sin tocar las demás. |
@@ -107,6 +110,7 @@ import { useLayout, useTheme } from '@shared/theme';
 | `Avatar` | Tamaños `sm`, `md`, `lg` | `name`, `size`, `accessibilityLabel` |
 | `Progress` | Una sola | `value` (de 0 a 1) |
 | `Logo` | Tamaño libre (64 por defecto) | `size`, `accessibilityLabel` |
+| `KunturAvatar` | Estados `neutral`, `pensando`, `alerta`; el modo claro u oscuro lo toma del tema | `state`, `size` (obligatoria, mínimo 32), `accessibilityLabel` |
 
 Todos se importan desde `@shared/ui/atoms`, no desde cada archivo:
 
@@ -118,6 +122,8 @@ import { Button, Icon } from '@shared/ui/atoms';
 - Los degradados de `Avatar` y `Progress` usan `expo-linear-gradient`; los íconos usan `react-native-svg`.
 - `disabled` en `Button`, `IconButton`, `Chip` y `Switch` no está en el Figma. Se agregó porque la app lo necesita para bloquear acciones mientras se envía una petición, y no cambia el aspecto salvo la opacidad.
 - Los valores que el Figma no define como variable (por ejemplo, las alturas de los botones y algunos radios) quedaron como constantes con nombre dentro de cada componente.
+- `KunturAvatar` usa las imágenes exportadas del Figma en `assets/kuntur/`: 6 PNG de 480 × 480, cada una un círculo con el anillo amarillo incluido. La imagen se elige por estado y por el modo del tema, sin recortes ni bordes extra.
+- En `KunturAvatar`, `size` es obligatoria para no inventar un tamaño por defecto. El Figma pide un mínimo de 32 px: si se pasa menos, se usa 32.
 
 ### Moléculas de `shared/ui/molecules/`
 
@@ -180,7 +186,7 @@ Los adaptadores convierten las respuestas de la API (por ejemplo, `trip_id`) en 
 
 ## Pantallas y proporciones
 
-La app debe verse bien en 9:16 (vertical), 16:9 (horizontal) y 1:1 (cuadrada). `app.json` tiene `"orientation": "default"` para permitir el giro.
+La app debe verse bien en 9:16 (vertical), 16:9 (horizontal) y 1:1 (cuadrada). `app.config.ts` tiene `orientation: 'default'` para permitir el giro.
 
 El hook `useLayout()`, en `shared/theme/layout.ts`, devuelve el tamaño de la ventana y su forma (`shape`) según la proporción ancho ÷ alto. Se actualiza al girar el teléfono.
 
@@ -321,3 +327,6 @@ El detalle de los endpoints está en [`backend/README.md`](../../backend/README.
 
 - **`expo-types.d.ts`** enlaza los tipos de Expo (por ejemplo, `process.env`) con TypeScript.
 - **Aviso "Using src/app as the root directory for Expo Router":** Expo lo muestra solo porque la carpeta se llama `app`. No se usa Expo Router; la navegación será React Navigation.
+- **Nombre de la app y de la mascota:** están en `shared/config/brand.js` (hoy "Ñan" y "Kuntur"); `app.config.ts` y la pantalla los leen de ahí. El nombre Ñan es provisional: en el Figma la página "Marca · Ñan" aún está vacía. `brand.js` es JavaScript a propósito: Expo carga `app.config.ts` con Node puro, que no entiende TypeScript ni los alias (`@shared/...`). Por eso `app.config.ts` lo importa con ruta relativa, y `brand.d.ts` le da los tipos al resto del código.
+- **Imágenes de la marca:** `assets/nan-icon.png` (ícono Ñan, 960 × 960) y `assets/kuntur/` vienen exportadas del Figma. El ícono todavía no está configurado como ícono de la app. Las poses de Kuntur (`Kuntur/Pose`) no se exportaron: se exportarán cuando alguna pantalla las use.
+- **Pruebas que importan `@shared/theme`:** fallan en Jest con "Cannot find module 'expo-asset'" (está solo dentro de `node_modules/expo/node_modules/`). Mientras tanto se usa `jest.mock('@shared/theme', ...)`, como en `tests/src/shared/ui/atoms/KunturAvatar.test.ts`. Queda pendiente para el equipo; no se arregló aquí.
