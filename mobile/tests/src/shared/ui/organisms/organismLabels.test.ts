@@ -1,5 +1,6 @@
 import {
   getCashCodeCardLabel,
+  getDigitalCardLabel,
   getLiveBusHeroLabel,
   getNextStopBannerLabel,
   getPaymentSummaryLabel,
@@ -71,5 +72,19 @@ describe('getPaymentSummaryLabel', () => {
         priceLabel: '$0,60',
       }),
     ).toBe('Ruta N1, Ruta Norte · sale 06:30. La Prensa → UCE Ciudadela · asiento 14. Zona 1 · urbano, $0,60.');
+  });
+});
+
+describe('getDigitalCardLabel', () => {
+  it('lee el carnet de la app, el estudiante y el QR al final', () => {
+    expect(
+      getDigitalCardLabel({
+        appName: 'Ñan',
+        name: 'Andrés Aucancela',
+        career: 'Sistemas de Información',
+        idLabel: '1750XXXXXX',
+        qrLabel: 'Código QR del carnet',
+      }),
+    ).toBe('Carnet digital de Ñan. Andrés Aucancela, Sistemas de Información, 1750XXXXXX. Código QR del carnet.');
   });
 });

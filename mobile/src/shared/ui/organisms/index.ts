@@ -21,3 +21,5 @@ export { CashCodeCard } from './CashCodeCard';
 export type { CashCodeCardProps } from './CashCodeCard';
 export { PaymentSummary } from './PaymentSummary';
 export type { PaymentSummaryProps } from './PaymentSummary';
+export { DigitalCard } from './DigitalCard';
+export type { DigitalCardProps } from './DigitalCard';

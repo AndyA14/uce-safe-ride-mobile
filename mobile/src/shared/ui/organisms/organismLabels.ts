@@ -53,3 +53,13 @@ export function getPaymentSummaryLabel(p: {
 }): string {
   return `Ruta ${p.lineLabel}, ${p.title}. ${p.detail}. ${p.zoneLabel}, ${p.priceLabel}.`;
 }
+
+export function getDigitalCardLabel(p: {
+  appName: string;
+  name: string;
+  career: string;
+  idLabel: string;
+  qrLabel: string;
+}): string {
+  return `Carnet digital de ${p.appName}. ${p.name}, ${p.career}, ${p.idLabel}. ${p.qrLabel}.`;
+}
