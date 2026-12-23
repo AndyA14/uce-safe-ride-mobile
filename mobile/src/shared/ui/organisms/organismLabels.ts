@@ -63,3 +63,18 @@ export function getDigitalCardLabel(p: {
 }): string {
   return `Carnet digital de ${p.appName}. ${p.name}, ${p.career}, ${p.idLabel}. ${p.qrLabel}.`;
 }
+
+export function getSensorTileLabel(p: { label: string; displayValue: string; statusLabel: string }): string {
+  return `${p.label}: ${p.displayValue}. Estado: ${p.statusLabel}.`;
+}
+
+export function getChartCardLabel(p: {
+  title: string;
+  subtitle: string;
+  deltaLabel?: string;
+  data: { label: string; value: number }[];
+}): string {
+  const delta = p.deltaLabel ? ` ${p.deltaLabel}.` : '';
+  const bars = p.data.map(({ label, value }) => `${label} ${value}`).join(', ');
+  return `${p.title}. ${p.subtitle}.${delta} ${bars}.`;
+}

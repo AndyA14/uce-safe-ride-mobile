@@ -1,10 +1,12 @@
 import {
   getCashCodeCardLabel,
+  getChartCardLabel,
   getDigitalCardLabel,
   getLiveBusHeroLabel,
   getNextStopBannerLabel,
   getPaymentSummaryLabel,
   getRouteCardCompactLabel,
+  getSensorTileLabel,
 } from '@shared/ui/organisms/organismLabels';
 
 describe('getNextStopBannerLabel', () => {
@@ -86,5 +88,32 @@ describe('getDigitalCardLabel', () => {
         qrLabel: 'Código QR del carnet',
       }),
     ).toBe('Carnet digital de Ñan. Andrés Aucancela, Sistemas de Información, 1750XXXXXX. Código QR del carnet.');
+  });
+});
+
+describe('getSensorTileLabel', () => {
+  it('lee la etiqueta, el valor mostrado y el estado', () => {
+    expect(getSensorTileLabel({ label: 'Velocidad · Bus 12', displayValue: '18 km/h', statusLabel: 'En línea' })).toBe(
+      'Velocidad · Bus 12: 18 km/h. Estado: En línea.',
+    );
+  });
+});
+
+describe('getChartCardLabel', () => {
+  const data = [
+    { label: 'L', value: 120 },
+    { label: 'M', value: 90 },
+  ];
+
+  it('lee título, subtítulo, variación y cada barra', () => {
+    expect(getChartCardLabel({ title: 'Viajes', subtitle: 'Esta semana', deltaLabel: '+12%', data })).toBe(
+      'Viajes. Esta semana. +12%. L 120, M 90.',
+    );
+  });
+
+  it('sin variación, la omite', () => {
+    expect(getChartCardLabel({ title: 'Viajes', subtitle: 'Esta semana', data })).toBe(
+      'Viajes. Esta semana. L 120, M 90.',
+    );
   });
 });
