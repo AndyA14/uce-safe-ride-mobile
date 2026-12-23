@@ -1,0 +1,41 @@
+// Frases que lee el lector de pantalla en NextStopBanner, RouteCardCompact y LiveBusHero.
+// Lógica pura: no importa el tema ni componentes, para poder probarla.
+
+function minutesWord(minutes: number): string {
+  return minutes === 1 ? 'minuto' : 'minutos';
+}
+
+export function getNextStopBannerLabel(p: {
+  stopName: string;
+  distance: string;
+  waitingCount: number;
+  arrivalTime: string;
+}): string {
+  return `Siguiente parada: ${p.stopName}, a ${p.distance}. ${p.waitingCount} esperando, llegada ${p.arrivalTime}.`;
+}
+
+export function getRouteCardCompactLabel(p: {
+  lineLabel: string;
+  title: string;
+  subtitle: string;
+  etaMinutes: number;
+  isFavorite?: boolean;
+}): string {
+  const favorite = p.isFavorite ? ', favorita' : '';
+  return `Ruta ${p.lineLabel}, ${p.title}${favorite}. ${p.subtitle}. Próximo en ${p.etaMinutes} ${minutesWord(p.etaMinutes)}.`;
+}
+
+export function getLiveBusHeroLabel(p: {
+  busNumber: string;
+  lineLabel: string;
+  etaMinutes: number;
+  stopName: string;
+  detail: string;
+  updatedLabel: string;
+}): string {
+  return (
+    `En vivo, bus ${p.busNumber}, ruta ${p.lineLabel}. ` +
+    `Llega a tu parada, ${p.stopName}, en ${p.etaMinutes} ${minutesWord(p.etaMinutes)}. ` +
+    `${p.detail}. Actualizado ${p.updatedLabel}.`
+  );
+}
