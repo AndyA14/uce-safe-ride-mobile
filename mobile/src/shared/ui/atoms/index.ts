@@ -19,3 +19,5 @@ export { Progress } from './Progress';
 export type { ProgressProps } from './Progress';
 export { Logo } from './Logo';
 export type { LogoProps } from './Logo';
+export { KunturAvatar } from './KunturAvatar';
+export type { KunturAvatarProps, KunturState } from './KunturAvatar';
