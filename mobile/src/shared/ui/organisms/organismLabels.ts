@@ -64,8 +64,12 @@ export function getDigitalCardLabel(p: {
   return `Carnet digital de ${p.appName}. ${p.name}, ${p.career}, ${p.idLabel}. ${p.qrLabel}.`;
 }
 
-export function getSensorTileLabel(p: { label: string; displayValue: string; statusLabel: string }): string {
-  return `${p.label}: ${p.displayValue}. Estado: ${p.statusLabel}.`;
+// En offline la tarjeta muestra "—", que el lector pronuncia "raya": en la frase se dice "sin dato".
+const SENSOR_NO_DATA = 'sin dato';
+
+export function getSensorTileLabel(p: { label: string; value: string; offline: boolean; statusLabel: string }): string {
+  const value = p.offline ? SENSOR_NO_DATA : p.value;
+  return `${p.label}: ${value}. Estado: ${p.statusLabel}.`;
 }
 
 export function getChartCardLabel(p: {

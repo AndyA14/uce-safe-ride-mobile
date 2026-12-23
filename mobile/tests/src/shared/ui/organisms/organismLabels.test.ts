@@ -92,10 +92,16 @@ describe('getDigitalCardLabel', () => {
 });
 
 describe('getSensorTileLabel', () => {
-  it('lee la etiqueta, el valor mostrado y el estado', () => {
-    expect(getSensorTileLabel({ label: 'Velocidad · Bus 12', displayValue: '18 km/h', statusLabel: 'En línea' })).toBe(
-      'Velocidad · Bus 12: 18 km/h. Estado: En línea.',
-    );
+  it('lee la etiqueta, el valor y el estado', () => {
+    expect(
+      getSensorTileLabel({ label: 'Velocidad · Bus 12', value: '18 km/h', offline: false, statusLabel: 'En línea' }),
+    ).toBe('Velocidad · Bus 12: 18 km/h. Estado: En línea.');
+  });
+
+  it('en offline dice "sin dato" en lugar del valor (en pantalla se ve "—")', () => {
+    expect(
+      getSensorTileLabel({ label: 'Velocidad · Bus 12', value: '0 km/h', offline: true, statusLabel: 'Sin señal' }),
+    ).toBe('Velocidad · Bus 12: sin dato. Estado: Sin señal.');
   });
 });
 

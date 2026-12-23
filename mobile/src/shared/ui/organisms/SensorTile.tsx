@@ -96,7 +96,12 @@ export function SensorTile({ state, value, label, trend, icon = 'gauge', statusL
     <View
       style={tileStyle}
       accessible
-      accessibilityLabel={getSensorTileLabel({ label, displayValue, statusLabel: shownStatusLabel })}
+      accessibilityLabel={getSensorTileLabel({
+        label,
+        value,
+        offline: state === 'offline',
+        statusLabel: shownStatusLabel,
+      })}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: TOP_ROW_GAP }}>
         <View
