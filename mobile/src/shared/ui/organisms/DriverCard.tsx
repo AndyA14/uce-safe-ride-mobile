@@ -49,7 +49,8 @@ const DETAIL_OPACITY = 0.8;
 // Frase que lee el lector de pantalla en lugar de cada texto suelto.
 function getAccessibilityLabel({ name, rating, reviewCount, verified }: DriverCardProps): string {
   const verifiedText = verified ? ', conductor verificado' : '';
-  return `${name}, calificación ${rating} de ${STAR_COUNT}, ${reviewCount} reseñas${verifiedText}.`;
+  const reviews = reviewCount === 1 ? 'reseña' : 'reseñas';
+  return `${name}, calificación ${rating} de ${STAR_COUNT}, ${reviewCount} ${reviews}${verifiedText}.`;
 }
 
 export function DriverCard(props: DriverCardProps) {
@@ -138,7 +139,8 @@ export function DriverCard(props: DriverCardProps) {
           </View>
         )}
 
-        <Text style={[typography.displayLarge, { color: colors.text.onBrand }]}>{name}</Text>
+        {/* Desviación mínima del Figma: centrado también si el nombre pasa a dos líneas. */}
+        <Text style={[typography.displayLarge, { color: colors.text.onBrand, textAlign: 'center' }]}>{name}</Text>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: RATING_GAP }}>
           {Array.from({ length: STAR_COUNT }, (_, index) => (

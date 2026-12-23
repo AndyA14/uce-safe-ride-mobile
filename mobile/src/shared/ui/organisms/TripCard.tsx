@@ -46,6 +46,8 @@ const STOPS_GAP = spacing.xs; // 4
 const STOP_ROW_GAP = spacing.sm; // 8
 const STOP_ICON_SIZE = 16;
 const FACTS_GAP = 14; // no hay token para 14
+// No está en el Figma: separación entre líneas si los 3 datos no caben en una (pantallas angostas).
+const FACTS_ROW_GAP = spacing.xs; // 4
 const FACT_GAP = 5; // no hay token para 5
 const FACT_ICON_SIZE = 14;
 // No está en el Figma: misma respuesta al toque que SegmentedControl y BottomNav.
@@ -99,7 +101,10 @@ export function TripCard(props: TripCardProps) {
           </View>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: FACTS_GAP }}>
+        {/* Desviación del Figma: en pantallas angostas los datos pasan a una segunda línea en vez de salirse. */}
+        <View
+          style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: FACTS_GAP, rowGap: FACTS_ROW_GAP }}
+        >
           <Fact icon="clock" label={`Sale ${props.departureTime}`} />
           <Fact icon="armchair" label={`${props.seatsTaken}/${props.seatsTotal} asientos`} />
           <Fact icon="bus-front" label={`Bus ${props.busNumber}`} />
