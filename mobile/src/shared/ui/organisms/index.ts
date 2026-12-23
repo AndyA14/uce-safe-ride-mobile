@@ -31,3 +31,5 @@ export { ChatInput } from './ChatInput';
 export type { ChatInputProps } from './ChatInput';
 export { PushNotification } from './PushNotification';
 export type { PushNotificationProps } from './PushNotification';
+export { PlacesCarousel } from './PlacesCarousel';
+export type { PlacesCarouselItem, PlacesCarouselProps } from './PlacesCarousel';

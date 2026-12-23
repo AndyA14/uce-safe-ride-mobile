@@ -7,6 +7,7 @@ import {
   getLiveBusHeroLabel,
   getNextStopBannerLabel,
   getPaymentSummaryLabel,
+  getPlacesCarouselItemLabel,
   getPushNotificationLabel,
   getRouteCardCompactLabel,
   getSensorTileLabel,
@@ -276,5 +277,18 @@ describe('getPushNotificationLabel', () => {
 
   it('salta las partes vacías', () => {
     expect(getPushNotificationLabel({ ...base, timeLabel: ' ', body: '' })).toBe('Ñan. Tu bus llega en 3 min 🚌.');
+  });
+});
+
+describe('getPlacesCarouselItemLabel', () => {
+  it('lee el nombre y el detalle', () => {
+    expect(getPlacesCarouselItemLabel({ name: 'Facultad de Ingeniería', detail: '4 min a pie' })).toBe(
+      'Facultad de Ingeniería, 4 min a pie.',
+    );
+  });
+
+  it('salta la parte vacía', () => {
+    expect(getPlacesCarouselItemLabel({ name: 'Biblioteca', detail: '  ' })).toBe('Biblioteca.');
+    expect(getPlacesCarouselItemLabel({ name: '', detail: '4 min a pie' })).toBe('4 min a pie.');
   });
 });

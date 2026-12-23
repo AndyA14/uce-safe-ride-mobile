@@ -172,3 +172,7 @@ export function getChartCardLabel(p: {
 export function getPushNotificationLabel(p: { appName: string; timeLabel: string; title: string; body: string }): string {
   return sentences(join([p.appName, p.timeLabel], ', '), p.title, p.body);
 }
+
+export function getPlacesCarouselItemLabel(p: { name: string; detail: string }): string {
+  return sentences(join([p.name, p.detail], ', '));
+}
