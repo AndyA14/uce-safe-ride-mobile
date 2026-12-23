@@ -168,3 +168,7 @@ export function getChartCardLabel(p: {
   );
   return sentences(p.title, p.subtitle, p.deltaLabel, bars);
 }
+
+export function getPushNotificationLabel(p: { appName: string; timeLabel: string; title: string; body: string }): string {
+  return sentences(join([p.appName, p.timeLabel], ', '), p.title, p.body);
+}

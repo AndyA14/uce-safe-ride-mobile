@@ -7,6 +7,7 @@ import {
   getLiveBusHeroLabel,
   getNextStopBannerLabel,
   getPaymentSummaryLabel,
+  getPushNotificationLabel,
   getRouteCardCompactLabel,
   getSensorTileLabel,
   getTripCardLabel,
@@ -256,5 +257,24 @@ describe('partes vacías en las frases', () => {
         ],
       }),
     ).toBe('Viajes. L 6, M sin dato.');
+  });
+});
+
+describe('getPushNotificationLabel', () => {
+  const base = {
+    appName: 'Ñan',
+    timeLabel: 'ahora',
+    title: 'Tu bus llega en 3 min 🚌',
+    body: 'El bus 12 de la ruta N1 está cerca de La Prensa.',
+  };
+
+  it('lee la app, la hora, el título y el texto, sin duplicar el punto', () => {
+    expect(getPushNotificationLabel(base)).toBe(
+      'Ñan, ahora. Tu bus llega en 3 min 🚌. El bus 12 de la ruta N1 está cerca de La Prensa.',
+    );
+  });
+
+  it('salta las partes vacías', () => {
+    expect(getPushNotificationLabel({ ...base, timeLabel: ' ', body: '' })).toBe('Ñan. Tu bus llega en 3 min 🚌.');
   });
 });
