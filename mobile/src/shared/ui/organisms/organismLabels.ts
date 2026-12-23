@@ -2,6 +2,7 @@
 // Lógica pura: no importa el tema ni componentes, para poder probarla.
 // Las partes vacías (o solo con espacios) se saltan, para que no queden ". ." ni ", ,".
 import { getReviewsText, hasRating, STAR_COUNT } from './driverRating';
+import type { PermissionKind, PermissionState } from './PermissionIllustration';
 
 /** El texto sin espacios a los lados; vacío si no hay texto. */
 function clean(text: string | undefined): string {
@@ -175,4 +176,21 @@ export function getPushNotificationLabel(p: { appName: string; timeLabel: string
 
 export function getPlacesCarouselItemLabel(p: { name: string; detail: string }): string {
   return sentences(join([p.name, p.detail], ', '));
+}
+
+// Nombres de los permisos y de sus estados para el lector de pantalla.
+const PERMISSION_NAMES: Record<PermissionKind, string> = {
+  location: 'ubicación',
+  camera: 'cámara',
+  phone: 'teléfono',
+  notifications: 'notificaciones',
+};
+
+const PERMISSION_STATE_TEXTS: Record<PermissionState, string> = {
+  request: 'pendiente de solicitar',
+  denied: 'denegado',
+};
+
+export function getPermissionIllustrationLabel(permission: PermissionKind, state: PermissionState): string {
+  return sentences(`Permiso de ${PERMISSION_NAMES[permission]}: ${PERMISSION_STATE_TEXTS[state]}`);
 }

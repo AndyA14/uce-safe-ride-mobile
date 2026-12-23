@@ -7,6 +7,7 @@ import {
   getLiveBusHeroLabel,
   getNextStopBannerLabel,
   getPaymentSummaryLabel,
+  getPermissionIllustrationLabel,
   getPlacesCarouselItemLabel,
   getPushNotificationLabel,
   getRouteCardCompactLabel,
@@ -290,5 +291,24 @@ describe('getPlacesCarouselItemLabel', () => {
   it('salta la parte vacía', () => {
     expect(getPlacesCarouselItemLabel({ name: 'Biblioteca', detail: '  ' })).toBe('Biblioteca.');
     expect(getPlacesCarouselItemLabel({ name: '', detail: '4 min a pie' })).toBe('4 min a pie.');
+  });
+});
+
+describe('getPermissionIllustrationLabel', () => {
+  it('lee el estado solicitar', () => {
+    expect(getPermissionIllustrationLabel('location', 'request')).toBe('Permiso de ubicación: pendiente de solicitar.');
+  });
+
+  it('lee el estado denegado', () => {
+    expect(getPermissionIllustrationLabel('location', 'denied')).toBe('Permiso de ubicación: denegado.');
+  });
+
+  it('nombra los 4 permisos', () => {
+    expect(getPermissionIllustrationLabel('camera', 'request')).toBe('Permiso de cámara: pendiente de solicitar.');
+    expect(getPermissionIllustrationLabel('phone', 'denied')).toBe('Permiso de teléfono: denegado.');
+    expect(getPermissionIllustrationLabel('notifications', 'request')).toBe(
+      'Permiso de notificaciones: pendiente de solicitar.',
+    );
+    expect(getPermissionIllustrationLabel('location', 'denied')).toBe('Permiso de ubicación: denegado.');
   });
 });
