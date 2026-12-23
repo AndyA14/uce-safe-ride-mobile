@@ -1,5 +1,6 @@
 import { env } from '@shared/config/env';
 import { ApiError } from './ApiError';
+import { withSession } from './sessionManager';
 
 type RequestOptions = {
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -7,7 +8,7 @@ type RequestOptions = {
     accessToken?: string;
 };
 
-export async function httpClient(
+async function sendRequest(
     path: `/${string}`,
     options: RequestOptions = {},
 ): Promise<unknown> {
@@ -60,4 +61,29 @@ export async function httpClient(
     }
 
     return response.json();
+}
+
+// El canje se envía sin token de acceso y nunca se reintenta a sí mismo.
+function exchangeRefreshToken(refreshToken: string): Promise<unknown> {
+    return sendRequest('/auth/refresh', {
+        method: 'POST',
+        body: { refresh_token: refreshToken },
+    });
+}
+
+type ClientOptions =
+    | (RequestOptions & { auth?: false })
+    | (Omit<RequestOptions, 'accessToken'> & { auth: true; accessToken?: never });
+
+// Usa { auth: true } para rutas protegidas. Login y registro son públicos.
+export async function httpClient(
+    path: `/${string}`,
+    options: ClientOptions = {},
+): Promise<unknown> {
+    if (!options.auth) return sendRequest(path, options);
+
+    return withSession(
+        accessToken => sendRequest(path, { ...options, accessToken }),
+        exchangeRefreshToken,
+    );
 }
