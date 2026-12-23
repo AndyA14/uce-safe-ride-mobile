@@ -28,7 +28,7 @@ export type Theme = {
 const ThemeContext = createContext<Theme | null>(null);
 
 // Entrega el tema a toda la app. El modo (claro u oscuro) sigue al del teléfono
-// (app.json tiene userInterfaceStyle: automatic). Carga las fuentes antes de mostrar nada.
+// (app.config.ts tiene userInterfaceStyle: automatic). Carga las fuentes antes de mostrar nada.
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const scheme = useColorScheme();
   const mode: ThemeMode = scheme === 'dark' ? 'dark' : 'light';
