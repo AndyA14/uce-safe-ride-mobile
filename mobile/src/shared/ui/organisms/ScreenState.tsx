@@ -9,12 +9,16 @@ import { getScreenStateConfig, type ScreenStateKind } from './screenStateConfig'
 
 export type ScreenStateProps = {
   state: ScreenStateKind;
-  /** Por ejemplo "Aún no tienes reservas". */
-  title: string;
-  message: string;
-  /** El botón solo se muestra si llegan actionLabel y onActionPress (en el Figma siempre aparece). */
+  /** Por defecto, el título del Figma para el estado (por ejemplo "Aún no tienes reservas"). */
+  title?: string;
+  /** Por defecto, el mensaje del Figma para el estado. */
+  message?: string;
+  /** Por defecto, el texto del Figma para el estado (por ejemplo "Ver rutas"). */
   actionLabel?: string;
+  /** El botón solo se muestra si llega (en el Figma siempre aparece). */
   onActionPress?: () => void;
+  /** Solo en offline: hora de los horarios guardados, por ejemplo "06:20". Si no llega, el mensaje va sin hora. */
+  savedAt?: string;
 };
 
 // Medidas del Figma que no tienen token en el tema.
@@ -41,9 +45,9 @@ function getStateColors(state: ScreenStateKind, colors: ColorTokens): StateColor
   }
 }
 
-export function ScreenState({ state, title, message, actionLabel, onActionPress }: ScreenStateProps) {
+export function ScreenState({ state, title, message, actionLabel, onActionPress, savedAt }: ScreenStateProps) {
   const { colors, typography, elevation } = useTheme();
-  const config = getScreenStateConfig(state);
+  const config = getScreenStateConfig(state, savedAt);
   const stateColors = getStateColors(state, colors);
 
   const containerStyle: ViewStyle = {
@@ -85,20 +89,26 @@ export function ScreenState({ state, title, message, actionLabel, onActionPress 
       </View>
 
       <Text accessibilityRole="header" style={[typography.titleLarge, { color: colors.text.primary, textAlign: 'center' }]}>
-        {title}
+        {title ?? config.title}
       </Text>
 
       {/* Ocupa el ancho disponible. */}
       <Text style={[typography.bodyMedium, { alignSelf: 'stretch', color: colors.text.muted, textAlign: 'center' }]}>
-        {message}
+        {message ?? config.message}
       </Text>
 
-      {/* Desviación del Figma: el botón solo aparece si hay texto y qué hacer al tocarlo. */}
-      {actionLabel && onActionPress && (
+      {/* Desviación del Figma: el botón solo aparece si hay qué hacer al tocarlo. */}
+      {onActionPress && (
         // Envuelto en un View: Button en tamaño md se alinea a la izquierda (alignSelf flex-start)
         // y le gana al centrado del padre. El View sí se centra y mide lo mismo que el botón.
         <View>
-          <Button label={actionLabel} onPress={onActionPress} variant={config.buttonVariant} size="md" />
+          <Button
+            label={actionLabel ?? config.actionLabel}
+            onPress={onActionPress}
+            variant={config.buttonVariant}
+            size="md"
+            icon={config.buttonIcon}
+          />
         </View>
       )}
     </View>
