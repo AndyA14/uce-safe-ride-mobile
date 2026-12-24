@@ -44,8 +44,9 @@ export function BottomNav({ role, activeTab, onTabPress }: BottomNavProps) {
     borderWidth: BAR_BORDER_WIDTH,
     borderColor: colors.border.divider,
     backgroundColor: colors.bg.surface,
-    // Sombra del Figma: 0, 12, desenfoque 48, #1F2687 al 22 % (= elevation3).
-    ...elevation.elevation3,
+    // Sombra: el prototipo aprobado usa elevation2 (0, 8, desenfoque 32, #0033A0 al 10 %) en todas
+    // las pantallas; la librería del Figma define elevation3 y se siguió el prototipo.
+    ...elevation.elevation2,
   };
 
   return (
