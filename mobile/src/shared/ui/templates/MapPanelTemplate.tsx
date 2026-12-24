@@ -14,7 +14,7 @@ import { MAP_CONTROLS_TOP, getMapPanelLayout } from './mapPanelLayout';
 import { CONTENT_MAX_WIDTH, SCREEN_BOTTOM_MIN } from './screenLayout';
 
 export type MapPanelTemplateProps = {
-  /** Bloque 1: mapa, de fondo. */
+  /** Bloque 1: mapa, de fondo. Debe llenar su contenedor (flex: 1 o StyleSheet.absoluteFill). */
   map: ReactNode;
   /** Bloque 2: controles flotantes sobre el mapa. */
   controls: ReactNode;
@@ -76,7 +76,13 @@ export function MapPanelTemplate({ map, controls, sheet, bottomNav, initialSnapI
 
     return (
       <View style={rootStyle}>
-        <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: width - panelWidth }}>{map}</View>
+        {/* El mapa llega hasta el borde izquierdo del panel (right = panelWidth) en vez de usar
+            un ancho calculado con useWindowDimensions: en Android ese ancho puede ser menor que el
+            de la vista raíz (barras del sistema o recortes de pantalla en horizontal) y quedaba una
+            franja del fondo entre el mapa y el panel. */}
+        <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: panelWidth, overflow: 'hidden' }}>
+          <View style={StyleSheet.absoluteFill}>{map}</View>
+        </View>
         <View
           pointerEvents="box-none"
           style={{

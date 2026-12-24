@@ -3,7 +3,7 @@
 // Pegado al borde inferior, con 3 alturas de anclaje y un grabber para arrastrarlo.
 // Componente interno: no se exporta en index.ts, lo usan las plantillas de esta carpeta.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, PanResponder, View, type ViewStyle } from 'react-native';
+import { Animated, PanResponder, ScrollView, View, type ViewStyle } from 'react-native';
 
 import { spacing, useTheme } from '@shared/theme';
 
@@ -150,7 +150,6 @@ export function BottomSheet({
   };
 
   const contentStyle: ViewStyle = {
-    flex: 1,
     paddingHorizontal: SHEET_PADDING_HORIZONTAL,
     paddingBottom: bottomInset,
   };
@@ -169,7 +168,17 @@ export function BottomSheet({
             }}
           />
         </View>
-        <View style={contentStyle}>{children}</View>
+        {/* No está en el Figma: el Figma no define el scroll del panel; se añade porque en horizontal
+            el contenido no cabe. Así siempre se llega a él por encima de la BottomNav.
+            El arrastre sigue siendo solo desde el grabber. */}
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={contentStyle}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {children}
+        </ScrollView>
       </View>
     </Animated.View>
   );
