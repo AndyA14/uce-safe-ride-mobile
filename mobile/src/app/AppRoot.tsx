@@ -5,6 +5,7 @@ import { useColorScheme, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { darkColors, lightColors, ThemeProvider } from '@shared/theme';
+import { ToastProvider } from '@shared/toast';
 
 import { RootNavigator } from './navigation/RootNavigator';
 import { getStatusBarStyle, getThemeMode } from './rootTheme';
@@ -22,7 +23,10 @@ export function AppRoot() {
       <View style={{ flex: 1, backgroundColor: background }}>
         <ThemeProvider>
           <SessionRoleProvider>
-            <RootNavigator />
+            {/* Los avisos se dibujan encima de la navegación. */}
+            <ToastProvider>
+              <RootNavigator />
+            </ToastProvider>
           </SessionRoleProvider>
         </ThemeProvider>
       </View>
