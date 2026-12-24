@@ -9,3 +9,5 @@ export { DetailTemplate } from './DetailTemplate';
 export type { DetailTemplateProps } from './DetailTemplate';
 export { RechargeTemplate } from './RechargeTemplate';
 export type { RechargeTemplateProps } from './RechargeTemplate';
+export { ChatTemplate } from './ChatTemplate';
+export type { ChatTemplateProps } from './ChatTemplate';
