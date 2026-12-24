@@ -7,7 +7,7 @@ import { ScrollView, View, type ViewStyle } from 'react-native';
 import { spacing, useLayout } from '@shared/theme';
 
 import { Screen } from './Screen';
-import { CONTENT_MAX_WIDTH } from './screenLayout';
+import { TemplateBottomNav } from './TemplateBottomNav';
 
 export type DashboardTemplateProps = {
   /** Bloque 1: a todo el ancho (el TopBar ya trae su margen de 24). */
@@ -28,7 +28,6 @@ const BLOCK_GAP = spacing.lg; // 16
 // TopBar en y = 54 con 64 de alto (termina en 118) y hero en y = 134: 16 entre ambos.
 const CONTENT_PADDING_TOP = spacing.lg; // 16
 const CONTENT_PADDING_BOTTOM = spacing.lg; // 16
-const NAV_PADDING_TOP = spacing.lg; // 16
 
 export function DashboardTemplate({ topBar, hero, notice, mainCard, bottomNav }: DashboardTemplateProps) {
   const { isLandscape } = useLayout();
@@ -51,14 +50,6 @@ export function DashboardTemplate({ topBar, hero, notice, mainCard, bottomNav }:
       gap: BLOCK_GAP,
     };
 
-    // No está en el Figma: la BottomNav se centra y no pasa de CONTENT_MAX_WIDTH (480)
-    // para que no se estire a todo el ancho.
-    const navWrapperStyle: ViewStyle = {
-      alignItems: 'center',
-      paddingHorizontal: CONTENT_PADDING_HORIZONTAL,
-      paddingTop: NAV_PADDING_TOP,
-    };
-
     return (
       <Screen fullWidth>
         {topBar}
@@ -79,9 +70,7 @@ export function DashboardTemplate({ topBar, hero, notice, mainCard, bottomNav }:
             {mainCard}
           </ScrollView>
         </View>
-        <View style={navWrapperStyle}>
-          <View style={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH }}>{bottomNav}</View>
-        </View>
+        <TemplateBottomNav>{bottomNav}</TemplateBottomNav>
       </Screen>
     );
   }
@@ -99,7 +88,7 @@ export function DashboardTemplate({ topBar, hero, notice, mainCard, bottomNav }:
         {notice}
         {mainCard}
       </ScrollView>
-      <View style={{ marginHorizontal: CONTENT_PADDING_HORIZONTAL, paddingTop: NAV_PADDING_TOP }}>{bottomNav}</View>
+      <TemplateBottomNav>{bottomNav}</TemplateBottomNav>
     </Screen>
   );
 }
