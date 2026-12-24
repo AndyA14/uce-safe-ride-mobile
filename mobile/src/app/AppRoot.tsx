@@ -1,4 +1,4 @@
-// Raíz de la app: proveedores comunes y barra de estado. App.tsx solo la renderiza.
+// Raíz de la app: proveedores comunes, barra de estado y navegación. App.tsx solo la renderiza.
 // SafeAreaProvider va por fuera de ThemeProvider (lo usan Screen y las plantillas).
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme, View } from 'react-native';
@@ -6,8 +6,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { darkColors, lightColors, ThemeProvider } from '@shared/theme';
 
+import { RootNavigator } from './navigation/RootNavigator';
 import { getStatusBarStyle, getThemeMode } from './rootTheme';
-import { TemporaryRootScreen } from './TemporaryRootScreen';
+import { SessionRoleProvider } from './session/useSessionRole';
 
 export function AppRoot() {
   // ThemeProvider no dibuja nada hasta que cargan las fuentes. Por eso el modo se calcula
@@ -20,7 +21,9 @@ export function AppRoot() {
     <SafeAreaProvider>
       <View style={{ flex: 1, backgroundColor: background }}>
         <ThemeProvider>
-          <TemporaryRootScreen />
+          <SessionRoleProvider>
+            <RootNavigator />
+          </SessionRoleProvider>
         </ThemeProvider>
       </View>
       <StatusBar style={getStatusBarStyle(mode)} />
