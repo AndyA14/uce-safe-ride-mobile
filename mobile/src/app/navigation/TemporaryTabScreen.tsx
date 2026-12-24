@@ -2,13 +2,14 @@
 // para comprobar que la barra queda como en el Figma, e incluye el selector de rol temporal.
 // Se reemplaza por las pantallas reales de cada módulo.
 import { useRoute } from '@react-navigation/native';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { spacing } from '@shared/theme';
 import { useToast } from '@shared/toast';
 import { Button } from '@shared/ui/atoms';
 import { AlertCard, SegmentedControl } from '@shared/ui/molecules';
-import { TopBar } from '@shared/ui/organisms';
+import { RouteMenuOverlay, TopBar, TripCard } from '@shared/ui/organisms';
 import { DashboardTemplate } from '@shared/ui/templates';
 
 import { useSessionRole } from '../session/useSessionRole';
@@ -26,43 +27,78 @@ export function TemporaryTabScreen() {
   const { role, setRole } = useSessionRole();
   const route = useRoute();
   const toast = useToast();
+  const [routeMenuVisible, setRouteMenuVisible] = useState(false);
   const roleLabel = ROLE_OPTIONS.find((option) => option.value === role)?.label ?? role;
 
+  // TEMPORAL (USR-87): cada acción del menú de prueba lo cierra y muestra un aviso.
+  const closeMenuWith = (message: string) => () => {
+    setRouteMenuVisible(false);
+    toast.show({ icon: 'check', message });
+  };
+
   return (
-    <DashboardTemplate
-      topBar={<TopBar variant="greeting" greeting="TEMPORAL (USR-87)" name={roleLabel} />}
-      hero={
-        <AlertCard
-          tone="info"
-          title={`Pestaña ${getTabNumber(role, route.name)} de 4`}
-          description="Pantalla temporal para comprobar la navegación por rol y la BottomNav."
-        />
-      }
-      // TEMPORAL (USR-87): botones para probar los avisos. Textos de ejemplo.
-      notice={
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-          <Button
-            label="Probar aviso"
-            size="md"
-            variant="secondary"
-            onPress={() => toast.show({ icon: 'locate-fixed', message: 'Ubicación activada' })}
+    <>
+      <DashboardTemplate
+        topBar={<TopBar variant="greeting" greeting="TEMPORAL (USR-87)" name={roleLabel} />}
+        hero={
+          <AlertCard
+            tone="info"
+            title={`Pestaña ${getTabNumber(role, route.name)} de 4`}
+            description="Pantalla temporal para comprobar la navegación por rol y la BottomNav."
           />
-          <Button
-            label="Probar deshacer"
-            size="md"
-            variant="secondary"
-            onPress={() =>
-              toast.showUndo({
-                title: 'Reserva cancelada',
-                description: 'Ruta Norte · 06:30',
-                onUndo: () => toast.show({ icon: 'check', message: 'Reserva recuperada' }),
-              })
-            }
+        }
+        // TEMPORAL (USR-87): botones para probar los avisos. Textos de ejemplo.
+        notice={
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            <Button
+              label="Probar aviso"
+              size="md"
+              variant="secondary"
+              onPress={() => toast.show({ icon: 'locate-fixed', message: 'Ubicación activada' })}
+            />
+            <Button
+              label="Probar deshacer"
+              size="md"
+              variant="secondary"
+              onPress={() =>
+                toast.showUndo({
+                  title: 'Reserva cancelada',
+                  description: 'Ruta Norte · 06:30',
+                  onUndo: () => toast.show({ icon: 'check', message: 'Reserva recuperada' }),
+                })
+              }
+            />
+            <Button label="Probar menú de ruta" size="md" variant="secondary" onPress={() => setRouteMenuVisible(true)} />
+          </View>
+        }
+        mainCard={<SegmentedControl options={ROLE_OPTIONS} value={role} onChange={setRole} />}
+        bottomNav={<RoleBottomNav />}
+      />
+      {/* TEMPORAL (USR-87): menú de ruta con una TripCard de ejemplo (la del Figma: Ruta Norte, línea N). */}
+      <RouteMenuOverlay
+        visible={routeMenuVisible}
+        onClose={() => setRouteMenuVisible(false)}
+        tripCard={
+          <TripCard
+            line="N"
+            lineLabel="N1"
+            title="Ruta Norte"
+            statusLabel="A tiempo"
+            statusTone="success"
+            originStop="La Prensa"
+            destinationStop="UCE Ciudadela"
+            etaMinutes={6}
+            departureTime="06:30"
+            seatsTaken={28}
+            seatsTotal={40}
+            busNumber="Bus 12"
           />
-        </View>
-      }
-      mainCard={<SegmentedControl options={ROLE_OPTIONS} value={role} onChange={setRole} />}
-      bottomNav={<RoleBottomNav />}
-    />
+        }
+        onFavorite={closeMenuWith('Marcada como favorita')}
+        onReminder={closeMenuWith('Recordatorio creado')}
+        onViewStops={closeMenuWith('Paradas de la ruta')}
+        onShare={closeMenuWith('Ruta compartida')}
+      />
+    </>
   );
 }
