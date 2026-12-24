@@ -24,7 +24,8 @@ export function getScreenInsets(insetTop: number, insetBottom: number): ScreenIn
 
 // En vertical el contenido ocupa todo el ancho (es el diseño del Figma).
 // En cuadrada y horizontal se limita a CONTENT_MAX_WIDTH.
-export function getContentWidth(windowWidth: number, shape: ScreenShape): number {
-  if (shape === 'portrait') return windowWidth;
+// Con fullWidth usa todo el ancho en cualquier forma (lo usan las plantillas de dos columnas).
+export function getContentWidth(windowWidth: number, shape: ScreenShape, fullWidth = false): number {
+  if (fullWidth || shape === 'portrait') return windowWidth;
   return Math.min(windowWidth, CONTENT_MAX_WIDTH);
 }

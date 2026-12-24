@@ -13,9 +13,14 @@ export type ScreenProps = {
   children: ReactNode;
   /** Estilo extra para el contenedor interno (el que tiene el ancho del contenido). */
   style?: ViewStyle;
+  /**
+   * Usa todo el ancho de la ventana, sin el tope de 480. No está en el Figma:
+   * en horizontal lo usan las plantillas de dos columnas, porque en 480 no caben dos columnas.
+   */
+  fullWidth?: boolean;
 };
 
-export function Screen({ children, style }: ScreenProps) {
+export function Screen({ children, style, fullWidth = false }: ScreenProps) {
   const { colors } = useTheme();
   const { width, shape } = useLayout();
   const insets = useSafeAreaInsets();
@@ -33,7 +38,7 @@ export function Screen({ children, style }: ScreenProps) {
   const contentStyle: ViewStyle = {
     flex: 1,
     alignSelf: 'center',
-    width: getContentWidth(width, shape),
+    width: getContentWidth(width, shape, fullWidth),
   };
 
   return (
