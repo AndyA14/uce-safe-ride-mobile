@@ -41,3 +41,5 @@ export { Toast } from './Toast';
 export type { ToastProps } from './Toast';
 export { UndoToast } from './UndoToast';
 export type { UndoToastProps } from './UndoToast';
+export { RouteMenuOverlay } from './RouteMenuOverlay';
+export type { RouteMenuOverlayProps } from './RouteMenuOverlay';
