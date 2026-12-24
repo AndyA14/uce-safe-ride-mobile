@@ -7,3 +7,5 @@ export { ListTemplate } from './ListTemplate';
 export type { ListTemplateProps } from './ListTemplate';
 export { DetailTemplate } from './DetailTemplate';
 export type { DetailTemplateProps } from './DetailTemplate';
+export { RechargeTemplate } from './RechargeTemplate';
+export type { RechargeTemplateProps } from './RechargeTemplate';
