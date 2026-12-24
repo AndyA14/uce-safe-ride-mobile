@@ -1,19 +1,6 @@
-import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
-
-import { brand } from '@shared/config/brand';
+// Punto de entrada de Expo: solo renderiza la raíz real de la app (src/app/).
+import { AppRoot } from '@app/AppRoot';
 
 export default function App() {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>{brand.appName}</Text>
-      <Text>Movilidad segura para la comunidad UCE</Text>
-      <StatusBar style="auto" />
-    </View>
-  );
+  return <AppRoot />;
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 24, fontWeight: '700', marginBottom: 8 },
-});
