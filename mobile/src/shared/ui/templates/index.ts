@@ -3,3 +3,5 @@ export { Screen } from './Screen';
 export type { ScreenProps } from './Screen';
 export { DashboardTemplate } from './DashboardTemplate';
 export type { DashboardTemplateProps } from './DashboardTemplate';
+export { ListTemplate } from './ListTemplate';
+export type { ListTemplateProps } from './ListTemplate';
