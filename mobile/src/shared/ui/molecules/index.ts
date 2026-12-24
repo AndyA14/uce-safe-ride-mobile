@@ -17,3 +17,5 @@ export { SlideToConfirm } from './SlideToConfirm';
 export type { SlideToConfirmProps, SlideToConfirmAction } from './SlideToConfirm';
 export { PaymentOption } from './PaymentOption';
 export type { PaymentOptionProps } from './PaymentOption';
+export { ActionMenu } from './ActionMenu';
+export type { ActionMenuOption, ActionMenuProps } from './ActionMenu';
