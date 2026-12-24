@@ -5,3 +5,5 @@ export { DashboardTemplate } from './DashboardTemplate';
 export type { DashboardTemplateProps } from './DashboardTemplate';
 export { ListTemplate } from './ListTemplate';
 export type { ListTemplateProps } from './ListTemplate';
+export { DetailTemplate } from './DetailTemplate';
+export type { DetailTemplateProps } from './DetailTemplate';
