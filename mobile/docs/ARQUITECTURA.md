@@ -9,6 +9,16 @@ Lo que existe hoy:
 ```
 src/
 ├── app/
+│   ├── AppRoot.tsx                 # Raíz: proveedores, barra de estado y navegación
+│   ├── rootTheme.ts                # Modo del tema y estilo de la barra de estado
+│   ├── navigation/
+│   │   ├── RootNavigator.tsx       # Elige las pestañas según el rol
+│   │   ├── RoleTabsNavigator.tsx   # 4 pestañas por rol, sin barra propia
+│   │   ├── RoleBottomNav.tsx       # BottomNav conectada a la navegación
+│   │   ├── roleTabs.ts             # Rutas de cada pestaña por rol
+│   │   └── TemporaryTabScreen.tsx  # TEMPORAL: pantalla de prueba de cada pestaña
+│   └── session/
+│       └── useSessionRole.tsx      # Rol de la sesión (TEMPORAL, con selector de prueba)
 └── shared/
     ├── api/
     ├── config/
@@ -23,6 +33,10 @@ src/
     │   ├── elevation.ts
     │   ├── ThemeProvider.tsx
     │   ├── layout.ts
+    │   └── index.ts
+    ├── toast/
+    │   ├── ToastProvider.tsx
+    │   ├── toastLayout.ts
     │   └── index.ts
     └── ui/
         ├── atoms/
@@ -48,6 +62,7 @@ src/
         │   ├── SegmentedControl.tsx
         │   ├── SlideToConfirm.tsx
         │   ├── PaymentOption.tsx
+        │   ├── ActionMenu.tsx
         │   └── index.ts
         ├── organisms/
         │   ├── TopBar.tsx
@@ -69,12 +84,17 @@ src/
         │   ├── PlacesCarousel.tsx
         │   ├── PermissionIllustration.tsx
         │   ├── ChatBubble.tsx
+        │   ├── Toast.tsx
+        │   ├── UndoToast.tsx
+        │   ├── RouteMenuOverlay.tsx
         │   ├── bottomNavTabs.ts
         │   ├── driverRating.ts
         │   ├── screenStateConfig.ts
         │   ├── organismLabels.ts
         │   ├── chartMath.ts
         │   ├── placesCarouselMath.ts
+        │   ├── undoToastMath.ts
+        │   ├── routeMenuOverlayLayout.ts
         │   └── index.ts
         └── templates/
             ├── Screen.tsx               # Base: fondo, área segura y ancho máximo
@@ -111,6 +131,7 @@ src/modules/<contexto>/
 | `shared/api/` | Cliente HTTP común y manejo de errores de la API | Todos los módulos llaman al backend de la misma forma. |
 | `shared/config/` | Variables de entorno (`env.ts`): URL del servidor, de la API y del canal en vivo. Marca (`brand`): nombre de la app y de la mascota | Un solo lugar lee la configuración y avisa si falta algo. Un solo lugar define el nombre de la app y de la mascota. |
 | `shared/theme/` | Colores, espacios y tipografía | La línea gráfica se cambia en un solo sitio. |
+| `shared/toast/` | Avisos (`ToastProvider` y `useToast()`) | Cualquier módulo muestra un aviso sin importar de `app/`. |
 | `shared/ui/` | Componentes visuales reutilizables | Evita repetir botones, campos o tarjetas en cada módulo. |
 | `modules/` | Las funciones de la app, una carpeta por contexto | Cada función se entiende y se cambia sin tocar las demás. |
 
@@ -180,6 +201,7 @@ import { Button, Icon } from '@shared/ui/atoms';
 | `SegmentedControl` | 2 o más opciones | `options`, `value`, `onChange` |
 | `SlideToConfirm` | Acciones `start` y `end` | `action`, `onConfirm`, `disabled` |
 | `PaymentOption` | Sin seleccionar y seleccionada | `title`, `description`, `icon`, `selected`, `onPress` |
+| `ActionMenu` | Una sola (USR-87) | `options` (`icon`, `label`, `onPress` de cada opción) |
 
 Todas se importan desde `@shared/ui/molecules`, no desde cada archivo:
 
@@ -222,6 +244,9 @@ import { InputField, ListItem } from '@shared/ui/molecules';
 | | `ChatInput` | Campo para escribir con el botón de enviar. |
 | | `PushNotification` | Aviso de la app con ícono, nombre, hora, título y texto. |
 | | `PermissionIllustration` | Ilustración de un permiso (ubicación, cámara, teléfono, notificaciones) por solicitar o denegado. |
+| | `Toast` | Aviso breve con ícono y texto (USR-87). |
+| | `UndoToast` | Aviso con «Deshacer» y cuenta regresiva (USR-87). |
+| | `RouteMenuOverlay` | Velo con la tarjeta de una ruta y su menú de acciones (USR-87). |
 
 Todos se importan desde `@shared/ui/organisms`, no desde cada archivo:
 
@@ -239,6 +264,8 @@ import { TripCard, TopBar } from '@shared/ui/organisms';
 | `organismLabels.ts` | Frases de accesibilidad de los organismos. |
 | `chartMath.ts` | Cálculos de las gráficas de `SensorTile` y `ChartCard`. |
 | `placesCarouselMath.ts` | Ancho de cada parada de `PlacesCarousel`. |
+| `undoToastMath.ts` | Cuenta regresiva de `UndoToast`. |
+| `routeMenuOverlayLayout.ts` | Ancho de la tarjeta y el menú de `RouteMenuOverlay`. |
 
 Sus pruebas están en `tests/src/shared/ui/organisms/`, con la misma estructura que `src/`. La lógica va aparte porque las pruebas que importan `@shared/theme` fallan en Jest por `expo-asset` (ver Notas); si una prueba necesita el tema, usa `jest.mock('@shared/theme', ...)`. No hay librería para probar el dibujo de los componentes (ni `@testing-library/react-native` ni `react-test-renderer`), así que el aspecto se revisa en el teléfono.
 
@@ -401,6 +428,78 @@ El hook `useLayout()`, en `shared/theme/layout.ts`, devuelve el tamaño de la ve
 
 Los componentes usan flex y no anchos fijos.
 
+## Raíz de la app y navegación
+
+`App.tsx` solo renderiza `AppRoot` (`src/app/AppRoot.tsx`). Los proveedores van en este orden, de afuera hacia adentro:
+
+```
+SafeAreaProvider › ThemeProvider › SessionRoleProvider › ToastProvider › RootNavigator
+```
+
+- **Fuentes y carga.** `ThemeProvider` carga las fuentes y no dibuja nada hasta tenerlas. Mientras tanto, `AppRoot` pinta el fondo `bg.app` del modo del teléfono y pone la barra de estado del mismo modo (`rootTheme.ts`), así no hay un destello de otro color antes de la primera pantalla. No se usa `expo-splash-screen`.
+- **React Navigation y no Expo Router.** Expo Router trata `src/app/` como carpeta de rutas (cada archivo es una ruta), y aquí `src/app/` es el arranque y la conexión entre módulos. Con React Navigation los navegadores se arman en código y las pantallas siguen en `presentation/` de cada módulo. Paquetes: `@react-navigation/native`, `@react-navigation/native-stack`, `@react-navigation/bottom-tabs` y `react-native-screens`.
+- **`RootNavigator`.** Un stack sin encabezado que monta solo las pestañas del rol actual (estudiante, conductor o admin). Al cambiar el rol se cambia de pestañas y no se puede volver a las del rol anterior. El fondo del navegador es `bg.app`.
+- **`RoleTabsNavigator`.** 4 pestañas por rol, en el orden de la `BottomNav` del Figma (`roleTabs.ts`, comprobado contra `bottomNavTabs.ts` en los tests). La barra propia del navegador está oculta.
+- **`RoleBottomNav`.** Es la `BottomNav` conectada a la navegación: marca la pestaña de la ruta actual y navega al tocar otra. Cada pantalla de pestaña la pasa a su plantilla en la prop `bottomNav`, y la plantilla la coloca como en el Figma (margen 24, 34 abajo; la `BottomNav` trae sus 68 de alto). Así la barra no se duplica.
+- **`useSessionRole()`.** Es el único punto de donde la app lee el rol (`src/app/session/useSessionRole.tsx`). Hoy es **temporal**: un estado local que empieza en `student` y se cambia con un selector de prueba (`setRole`). Lo reemplaza la sesión del módulo identity: entonces devolverá el rol del usuario que inició sesión y `setRole` desaparecerá. Quien solo lee `role` no tendrá que cambiar.
+
+**Cómo registrar una pantalla nueva en un rol:**
+1. Crea la pantalla en `presentation/` de su módulo, con una plantilla de `@shared/ui/templates`, y expórtala en el `index.ts` del módulo.
+2. Si es una pestaña, pasa `<RoleBottomNav />` en la prop `bottomNav` de la plantilla.
+3. En `RoleTabsNavigator.tsx`, usa esa pantalla como `component` de su ruta en lugar de `TemporaryTabScreen`. Las rutas de cada rol están en `ROLE_TAB_ROUTES` (`roleTabs.ts`); no cambies su orden, que es el de la `BottomNav`.
+4. Si no es una pestaña (por ejemplo un detalle que se abre encima), agrégala como `Stack.Screen` en `RootNavigator.tsx`, junto a las pestañas del rol que la usa. `RoleBottomNav` solo sabe marcar rutas de pestañas: en otra ruta marca la pestaña 1.
+
+**Pantallas temporales.** `TemporaryTabScreen` (la misma en las 4 pestañas de cada rol) y el selector de rol de `useSessionRole` son solo para probar la navegación, la `BottomNav`, los avisos y el menú de ruta. Están marcados TEMPORAL (USR-87) y se reemplazan con las pantallas reales de cada módulo y la sesión de identity.
+
+## Avisos y overlays
+
+**Avisos (`@shared/toast`).** `ToastProvider` dibuja los avisos encima de la navegación, y cualquier módulo los muestra con `useToast()`, sin importar de `app/`:
+
+```ts
+const toast = useToast();
+toast.show({ icon: 'check', message: 'Recordatorio creado' });
+toast.showUndo({ title: 'Reserva cancelada', description: 'Ruta Norte · 06:30', onUndo: deshacer });
+toast.hide();
+```
+
+- Un aviso a la vez: el nuevo reemplaza al anterior.
+- `show` muestra un `Toast` que se va solo a los 3 s. `showUndo` muestra un `UndoToast` que se va a los 5 s, cuando su barra se vacía, o al tocar «Deshacer» (después de llamar a `onUndo`).
+- Entran y salen con un fundido de 150 ms. No bloquean los toques fuera del aviso.
+- Posición fija sobre la `BottomNav` (68 de alto a `max(inset inferior, 34)` del borde): el `Toast` queda 18 por encima y el `UndoToast` 10 (112 del borde en el Figma). Los cálculos están en `toastLayout.ts`, con sus pruebas.
+- **Los 17 avisos del Figma son un solo componente.** Todos tienen la misma forma; cada pantalla pasa su ícono y su texto. Íconos que usa el Figma: `locate-fixed`, `users`, `download`, `phone`, `camera`, `file-text`, `id-card`, `route`, `check`, `bell`, `calendar`, `circle-check`, `megaphone`, `x`.
+
+**Menú de ruta.**
+- `ActionMenu` (molécula): menú con `options`, cada una con `icon`, `label` y `onPress`. Fondo `bg.surface`, sin fondo ni separadores entre opciones.
+- `RouteMenuOverlay` (organismo): velo a pantalla completa (cubre también las barras del sistema en Android) con la tarjeta de la ruta y el menú. Props: `visible`, `tripCard` (por ejemplo un `TripCard`), `onClose`, `onFavorite`, `onReminder`, `onViewStops` y `onShare`. Tocar fuera de la tarjeta y del menú, o el botón atrás de Android, llama a `onClose`. Cada acción solo llama a su callback: quien usa el overlay decide si además lo cierra. Entra y sale con el fundido de `Modal`.
+- Opciones, en el orden y con los textos del Figma: `star` «Marcar como favorita», `bell` «Crear recordatorio», `map-pin` «Ver paradas de la ruta», `navigation-2` «Compartir ruta».
+
+**Medidas del Figma que se siguieron:**
+
+| Componente | Medidas |
+|---|---|
+| `Toast` | 48 de alto con una línea; radio 18; relleno 16 a la izquierda, 18 a la derecha y 14 arriba y abajo; 12 entre ícono y texto; ícono de 20; texto blanco 15 semibold. |
+| `UndoToast` | 345 × 84; radio 20; relleno 16; título 14 semibold y subtítulo 13 medium; botón «Deshacer» de 93 × 38 con radio 12; barra de 4 de alto y radio 2 que se vacía en 5 s. Colores: tokens del modo oscuro (`bg.surfaceAlt`, `text.primary`, `text.muted`, `brand.primary`, `brand.onPrimary`, `border.default`), iguales en los dos modos. |
+| `RouteMenuOverlay` | Velo #001A57 al 45 % (`bg.scrim`); contenido centrado en vertical con margen 24 y 12 entre la tarjeta y el menú. |
+| `ActionMenu` | 345 × 220; radio 20; relleno 6; opciones de 52 de alto, radio 14, relleno lateral 12, 12 entre ícono y texto, ícono de 20 con trazo 2 y texto 16 regular, en `text.primary`. |
+
+### Desviaciones del Figma de USR-87
+
+Cada una está comentada en su archivo:
+- **`Toast`, ancho máximo y 2 líneas.** No pasa del ancho de la pantalla menos 40, y el texto largo pasa a 2 líneas: en el Figma «Documentos al día…» mide 396, más que la pantalla de 393.
+- **`Toast`, valores sin token.** El fondo #0F1729 y los rellenos de 18 y 14 son constantes locales: el Figma los define sin token. El texto 15 semibold usa `bodyMedium` con la fuente semibold del tema, porque no hay un estilo exacto.
+- **Sombras sin token.** `Toast`: 0, 8, desenfoque 24, negro al 25 %. `UndoToast`: 0, 10, desenfoque 24, #000D33 al 30 %. Son constantes locales.
+- **Duración de 3 s y fundido de 150 ms** (adiciones): el Figma no los define. El `UndoToast` dura lo que su barra (5 s).
+- **`BottomNav` con `elevation2`.** El prototipo aprobado la usa en todas las pantallas; la librería del Figma define `elevation3`. Se siguió el prototipo.
+- **Menú en modo oscuro.** El Figma solo define el claro. El menú usa `bg.surface` y el velo `bg.scrim`, que cambian con el tema.
+- **Menú en horizontal.** El Figma solo define vertical (345). La tarjeta y el menú no pasan de 480 y quedan centrados; si no caben en alto, se desplazan. Llevan 24 de relleno arriba y abajo para no quedar pegados a los bordes al desplazarse.
+
+### Preguntas abiertas de USR-87
+
+1. **Avisos sin `BottomNav`.** Los avisos siempre se colocan sobre la `BottomNav`, como en el Figma, también en pantallas que no la tienen (Detalle, Chat, conductor navegando). ¿Hace falta otra posición ahí?
+2. **`Toast` en modo oscuro.** Su fondo es el color fijo del Figma (#0F1729), igual en los dos modos, y sobre el fondo oscuro de la app contrasta poco.
+3. **`TripCard` en 360 de ancho.** En el menú de ruta, con 360 de ancho, el pie de la tarjeta pasa a 2 filas (comportamiento de USR-47).
+4. **Tope de 480 repetido.** `organisms/` no importa de `templates/` (cada nivel usa solo los inferiores), así que `RouteMenuOverlay` repite el 480 de `CONTENT_MAX_WIDTH` en `routeMenuOverlayLayout.ts`.
+
 ## Reglas de importación
 
 1. **Un módulo se importa solo por su `index.ts`**, nunca por sus carpetas internas.
@@ -527,7 +626,7 @@ El detalle de los endpoints está en [`backend/README.md`](../../backend/README.
 ## Notas
 
 - **`expo-types.d.ts`** enlaza los tipos de Expo (por ejemplo, `process.env`) con TypeScript.
-- **Aviso "Using src/app as the root directory for Expo Router":** Expo lo muestra solo porque la carpeta se llama `app`. No se usa Expo Router; la navegación será React Navigation.
+- **Aviso "Using src/app as the root directory for Expo Router":** Expo lo muestra solo porque la carpeta se llama `app`. No se usa Expo Router; la navegación es React Navigation (ver [Raíz de la app y navegación](#raíz-de-la-app-y-navegación)).
 - **Nombre de la app y de la mascota:** están en `shared/config/brand.js` (hoy "Ñan" y "Kuntur"); `app.config.ts` y la pantalla los leen de ahí. El nombre Ñan es provisional: en el Figma la página "Marca · Ñan" aún está vacía. `brand.js` es JavaScript a propósito: Expo carga `app.config.ts` con Node puro, que no entiende TypeScript ni los alias (`@shared/...`). Por eso `app.config.ts` lo importa con ruta relativa, y `brand.d.ts` le da los tipos al resto del código.
 - **Imágenes de la marca:** `assets/nan-icon.png` (ícono Ñan, 960 × 960) y `assets/kuntur/` vienen exportadas del Figma. El ícono todavía no está configurado como ícono de la app. Las poses de Kuntur (`Kuntur/Pose`) no se exportaron: se exportarán cuando alguna pantalla las use.
 - **Pruebas que importan `@shared/theme`:** fallan en Jest con "Cannot find module 'expo-asset'" (está solo dentro de `node_modules/expo/node_modules/`). Mientras tanto se usa `jest.mock('@shared/theme', ...)`, como en `tests/src/shared/ui/atoms/KunturAvatar.test.ts`. Queda pendiente para el equipo; no se arregló aquí.
