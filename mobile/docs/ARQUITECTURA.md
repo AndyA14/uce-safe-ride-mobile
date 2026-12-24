@@ -77,6 +77,19 @@ src/
         │   ├── placesCarouselMath.ts
         │   └── index.ts
         └── templates/
+            ├── Screen.tsx               # Base: fondo, área segura y ancho máximo
+            ├── DashboardTemplate.tsx    # Dashboard con hero
+            ├── ListTemplate.tsx         # Lista con filtros
+            ├── DetailTemplate.tsx       # Detalle / formulario
+            ├── RechargeTemplate.tsx     # Recarga y saldo
+            ├── ChatTemplate.tsx         # Chat del asistente
+            ├── MapPanelTemplate.tsx     # Mapa + panel
+            ├── BottomSheet.tsx          # Panel inferior de 3 alturas (interno)
+            ├── TemplateBottomNav.tsx    # BottomNav fija abajo (interno)
+            ├── screenLayout.ts          # Área segura y ancho del contenido
+            ├── bottomSheetMath.ts       # Alturas y arrastre del panel
+            ├── mapPanelLayout.ts        # Modo y ancho del panel según la forma
+            └── index.ts                 # API pública de las plantillas
 ```
 
 Lo previsto para cada módulo (`modules/` todavía no existe):
@@ -265,6 +278,86 @@ Sus pruebas están en `tests/src/shared/ui/organisms/`, con la misma estructura 
 2. **`overline` en Android.** El token (letra 13, interlineado 12) recorta las tildes y las letras con cola. Hoy hay arreglos locales: por abajo en `DigitalCard` y `NextStopBanner` (`OVERLINE_CLIP_FIX`) y en `StatTile`, y por arriba en `PushNotification`. Subir el interlineado del token a 16 haría el `Badge` de 26 de alto (22 en el Figma) y cambiaría los 9 componentes que usan `overline`. Queda a decisión del equipo.
 3. **Pista en `PlacesCarousel`.** Con más de 3 paradas el carrusel se desliza, pero no se ve ninguna parada a medias que avise de que hay más; el Figma solo dibuja 3. ¿Se quiere una pista visual?
 
+### Plantillas (Atomic Design)
+
+Una plantilla es un componente de `shared/ui/templates/` que recibe los bloques de la pantalla por props (`ReactNode`) y decide su posición, sus márgenes y cómo se adaptan a las 3 proporciones. No contiene datos ni lógica de negocio: cada bloque llega armado desde la pantalla.
+
+**`Screen`** es la base de casi todas las plantillas:
+- Pinta el fondo `bg.app` en toda la ventana, también fuera del ancho máximo.
+- Respeta el área segura: arriba `max(inset, 54)` y abajo `max(inset, 34)`.
+- En vertical el contenido ocupa todo el ancho. En 1:1 y 16:9 se centra con un ancho máximo de 480. Con `fullWidth` usa todo el ancho en cualquier forma; lo usan las plantillas de dos columnas.
+- No aplica margen lateral: el `TopBar` ya trae 24 y cada plantilla pone el 24 a sus bloques.
+- No desplaza: cada plantilla decide dónde va el scroll.
+
+| Plantilla | Componente | Props (bloques) | Vertical y cuadrada | Horizontal | Pantallas del prototipo |
+|---|---|---|---|---|---|
+| Dashboard con hero | `DashboardTemplate` | `topBar`, `hero`, `notice` (opcional), `mainCard`, `bottomNav` | Una columna: `topBar`, zona central con scroll (hero, aviso y tarjeta) y `bottomNav` fija abajo. | `fullWidth`. `topBar` arriba y dos columnas con su scroll: hero y aviso a la izquierda, tarjeta a la derecha. `bottomNav` centrada con tope de 480. | Inicio del estudiante, turno del conductor, panel admin. |
+| Lista con filtros | `ListTemplate` | `header`, `search`, `filters` (opcional), `list`, `bottomNav` | Título, buscador y filtros fijos arriba; la lista ocupa el resto; `bottomNav` fija abajo. | `fullWidth`. Dos columnas: título, buscador y filtros con scroll a la izquierda, lista a la derecha. `bottomNav` como en Dashboard. | Rutas, horarios de conductores, mis viajes, usuarios, alertas, reportes de pasajeros, bitácora. |
+| Detalle / formulario | `DetailTemplate` | `topBar`, `summary` (opcional), `content`, `action` | Una columna: `topBar`, zona central con scroll (resumen y contenido) y `action` fija abajo. | Igual que en vertical; el tope de 480 lo da `Screen`. | Login, registro, detalle de ruta, incidencia, reportar pasajero, cuenta suspendida, usuario. |
+| Recarga y saldo | `RechargeTemplate` | `topBar`, `balance`, `content`, `notice` (opcional), `action` (opcional) | Una columna: `topBar` con margen de 24, zona central con scroll (saldo, contenido y aviso) y `action` fija abajo si llega. | Igual que en vertical; el tope de 480 lo da `Screen`. | Mi saldo, recargar saldo, reservar con saldo, recarga en efectivo, ingresos del conductor. |
+| Chat del asistente | `ChatTemplate` | `topBar`, `context` (opcional), `conversation`, `quickReplies` (opcional), `input` | Una columna: `topBar`, contexto, conversación (ocupa el resto), respuestas rápidas e `input` fijo abajo. | `fullWidth`. Dos columnas: `topBar`, contexto y respuestas rápidas con scroll a la izquierda; conversación e `input` a la derecha. | Asistente de rutas, ayuda y soporte. |
+| Mapa + panel | `MapPanelTemplate` | `map`, `controls`, `sheet`, `bottomNav` (opcional), `initialSnapIndex` | No usa `Screen`: mapa a pantalla completa, controles flotantes arriba y panel abajo. En vertical el panel se arrastra entre 3 alturas; en 1:1 queda fijo en la mitad inferior, con controles y `bottomNav` centrados con tope de 480. La `bottomNav` flota encima del panel. | Mapa a la izquierda y panel a la derecha a todo el alto, de 393 de ancho sin pasar de la mitad de la pantalla. Controles solo sobre el mapa; `bottomNav` dentro de la columna del panel. | Mapa en vivo, zonas de riesgo, flota, navegación del conductor (sin `bottomNav`), nueva ruta. |
+
+Todas se importan desde `@shared/ui/templates`, no desde cada archivo:
+
+```ts
+import { DashboardTemplate, Screen } from '@shared/ui/templates';
+```
+
+**Panel inferior (`BottomSheet`).** Es propio, hecho con `PanResponder` y `Animated`, sin dependencias nuevas.
+- Tiene 3 alturas: 174 (colapsado), 352 (medio, la inicial) y 584 (expandido). Ninguna pasa de la altura máxima que le da la plantilla.
+- Se arrastra solo desde el grabber. Al soltar, va a la altura más cercana a donde llegaría en 150 ms a la velocidad del dedo, con una animación de 220 ms.
+- Si cambian la altura máxima o las alturas (por ejemplo, al girar) y la actual queda fuera, vuelve a la más cercana. Al cambiar de modo, `MapPanelTemplate` lo vuelve a montar en su altura inicial.
+- El contenido va dentro de un `ScrollView`.
+
+**Piezas internas.** No se exportan en `index.ts`:
+
+| Archivo | Qué contiene |
+|---|---|
+| `BottomSheet.tsx` | El panel inferior de `MapPanelTemplate`. |
+| `TemplateBottomNav.tsx` | Coloca la `BottomNav` fija abajo en Dashboard y Lista. |
+| `screenLayout.ts` | Área segura y ancho del contenido de `Screen`. |
+| `bottomSheetMath.ts` | Alturas del panel, a cuál ir al soltar y límites del arrastre. |
+| `mapPanelLayout.ts` | Modo, alturas y ancho del panel según la forma de la pantalla. |
+
+Los tres archivos `.ts` son lógica pura, sin imports de `react-native` ni de `@shared/theme`, y sus pruebas están en `tests/src/shared/ui/templates/`.
+
+**Medidas del prototipo aprobado:**
+- Margen lateral de 24.
+- Primer bloque a 54 del borde superior y 34 abajo.
+- Controles del mapa a 59 del borde superior.
+- Separación entre bloques: 16 en Dashboard, Lista y Detalle; 18 en Recarga; 14 en Chat.
+- Radio de 32 en las esquinas superiores del panel.
+
+**Uso:**
+- `SafeAreaProvider` (de `react-native-safe-area-context`) debe envolver la raíz de la app. Cuando exista la raíz en `src/app/`, va por fuera de `ThemeProvider`.
+- El bloque `map` de `MapPanelTemplate` debe llenar su contenedor (`flex: 1` o `StyleSheet.absoluteFill`).
+- La `list` de `ListTemplate` y la `conversation` de `ChatTemplate` deben ser un `FlatList` o `ScrollView` propio: la plantilla no los envuelve en un `ScrollView`.
+
+#### Desviaciones del Figma de USR-48
+
+Cada una está comentada en su archivo con "No está en el Figma":
+- **Tope de 480 en 1:1 y 16:9.** El contenido estirado a todo el ancho se vería mal.
+- **`fullWidth` y dos columnas en horizontal** en Dashboard, Lista y Chat. Con el tope de 480 no caben dos columnas. En Chat cambia lo que decía Jira (contenido centrado): en una sola columna la conversación se quedaba sin altura con el teléfono girado.
+- **Mapa + panel en horizontal y en 1:1.** En horizontal, el mapa va a la izquierda y el panel a la derecha, de 393 sin pasar de la mitad de la pantalla. En 1:1, el panel queda fijo en la mitad inferior. En los dos casos el panel tiene una sola altura y no se arrastra.
+- **Las 3 alturas del panel.** El prototipo usa 174, 352, 445, 465 y 584; se acordaron 174, 352 y 584.
+- **Scroll de la zona central** en las plantillas, para que la barra o la acción queden fijas aunque el contenido no quepa. **Scroll del contenido del panel**, porque en horizontal no cabe.
+- **`keyboardShouldPersistTaps="handled"`** en Detalle y Recarga: tocar el botón con el teclado abierto no necesita dos toques.
+- **`KeyboardAvoidingView` en Chat**: sin él, el teclado tapa el `ChatInput`.
+- **`BottomNav` centrada con tope de 480 en horizontal**, para que no se estire a todo el ancho.
+- **Controles del mapa a 59** frente al 54 del esquema de Plantillas: el prototipo usa 59.
+- **Relleno inferior del panel.** Con `BottomNav` es 68 (su alto) + el margen inferior + 16; el prototipo usa de 108 a 123, no un valor único. Sin `BottomNav` es el margen inferior.
+- **Acción opcional en Recarga**: Mi saldo no tiene botón.
+
+#### Preguntas abiertas de USR-48
+
+1. **Margen del `TopBar`.** Queda a 48 del borde en Mi saldo, Recargar saldo, Reservar con saldo y Recarga en efectivo (una instancia de 345 dentro de márgenes de 24), pero a 24 en Asistente de rutas (a todo el ancho). Es una inconsistencia del propio prototipo; se replicó cada una.
+2. **Horizontal y 1:1.** El Figma no los define. En horizontal, el margen superior de 54 desperdicia espacio (el teléfono de lado mide unos 360 de alto); se podría usar solo el área segura.
+3. **1:1 sin probar en dispositivo.** No se alcanza girando un teléfono; está cubierta por los tests de la lógica.
+4. **Navegación de 3 botones de Android.** El área segura inferior (unos 44) es mayor que los 34 del Figma, así que la `BottomNav` queda justo sobre la barra.
+5. **Panel en la altura baja.** Con `BottomNav`, en 174 casi todo el contenido del panel queda detrás de la nav.
+6. **Contenido real.** Las pantallas nuevas deben usar el contenido real del Figma; las pruebas se hicieron con una pantalla temporal que no se commiteó.
+
 ## DDD en el frontend
 
 **El backend manda.** Las reglas de negocio (cupos, horarios, suspensiones, permisos) se aplican en el backend y la app no las duplica: muestra el resultado y los errores que recibe. La app sí puede revisar un formulario antes de enviarlo, como un campo vacío, para ayudar a la persona.
@@ -304,7 +397,7 @@ El hook `useLayout()`, en `shared/theme/layout.ts`, devuelve el tamaño de la ve
 | De 0,8 a 1,25 | Cuadrada | `square` |
 | Mayor a 1,25 | Horizontal | `landscape` |
 
-**Previsto, todavía no implementado (USR-48):** las plantillas de `shared/ui/templates/` y el componente `Screen` usarán `useLayout()` para adaptarse a cada forma.
+**Implementado en USR-48:** las plantillas de `shared/ui/templates/` y el componente `Screen` usan `useLayout()` para adaptarse a cada forma. Ver [Plantillas (Atomic Design)](#plantillas-atomic-design).
 
 Los componentes usan flex y no anchos fijos.
 
