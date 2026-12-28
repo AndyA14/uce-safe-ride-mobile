@@ -5,6 +5,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { ComponentType } from 'react';
 
 import { ROLE_TAB_ROUTES, type SessionRole } from './roleTabs';
+import { StudentHomeTab } from './StudentHomeTab';
 import { StudentMapTab } from './StudentMapTab';
 import { TemporaryTabScreen } from './TemporaryTabScreen';
 
@@ -12,6 +13,7 @@ const Tab = createBottomTabNavigator();
 
 // Pantallas reales de las pestañas, por nombre de ruta (roleTabs.ts).
 const TAB_SCREENS: Record<string, ComponentType | undefined> = {
+  StudentHome: StudentHomeTab,
   StudentMap: StudentMapTab,
 };
 
