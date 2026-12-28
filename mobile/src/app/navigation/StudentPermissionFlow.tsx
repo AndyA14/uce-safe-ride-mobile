@@ -1,6 +1,6 @@
-import { StackActions, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
-import { useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { StackActions, useNavigation, useRoute, type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler } from 'react-native';
 
 import {
   getDevicePermission,
@@ -13,6 +13,7 @@ import { PermissionRequestScreen } from '@shared/permissions/PermissionRequestSc
 import { LocationFallbackScreen, type ManualStopOption } from '@shared/permissions/LocationFallbackScreen';
 import { CameraFallbackScreen } from '@shared/permissions/CameraFallbackScreen';
 import { PhoneFallbackScreen } from '@shared/permissions/PhoneFallbackScreen';
+import { PermissionSettingsScreen } from '@shared/permissions/PermissionSettingsScreen';
 import { useToast } from '@shared/toast';
 import { type PermissionKind } from '@shared/ui/organisms';
 
@@ -38,13 +39,16 @@ async function isUsable(permission: DevicePermission, request: boolean): Promise
 export function StudentPermissionFlow() {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const toast = useToast();
+  const route = useRoute();
+  const initialPanel = (route.params as { initialPanel?: boolean } | undefined)?.initialPanel === true;
+  const [showPanel, setShowPanel] = useState(initialPanel);
+  const [panelPermission, setPanelPermission] = useState<DevicePermission | null>(null);
   const [destination, setDestination] = useState<Destination>({
     kind: 'request',
     permission: 'location',
   });
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
-  const checkingSettings = useRef<DevicePermission | null>(null);
   const [manualStops, setManualStops] = useState<ManualStopOption[]>([]);
   const [selectedStop, setSelectedStop] = useState<ManualStopOption>();
   const showLocationFallback = destination.kind === 'fallback' && destination.permission === 'location';
@@ -74,26 +78,6 @@ export function StudentPermissionFlow() {
     }
   }
 
-  useEffect(() => {
-    // Solo se consulta al regresar de Ajustes, nunca se vuelve a pedir automáticamente.
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active' || !checkingSettings.current) return;
-      const permission = checkingSettings.current;
-      checkingSettings.current = null;
-      void isUsable(permission, false).then((usable) => {
-        if (!usable || !navigation.isFocused()) return;
-        setDestination((current) =>
-          current.kind === 'fallback' && current.permission === permission
-            ? getPermissionDestination(permission, 'continue')
-            : current,
-        );
-      }).catch(() => {
-        if (navigation.isFocused()) toast.show({ icon: 'triangle-alert', message: 'No pudimos consultar el permiso.' });
-      });
-    });
-    return () => subscription.remove();
-  }, [navigation, toast]);
-
   async function allow(permission: PermissionKind) {
     if (busy.current) return;
     // Abrir el marcador no requiere permiso de llamadas ni realiza una llamada.
@@ -117,14 +101,75 @@ export function StudentPermissionFlow() {
     }
   }
 
-  async function settings(permission: DevicePermission) {
-    checkingSettings.current = permission;
+  async function settings() {
     try {
       await openPermissionSettings();
     } catch {
-      checkingSettings.current = null;
       if (navigation.isFocused()) toast.show({ icon: 'triangle-alert', message: 'No pudimos abrir Ajustes.' });
     }
+  }
+
+  const closePanel = useCallback(() => {
+    if (busy.current) return;
+    if (initialPanel) {
+      navigation.goBack();
+      return;
+    }
+    setShowPanel(false);
+    if (destination.kind === 'fallback' && destination.permission !== 'phone') {
+      const permission = destination.permission;
+      void isUsable(permission, false).then((usable) => {
+        if (usable && navigation.isFocused()) {
+          setDestination((current) => current.kind === 'fallback' && current.permission === permission
+            ? getPermissionDestination(permission, 'continue') : current);
+        }
+      }).catch(() => {
+        if (navigation.isFocused()) toast.show({ icon: 'triangle-alert', message: 'No pudimos consultar el permiso.' });
+      });
+    }
+  }, [destination, initialPanel, navigation, toast]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!showPanel || !navigation.isFocused()) return false;
+      if (busy.current) return true;
+      if (panelPermission) {
+        setPanelPermission(null);
+        return true;
+      }
+      // El botón Atrás del panel tiene el mismo resultado que el del sistema.
+      closePanel();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [closePanel, navigation, panelPermission, showPanel]);
+
+  if (showPanel && panelPermission) {
+    return (
+      <PermissionRequestScreen
+        permission={panelPermission}
+        pending={pending}
+        onAllow={() => {
+          if (busy.current) return;
+          busy.current = true;
+          setPending(true);
+          void requestDevicePermission(panelPermission).then(() => {
+            setPanelPermission(null);
+          }).catch(() => {
+            toast.show({ icon: 'triangle-alert', message: 'No pudimos solicitar el permiso.' });
+          }).finally(() => {
+            busy.current = false;
+            setPending(false);
+          });
+        }}
+        onSkip={() => { if (!busy.current) setPanelPermission(null); }}
+      />
+    );
+  }
+
+  if (showPanel) {
+    return <PermissionSettingsScreen onBack={closePanel} onSelect={setPanelPermission}
+      onSettings={() => { void settings(); }} />;
   }
 
   if (destination.kind === 'finish') return null;
@@ -150,7 +195,7 @@ export function StudentPermissionFlow() {
           advance('location', 'continue');
         }}
         onContinueWithoutStop={() => advance('location', 'continue')}
-        onSettings={() => { void settings('location'); }}
+        onSettings={() => setShowPanel(true)}
       />
     );
   }
@@ -164,10 +209,10 @@ export function StudentPermissionFlow() {
           }
           advance('camera', 'continue');
         }}
-        onSettings={() => { void settings('camera'); }}
+        onSettings={() => setShowPanel(true)}
       />
     );
   }
 
-  return <PhoneFallbackScreen onContinue={() => advance('phone', 'continue')} />;
+  return <PhoneFallbackScreen onContinue={() => advance('phone', 'continue')} onSettings={() => setShowPanel(true)} />;
 }

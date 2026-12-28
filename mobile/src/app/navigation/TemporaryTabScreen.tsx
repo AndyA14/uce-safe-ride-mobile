@@ -76,8 +76,12 @@ export function TemporaryTabScreen() {
             {/* TEMPORAL (USR-88): abre el mapa de prueba. */}
             <Button label="Probar mapa" size="md" variant="secondary" onPress={() => setMapVisible(true)} />
             {__DEV__ && role === 'student' && route.name === 'StudentProfile' && (
-              <Button label="Probar permisos" size="md" variant="secondary"
-                onPress={() => navigation.navigate(STUDENT_PERMISSION_ROUTE)} />
+              <>
+                <Button label="Probar permisos" size="md" variant="secondary"
+                  onPress={() => navigation.navigate(STUDENT_PERMISSION_ROUTE)} />
+                <Button label="Panel de permisos" size="md" variant="secondary"
+                  onPress={() => navigation.navigate(STUDENT_PERMISSION_ROUTE, { initialPanel: true })} />
+              </>
             )}
           </View>
         }
