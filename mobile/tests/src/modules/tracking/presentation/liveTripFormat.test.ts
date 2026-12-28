@@ -2,6 +2,7 @@ import {
   formatArrivalDetail,
   formatBusTitle,
   formatDistanceKm,
+  formatSecondsAgo,
   formatStopDetail,
   formatStopsTitle,
   formatUpdatedAgo,
@@ -19,6 +20,11 @@ describe('textos del panel de llegada', () => {
     expect(formatUpdatedAgo(10_000, 14_900)).toBe('actualizado hace 4 s');
     expect(formatUpdatedAgo(10_000, 10_200)).toBe('actualizado hace 1 s');
     expect(formatUpdatedAgo(10_000, 9_000)).toBe('actualizado hace 1 s');
+  });
+
+  it('el hero de inicio usa solo "hace N s"', () => {
+    expect(formatSecondsAgo(10_000, 10_200)).toBe('hace 1 s');
+    expect(formatSecondsAgo(10_000, 13_000)).toBe('hace 3 s');
   });
 
   it('arma los textos del Figma', () => {

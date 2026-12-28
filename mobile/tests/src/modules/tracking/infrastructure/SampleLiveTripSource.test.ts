@@ -59,6 +59,19 @@ describe('SampleLiveTripSource', () => {
     expect(last().arrival.etaMinutes).toBe(6);
   });
 
+  it('dos pantallas con la misma fuente ven el mismo bus, aunque empiecen a escuchar en otro momento', () => {
+    const source = new SampleLiveTripSource();
+    let first: LiveTrip | undefined;
+    let second: LiveTrip | undefined;
+    const stopFirst = source.watch((trip) => (first = trip));
+    jest.advanceTimersByTime(90_000);
+    const stopSecond = source.watch((trip) => (second = trip));
+    expect(second).toEqual(first);
+    expect(second?.arrival.etaMinutes).toBe(5);
+    stopFirst();
+    stopSecond();
+  });
+
   it('deja de avisar al llamar a la función devuelta', () => {
     stop();
     jest.advanceTimersByTime(5_000);

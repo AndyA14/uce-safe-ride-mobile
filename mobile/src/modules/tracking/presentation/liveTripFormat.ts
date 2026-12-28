@@ -6,9 +6,14 @@ export function formatDistanceKm(meters: number): string {
   return `${(Math.max(meters, 0) / 1000).toFixed(1).replace('.', ',')} km`;
 }
 
-/** "actualizado hace N s". El mínimo es 1, como en el Figma: con datos de cada segundo no se queda en 0. */
+/** "hace N s". El mínimo es 1, como en el Figma: con datos de cada segundo no se queda en 0. */
+export function formatSecondsAgo(updatedAt: number, now: number): string {
+  return `hace ${Math.max(Math.floor((now - updatedAt) / 1000), 1)} s`;
+}
+
+/** "actualizado hace N s" */
 export function formatUpdatedAgo(updatedAt: number, now: number): string {
-  return `actualizado hace ${Math.max(Math.floor((now - updatedAt) / 1000), 1)} s`;
+  return `actualizado ${formatSecondsAgo(updatedAt, now)}`;
 }
 
 /** "Bus 12 · hacia UCE" */
