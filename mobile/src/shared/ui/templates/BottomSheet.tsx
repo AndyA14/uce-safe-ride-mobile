@@ -3,7 +3,6 @@
 // Pegado al borde inferior, con 3 alturas de anclaje y un grabber para arrastrarlo.
 // Componente interno: no se exporta en index.ts, lo usan las plantillas de esta carpeta.
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Animated, PanResponder, ScrollView, View, type ViewStyle } from 'react-native';
 
 import { spacing, useTheme } from '@shared/theme';
@@ -19,6 +18,7 @@ import {
   getTargetSnap,
   withMidHeight,
 } from './bottomSheetMath';
+import { ScrollFade } from './ScrollFade';
 
 type BottomSheetProps = {
   children: ReactNode;
@@ -266,17 +266,6 @@ export function BottomSheet({
     paddingBottom: contentBottomGap,
   };
 
-  // No está en el Figma: el contenido se desvanece antes de la BottomNav en vez de cortarse en seco. Mide lo mismo
-  // que el espacio final, así que al desplazar hasta el final no tapa nada. En la altura mínima no se ve, para no
-  // aclarar peek.
-  const fadeStyle: ViewStyle = {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: bottomInset,
-    height: contentBottomGap,
-  };
-
   return (
     <Animated.View style={[sheetStyle, { height: clampedHeight }]}>
       <View style={clipStyle}>
@@ -333,9 +322,13 @@ export function BottomSheet({
             children
           )}
         </ScrollView>
-        <Animated.View pointerEvents="none" style={[fadeStyle, { opacity: contentOpacity }]}>
-          <LinearGradient colors={[`${colors.bg.surface}00`, colors.bg.surface]} style={{ flex: 1 }} />
-        </Animated.View>
+        {/* En la altura mínima no se ve, para no aclarar peek. */}
+        <ScrollFade
+          color={colors.bg.surface}
+          height={contentBottomGap}
+          bottom={bottomInset}
+          opacity={contentOpacity}
+        />
       </View>
     </Animated.View>
   );
