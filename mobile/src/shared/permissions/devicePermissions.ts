@@ -1,4 +1,4 @@
-import type { PermissionResponse } from 'expo';
+import { isRunningInExpoGo, type PermissionResponse } from 'expo';
 import { Camera } from 'expo-camera';
 import * as Location from 'expo-location';
 import {
@@ -67,12 +67,30 @@ export async function requestDevicePermission(
             return normalizePermission(await Camera.requestCameraPermissionsAsync());
         case 'notifications':
             if (Platform.OS === 'android') {
-                await setNotificationChannelAsync('general', {
-                    name: 'Avisos generales',
-                    importance: AndroidImportance.DEFAULT,
-                });
+                try {
+                    await setNotificationChannelAsync('general', {
+                        name: 'Avisos generales',
+                        importance: AndroidImportance.DEFAULT,
+                    });
+                } catch (error) {
+                    // expo/expo#53907
+                    if (
+                        !isRunningInExpoGo() ||
+                        !(error instanceof Error) ||
+                        !error.message.includes('java.lang.NullPointerException')
+                    ) {
+                        throw error;
+                    }
+
+                    console.warn(
+                        '[USR-51] Falló el canal en Expo Go. Se intentará solicitar el permiso.'
+                    );
+                }
             }
-            return normalizeNotifications(await requestPermissionsAsync());
+
+            return normalizeNotifications(
+                await requestPermissionsAsync()
+            );
     }
 }
 
