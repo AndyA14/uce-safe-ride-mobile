@@ -15,6 +15,7 @@ import { DashboardTemplate } from '@shared/ui/templates';
 import { useSessionRole } from '../session/useSessionRole';
 import { RoleBottomNav } from './RoleBottomNav';
 import { getTabNumber, type SessionRole } from './roleTabs';
+import { TemporaryMapModal } from './TemporaryMapModal';
 
 // TEMPORAL (USR-87): opciones del selector de rol de prueba.
 const ROLE_OPTIONS: { value: SessionRole; label: string }[] = [
@@ -28,6 +29,7 @@ export function TemporaryTabScreen() {
   const route = useRoute();
   const toast = useToast();
   const [routeMenuVisible, setRouteMenuVisible] = useState(false);
+  const [mapVisible, setMapVisible] = useState(false);
   const roleLabel = ROLE_OPTIONS.find((option) => option.value === role)?.label ?? role;
 
   // TEMPORAL (USR-87): cada acción del menú de prueba lo cierra y muestra un aviso.
@@ -69,6 +71,8 @@ export function TemporaryTabScreen() {
               }
             />
             <Button label="Probar menú de ruta" size="md" variant="secondary" onPress={() => setRouteMenuVisible(true)} />
+            {/* TEMPORAL (USR-88): abre el mapa de prueba. */}
+            <Button label="Probar mapa" size="md" variant="secondary" onPress={() => setMapVisible(true)} />
           </View>
         }
         mainCard={<SegmentedControl options={ROLE_OPTIONS} value={role} onChange={setRole} />}
@@ -99,6 +103,8 @@ export function TemporaryTabScreen() {
         onViewStops={closeMenuWith('Paradas de la ruta')}
         onShare={closeMenuWith('Ruta compartida')}
       />
+      {/* TEMPORAL (USR-88): mapa a pantalla completa con datos de ejemplo. */}
+      <TemporaryMapModal visible={mapVisible} onClose={() => setMapVisible(false)} />
     </>
   );
 }

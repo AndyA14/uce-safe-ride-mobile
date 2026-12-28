@@ -1,7 +1,7 @@
 // Organismo LiveBusHero del Figma: el bus en vivo sobre el mapa, con la píldora "En vivo", el código de la ruta
 // y un panel con los minutos de llegada a tu parada.
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { spacing, useTheme } from '@shared/theme';
 import { RouteBadge, type RouteBadgeLine } from '@shared/ui/atoms';
@@ -21,6 +21,8 @@ export type LiveBusHeroProps = {
   updatedLabel: string;
   /** El mapa: se dibuja detrás de todo y ocupa la tarjeta entera. Su accesibilidad la maneja quien lo pasa. */
   children?: ReactNode;
+  /** No está en el Figma: si se pasa, toda la tarjeta es un botón. El mapa no debe capturar los toques. */
+  onPress?: () => void;
 };
 
 // Medidas del Figma. Las que coinciden con un token lo usan.
@@ -43,9 +45,11 @@ const PANEL_PADDING_HORIZONTAL = spacing.lg; // 16
 const PANEL_GAP = 14; // no hay token para 14
 const ETA_GAP = 3;
 const TEXTS_GAP = spacing['2xs']; // 2
+// Misma respuesta al toque que TripCard.
+const PRESSED_OPACITY = 0.85;
 
 export function LiveBusHero(props: LiveBusHeroProps) {
-  const { busNumber, line, lineLabel, etaMinutes, stopName, detail, updatedLabel, children } = props;
+  const { busNumber, line, lineLabel, etaMinutes, stopName, detail, updatedLabel, children, onPress } = props;
   const { colors, typography, radius } = useTheme();
 
   // Una sola capa: el Figma no trae sombra, así que el recorte no corta nada.
@@ -59,8 +63,8 @@ export function LiveBusHero(props: LiveBusHeroProps) {
     backgroundColor: colors.map.land,
   };
 
-  return (
-    <View style={heroStyle} accessible accessibilityLabel={getLiveBusHeroLabel(props)}>
+  const content = (
+    <>
       {/* El mapa, detrás de todo. Ternario con null: con children "" o 0 un && dejaría un texto suelto
           y React Native daría error. */}
       {children ? <View style={StyleSheet.absoluteFill}>{children}</View> : null}
@@ -125,6 +129,24 @@ export function LiveBusHero(props: LiveBusHeroProps) {
           <Text style={[typography.caption, { color: colors.status.success }]}>Actualizado {updatedLabel}</Text>
         </View>
       </View>
+    </>
+  );
+
+  // Se lee como un solo elemento, con todos sus datos.
+  const a11yLabel = getLiveBusHeroLabel(props);
+
+  return onPress ? (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={a11yLabel}
+      style={({ pressed }) => [heroStyle, pressed && { opacity: PRESSED_OPACITY }]}
+    >
+      {content}
+    </Pressable>
+  ) : (
+    <View style={heroStyle} accessible accessibilityLabel={a11yLabel}>
+      {content}
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import { getContentWidth, getScreenInsets } from '@shared/ui/templates/screenLayout';
+import { getContentWidth, getSafeTop, getScreenInsets, hasHiddenContent } from '@shared/ui/templates/screenLayout';
 
 describe('getScreenInsets', () => {
   it('con insets menores que el mínimo usa 54 arriba y 34 abajo', () => {
@@ -15,6 +15,27 @@ describe('getScreenInsets', () => {
 
   it('arriba menor y abajo mayor que el mínimo', () => {
     expect(getScreenInsets(24, 48)).toEqual({ top: 54, bottom: 48 });
+  });
+});
+
+describe('getSafeTop', () => {
+  it('es el área segura real más 8, sin el mínimo de 54', () => {
+    expect(getSafeTop(24)).toBe(32);
+    expect(getSafeTop(59)).toBe(67);
+    expect(getSafeTop(0)).toBe(8);
+  });
+});
+
+describe('hasHiddenContent', () => {
+  it('hay contenido oculto si no cabe, salvo por el redondeo a píxeles', () => {
+    expect(hasHiddenContent(600, 584)).toBe(true);
+    expect(hasHiddenContent(584.3, 584)).toBe(false);
+    expect(hasHiddenContent(584, 584)).toBe(false);
+  });
+
+  it('sin medidas todavía, no', () => {
+    expect(hasHiddenContent(undefined, 584)).toBe(false);
+    expect(hasHiddenContent(600, undefined)).toBe(false);
   });
 });
 

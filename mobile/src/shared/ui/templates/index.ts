@@ -13,3 +13,4 @@ export { ChatTemplate } from './ChatTemplate';
 export type { ChatTemplateProps } from './ChatTemplate';
 export { MapPanelTemplate } from './MapPanelTemplate';
 export type { MapPanelTemplateProps } from './MapPanelTemplate';
+export { useMapPanelPadding } from './useMapPanelPadding';

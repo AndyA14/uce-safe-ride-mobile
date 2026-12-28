@@ -16,9 +16,17 @@ src/
 │   │   ├── RoleTabsNavigator.tsx   # 4 pestañas por rol, sin barra propia
 │   │   ├── RoleBottomNav.tsx       # BottomNav conectada a la navegación
 │   │   ├── roleTabs.ts             # Rutas de cada pestaña por rol
-│   │   └── TemporaryTabScreen.tsx  # TEMPORAL: pantalla de prueba de cada pestaña
+│   │   ├── StudentHomeTab.tsx      # Pestaña Inicio del estudiante: conecta riders, transit y tracking
+│   │   ├── StudentMapTab.tsx       # Pestaña Mapa del estudiante: conecta tracking
+│   │   ├── studentLiveTripSource.ts # Viaje en vivo compartido entre Inicio y Mapa
+│   │   ├── TemporaryTabScreen.tsx  # TEMPORAL: pantalla de prueba de las demás pestañas
+│   │   └── TemporaryMapModal.tsx   # TEMPORAL: mapa de prueba, se abre desde TemporaryTabScreen
 │   └── session/
 │       └── useSessionRole.tsx      # Rol de la sesión (TEMPORAL, con selector de prueba)
+├── modules/                        # Ver "Módulos de `src/modules/`"
+│   ├── riders/                     # Inicio del estudiante
+│   ├── tracking/                   # Viaje en vivo, paradas de la ruta y zonas de riesgo
+│   └── transit/                    # Paradas cercanas
 └── shared/
     ├── api/
     ├── config/
@@ -87,6 +95,11 @@ src/
         │   ├── Toast.tsx
         │   ├── UndoToast.tsx
         │   ├── RouteMenuOverlay.tsx
+        │   ├── MapView.tsx
+        │   ├── BusMarker.tsx
+        │   ├── StopMarker.tsx
+        │   ├── UserDot.tsx
+        │   ├── MapPoint.tsx             # Base de los marcadores (interno)
         │   ├── bottomNavTabs.ts
         │   ├── driverRating.ts
         │   ├── screenStateConfig.ts
@@ -95,6 +108,8 @@ src/
         │   ├── placesCarouselMath.ts
         │   ├── undoToastMath.ts
         │   ├── routeMenuOverlayLayout.ts
+        │   ├── mapMath.ts
+        │   ├── mapStyle.ts
         │   └── index.ts
         └── templates/
             ├── Screen.tsx               # Base: fondo, área segura y ancho máximo
@@ -106,13 +121,16 @@ src/
             ├── MapPanelTemplate.tsx     # Mapa + panel
             ├── BottomSheet.tsx          # Panel inferior de 3 alturas (interno)
             ├── TemplateBottomNav.tsx    # BottomNav fija abajo (interno)
-            ├── screenLayout.ts          # Área segura y ancho del contenido
+            ├── ScrollFade.tsx           # Desvanecido al final del scroll (interno)
+            ├── screenLayout.ts          # Área segura, ancho del contenido y si algo no cabe
+            ├── dashboardSpacing.ts      # Separación entre bloques de DashboardTemplate
             ├── bottomSheetMath.ts       # Alturas y arrastre del panel
             ├── mapPanelLayout.ts        # Modo y ancho del panel según la forma
+            ├── useMapPanelPadding.ts    # Cuánto mapa tapan los controles y el panel
             └── index.ts                 # API pública de las plantillas
 ```
 
-Lo previsto para cada módulo (`modules/` todavía no existe):
+Todos los módulos siguen esta estructura. Cada uno crea solo las carpetas que usa (por ejemplo, `transit` todavía no tiene `presentation/`):
 
 ```
 src/modules/<contexto>/
@@ -163,8 +181,8 @@ import { useLayout, useTheme } from '@shared/theme';
 | `Icon` | 80 íconos (`IconName`) | `name`, `size` (24), `color`, `strokeWidth` (2), `fill`, `accessibilityLabel` |
 | `Button` | Variantes `primary`, `accent`, `secondary`, `on-dark`, `danger`, `success`; tamaños `lg` y `md` | `label`, `onPress`, `variant`, `size`, `icon`, `fullWidth`, `disabled`, `accessibilityLabel` |
 | `IconButton` | `surface`, `on-brand`, `primary`, `accent` | `icon`, `onPress`, `variant`, `accessibilityLabel` (obligatoria), `disabled` |
-| `Badge` | Tonos `success`, `warning`, `danger`, `info`, `neutral`, `on-dark` | `label`, `tone` |
-| `RouteBadge` | Líneas `N`, `S`, `V`, `C` | `line`, `label`, `accessibilityLabel` |
+| `Badge` | Tonos `success`, `warning`, `danger`, `info`, `neutral`, `on-dark` | `label`, `tone`, `maxFontSizeMultiplier` |
+| `RouteBadge` | Líneas `N`, `S`, `V`, `C` | `line`, `label`, `accessibilityLabel`, `maxFontSizeMultiplier` |
 | `Chip` | Sin seleccionar y seleccionado | `label`, `selected`, `icon`, `onPress`, `disabled` |
 | `Switch` | Apagado y encendido | `value`, `onValueChange`, `accessibilityLabel` (obligatoria), `disabled` |
 | `Avatar` | Tamaños `sm`, `md`, `lg` | `name`, `size`, `accessibilityLabel` |
@@ -187,6 +205,7 @@ import { Button, Icon } from '@shared/ui/atoms';
 - Dos cambios hechos para los organismos (USR-47):
   - `Icon` acepta `fill` (opcional) para íconos rellenos, como las estrellas de `DriverCard` y la de favorita de `RouteCardCompact`. Solo se pasa a Lucide si llega; si no, se mantiene el relleno `none` por defecto.
   - `RouteBadge` exporta `getLineStyle(line, colors)`, los colores de cada línea, para que `TripCard` pinte su franja con el mismo color que la insignia.
+- `Badge` y `RouteBadge` aceptan `maxFontSizeMultiplier` (opcional, USR-88): cuánto puede crecer su texto con la letra grande del sistema. Sin él no hay tope. No está en el Figma; lo usa la fila superior de los paneles de Mapa en vivo, para que las insignias no le quiten ancho al título.
 
 ### Moléculas de `shared/ui/molecules/`
 
@@ -212,6 +231,7 @@ import { InputField, ListItem } from '@shared/ui/molecules';
 - `InputField`: el halo del enfoque usa el token `brand.primary18`. En el Figma es azul fijo al 15 %, que no se vería en modo oscuro.
 - `SearchBar`: sin `onFilterPress` no se dibuja la burbuja de filtros.
 - `ListItem`: la insignia, el interruptor y la flecha son opcionales. Con interruptor no se permite `onPress`; lo controla el tipo de las props.
+- `ListItem`: mide 66 de alto, como en el Figma: 10 de relleno arriba y abajo, burbuja de 44 y borde de 1. A los lados el relleno es 14. Si el texto ocupa más líneas, la fila crece.
 - `StatTile`: el ícono tiene un solo color por tono. En el Figma algunos trazos salen en `text.primary`.
 - `StatTile`: la etiqueta lleva un ajuste para que Android no recorte las letras con trazo hacia abajo.
 - `AlertCard`: el tono `danger` se expone como alerta accesible.
@@ -235,6 +255,10 @@ import { InputField, ListItem } from '@shared/ui/molecules';
 | | `LiveBusHero` | El bus en vivo sobre el mapa, con la píldora "En vivo" y los minutos de llegada. |
 | | `DriverCard` | El conductor: foto, verificado, nombre, calificación y un detalle. |
 | | `BoardingToast` | Resultado del abordaje al leer un QR (`ok` o `error`). |
+| Mapas | `MapView` | El mapa, con la ruta, las zonas de riesgo y los marcadores (USR-88). |
+| | `BusMarker` | El bus en el mapa, con halo y triángulo de rumbo (USR-88). |
+| | `StopMarker` | Una parada en el mapa: `default` o `mine`, la del estudiante (USR-88). |
+| | `UserDot` | La ubicación del estudiante en el mapa (USR-88). |
 | Pagos y carnet | `CashCodeCard` | Código para pagar en efectivo al subir. |
 | | `PaymentSummary` | Resumen del viaje que se paga: ruta, salida, paradas, zona y precio. |
 | | `DigitalCard` | Carnet digital del estudiante con el QR. |
@@ -254,7 +278,7 @@ Todos se importan desde `@shared/ui/organisms`, no desde cada archivo:
 import { TripCard, TopBar } from '@shared/ui/organisms';
 ```
 
-**Lógica pura en archivos aparte.** Lo que no dibuja vive en archivos sin imports de `@shared/theme` ni de componentes, y no se exporta en `index.ts`:
+**Lógica pura en archivos aparte.** Lo que no dibuja vive en archivos sin imports de `@shared/theme` ni de componentes, y no se exporta en `index.ts` (salvo `RISK_COLORS` y `RiskLevel`, de `mapMath.ts`):
 
 | Archivo | Qué contiene |
 |---|---|
@@ -266,14 +290,16 @@ import { TripCard, TopBar } from '@shared/ui/organisms';
 | `placesCarouselMath.ts` | Ancho de cada parada de `PlacesCarousel`. |
 | `undoToastMath.ts` | Cuenta regresiva de `UndoToast`. |
 | `routeMenuOverlayLayout.ts` | Ancho de la tarjeta y el menú de `RouteMenuOverlay`. |
+| `mapMath.ts` | Vista del mapa, tramos de la ruta, colores de las zonas de riesgo y sombras de los marcadores. |
+| `mapStyle.ts` | Estilo del mapa armado con los colores del tema (`colors.map`). |
 
 Sus pruebas están en `tests/src/shared/ui/organisms/`, con la misma estructura que `src/`. La lógica va aparte porque las pruebas que importan `@shared/theme` fallan en Jest por `expo-asset` (ver Notas); si una prueba necesita el tema, usa `jest.mock('@shared/theme', ...)`. No hay librería para probar el dibujo de los componentes (ni `@testing-library/react-native` ni `react-test-renderer`), así que el aspecto se revisa en el teléfono.
 
 **Huecos para contenido de fuera (slots) y decisiones:**
-- `LiveBusHero` recibe el mapa como `children`. Si no llega, muestra un color liso `colors.map.land`.
+- `LiveBusHero` recibe el mapa como `children`. Si no llega, muestra un color liso `colors.map.land`. Con `onPress` (opcional, USR-88) toda la tarjeta es un botón; el mapa que se le pase no debe capturar los toques (`interactive={false}` en `MapView`).
 - `DigitalCard` recibe el QR en la prop `qr`. Si no llega, muestra el ícono `qr-code`.
 - `PlacesCarousel` muestra un recuadro neutro (`bg.surfaceAlt` con el ícono `map-pin`) si la parada no trae `image`.
-- Quedan fuera de USR-47, pendientes de acordar con el equipo: los componentes de mapa (MapView, BusMarker, StopMarker, UserDot) y las librerías de mapa, QR y gráficas. Las gráficas de hoy son propias: `SensorTile` usa `react-native-svg` y `ChartCard` dibuja las barras con vistas.
+- Los componentes de mapa se hicieron en USR-88 (ver [Mapas](#mapas)). Quedan pendientes de acordar con el equipo las librerías de QR y gráficas. Las gráficas de hoy son propias: `SensorTile` usa `react-native-svg` y `ChartCard` dibuja las barras con vistas.
 
 **Accesibilidad.** Cada organismo se anuncia como un solo elemento, con una frase armada en `organismLabels.ts`; las partes vacías se saltan. Por ejemplo:
 - `TripCard`: "Ruta N1, Ruta Norte, A tiempo. De La Prensa a UCE · Ciudadela, en 6 minutos."
@@ -281,7 +307,7 @@ Sus pruebas están en `tests/src/shared/ui/organisms/`, con la misma estructura 
 
 **Desviaciones del Figma** (cada una está comentada en su componente):
 - Los anchos se adaptan al contenedor; el Figma usa anchos fijos (342, 358…).
-- Lo tocable baja la opacidad a 0,85 al presionarlo (`TripCard`, `RouteCardCompact`, `PushNotification`, `PlacesCarousel`, `BottomNav`); el Figma no lo define.
+- Lo tocable baja la opacidad a 0,85 al presionarlo (`TripCard`, `RouteCardCompact`, `PushNotification`, `PlacesCarousel`, `BottomNav`, `LiveBusHero`); el Figma no lo define.
 - `TopBar`, `ScreenState` y `RouteCardCompact`: la campana, el botón y la estrella solo aparecen si hay qué hacer o mostrar.
 - `ChartCard`: la barra más alta mide 98 (en el Figma 110, recortada por el área de 120). `deltaTone` permite mostrar una caída en otro color; en el Figma siempre es verde.
 - `TripCard`: en pantallas angostas los datos de salida, asientos y bus pasan a una segunda línea.
@@ -311,19 +337,19 @@ Una plantilla es un componente de `shared/ui/templates/` que recibe los bloques 
 
 **`Screen`** es la base de casi todas las plantillas:
 - Pinta el fondo `bg.app` en toda la ventana, también fuera del ancho máximo.
-- Respeta el área segura: arriba `max(inset, 54)` y abajo `max(inset, 34)`.
+- Respeta el área segura: arriba `max(inset, 54)` y abajo `max(inset, 34)`. Con `topPadding` (opcional) la plantilla pone otro margen superior; hoy solo lo usa `DashboardTemplate` en vertical.
 - En vertical el contenido ocupa todo el ancho. En 1:1 y 16:9 se centra con un ancho máximo de 480. Con `fullWidth` usa todo el ancho en cualquier forma; lo usan las plantillas de dos columnas.
 - No aplica margen lateral: el `TopBar` ya trae 24 y cada plantilla pone el 24 a sus bloques.
 - No desplaza: cada plantilla decide dónde va el scroll.
 
 | Plantilla | Componente | Props (bloques) | Vertical y cuadrada | Horizontal | Pantallas del prototipo |
 |---|---|---|---|---|---|
-| Dashboard con hero | `DashboardTemplate` | `topBar`, `hero`, `notice` (opcional), `mainCard`, `bottomNav` | Una columna: `topBar`, zona central con scroll (hero, aviso y tarjeta) y `bottomNav` fija abajo. | `fullWidth`. `topBar` arriba y dos columnas con su scroll: hero y aviso a la izquierda, tarjeta a la derecha. `bottomNav` centrada con tope de 480. | Inicio del estudiante, turno del conductor, panel admin. |
+| Dashboard con hero | `DashboardTemplate` | `topBar`, `hero`, `notice` (opcional), `mainCard`, `bottomNav` | Una columna: `topBar`, zona central (hero, aviso y tarjeta) y `bottomNav` fija abajo. En vertical el `topBar` queda fijo y la zona central solo se desplaza si no cabe; en 1:1 el `topBar` se desplaza con el contenido. | `fullWidth`. Un solo scroll con el `topBar` arriba y dos columnas: hero y aviso a la izquierda, tarjeta a la derecha. `bottomNav` centrada con tope de 480. | Inicio del estudiante, turno del conductor, panel admin. |
 | Lista con filtros | `ListTemplate` | `header`, `search`, `filters` (opcional), `list`, `bottomNav` | Título, buscador y filtros fijos arriba; la lista ocupa el resto; `bottomNav` fija abajo. | `fullWidth`. Dos columnas: título, buscador y filtros con scroll a la izquierda, lista a la derecha. `bottomNav` como en Dashboard. | Rutas, horarios de conductores, mis viajes, usuarios, alertas, reportes de pasajeros, bitácora. |
 | Detalle / formulario | `DetailTemplate` | `topBar`, `summary` (opcional), `content`, `action` | Una columna: `topBar`, zona central con scroll (resumen y contenido) y `action` fija abajo. | Igual que en vertical; el tope de 480 lo da `Screen`. | Login, registro, detalle de ruta, incidencia, reportar pasajero, cuenta suspendida, usuario. |
 | Recarga y saldo | `RechargeTemplate` | `topBar`, `balance`, `content`, `notice` (opcional), `action` (opcional) | Una columna: `topBar` con margen de 24, zona central con scroll (saldo, contenido y aviso) y `action` fija abajo si llega. | Igual que en vertical; el tope de 480 lo da `Screen`. | Mi saldo, recargar saldo, reservar con saldo, recarga en efectivo, ingresos del conductor. |
 | Chat del asistente | `ChatTemplate` | `topBar`, `context` (opcional), `conversation`, `quickReplies` (opcional), `input` | Una columna: `topBar`, contexto, conversación (ocupa el resto), respuestas rápidas e `input` fijo abajo. | `fullWidth`. Dos columnas: `topBar`, contexto y respuestas rápidas con scroll a la izquierda; conversación e `input` a la derecha. | Asistente de rutas, ayuda y soporte. |
-| Mapa + panel | `MapPanelTemplate` | `map`, `controls`, `sheet`, `bottomNav` (opcional), `initialSnapIndex` | No usa `Screen`: mapa a pantalla completa, controles flotantes arriba y panel abajo. En vertical el panel se arrastra entre 3 alturas; en 1:1 queda fijo en la mitad inferior, con controles y `bottomNav` centrados con tope de 480. La `bottomNav` flota encima del panel. | Mapa a la izquierda y panel a la derecha a todo el alto, de 393 de ancho sin pasar de la mitad de la pantalla. Controles solo sobre el mapa; `bottomNav` dentro de la columna del panel. | Mapa en vivo, zonas de riesgo, flota, navegación del conductor (sin `bottomNav`), nueva ruta. |
+| Mapa + panel | `MapPanelTemplate` | `map`, `controls`, `sheet`, `bottomNav` (opcional) y las opcionales de [Panel inferior](#panel-inferior-bottomsheet) | No usa `Screen`: mapa a pantalla completa, controles flotantes arriba y panel abajo. En vertical el panel se arrastra entre 3 alturas; en 1:1 queda fijo en la mitad inferior, con controles y `bottomNav` centrados con tope de 480. La `bottomNav` flota encima del panel. | Mapa a la izquierda y panel a la derecha a todo el alto, de 393 de ancho sin pasar de la mitad de la pantalla. Controles solo sobre el mapa; `bottomNav` dentro de la columna del panel. | Mapa en vivo, zonas de riesgo, flota, navegación del conductor (sin `bottomNav`), nueva ruta. |
 
 Todas se importan desde `@shared/ui/templates`, no desde cada archivo:
 
@@ -331,11 +357,45 @@ Todas se importan desde `@shared/ui/templates`, no desde cada archivo:
 import { DashboardTemplate, Screen } from '@shared/ui/templates';
 ```
 
-**Panel inferior (`BottomSheet`).** Es propio, hecho con `PanResponder` y `Animated`, sin dependencias nuevas.
+#### `DashboardTemplate` en detalle
+
+El Figma muestra Inicio completa, sin desplazarse (393 × 852). Para que también quepa en un Android de 360 × 800 (USR-88), en vertical:
+- **Margen superior.** Es el área segura real más 8 (`getSafeTop`), no el mínimo de 54: los 54 del Figma incluyen la barra de estado del iPhone.
+- **Separación adaptativa** (`getDashboardSpacing`). La plantilla mide cada bloque y el alto disponible. Si con la separación del Figma (16) quedan al menos 16 sobre la `BottomNav`, no cambia nada. Si no, todas las separaciones bajan a 10.
+- **Scroll solo si hace falta.** Si ni con 10 cabe (pantallas más bajas o letra grande), el contenido se desplaza, la separación vuelve a 16 y aparece el desvanecido de `ScrollFade` sobre la `BottomNav`. Al llegar al final, el último bloque se ve entero.
+- **`mainCard` con varios bloques.** Se pasa como un arreglo con `key`, para que la plantilla ponga también la separación entre ellos.
+
+Cuentas de Inicio, cuyos bloques suman 530 (hero 232, paradas 156 y accesos 142):
+
+| Pantalla | Áreas seguras (arriba y abajo) | Alto disponible | Separación | Aire sobre la `BottomNav` |
+|---|---|---|---|---|
+| 360 × 800, 3 botones | 24 y 48 | 584 | 10 | 24 |
+| 393 × 852 | 59 y 34 | 615 | 16 | 37 |
+
+En horizontal y 1:1, que el Figma no define, el `topBar` se desplaza con el contenido para ganar alto, la separación es siempre 16 y el margen superior sigue siendo el de `Screen`. En horizontal se suma el área segura de los lados (botones del sistema o cámara).
+
+#### Panel inferior (`BottomSheet`)
+
+Es propio, hecho con `PanResponder` y `Animated`, sin dependencias nuevas.
 - Tiene 3 alturas: 174 (colapsado), 352 (medio, la inicial) y 584 (expandido). Ninguna pasa de la altura máxima que le da la plantilla.
 - Se arrastra solo desde el grabber. Al soltar, va a la altura más cercana a donde llegaría en 150 ms a la velocidad del dedo, con una animación de 220 ms.
 - Si cambian la altura máxima o las alturas (por ejemplo, al girar) y la actual queda fuera, vuelve a la más cercana. Al cambiar de modo, `MapPanelTemplate` lo vuelve a montar en su altura inicial.
-- El contenido va dentro de un `ScrollView`.
+- El contenido va dentro de un `ScrollView` que termina encima de la `BottomNav`, con el desvanecido de `ScrollFade`.
+- En horizontal y 1:1 suma el área segura de los lados.
+
+`MapPanelTemplate` le pasa estas props, todas opcionales. Salvo `initialSnapIndex`, son de USR-88:
+
+| Prop | Para qué sirve |
+|---|---|
+| `initialSnapIndex` | Altura inicial, como índice de las alturas. Por defecto, la media. |
+| `sheetPeek` | Inicio del panel, encima de `sheet`: lo único que se ve en la altura mínima. `sheet` aparece con fundido al subir. |
+| `sheetBanner` | Aviso encima de `sheetPeek`. Se pasa siempre, también cerrado, para animar el cierre. No se ve en la altura mínima. |
+| `isBannerVisible` | Abre o cierra `sheetBanner`. Por defecto `false`. |
+| `midHeight` | Altura media distinta de 352, por ejemplo cuando el aviso ocupa espacio. No aplica en horizontal ni en 1:1. |
+| `snapIndex` | Altura pedida desde afuera: el panel va a ella cuando cambia y después se puede arrastrar igual. |
+| `onCollapse` | Se llama cuando la persona baja el panel a la altura mínima; en horizontal y 1:1, al arrastrar el grabber. Debe ser estable (`useCallback`). |
+
+`useMapPanelPadding(midHeight?)` devuelve cuánto mapa tapan los controles y el panel en su altura inicial. Se pasa a `viewPadding` de `MapView` para encuadrar la ruta en la parte libre.
 
 **Piezas internas.** No se exportan en `index.ts`:
 
@@ -343,21 +403,23 @@ import { DashboardTemplate, Screen } from '@shared/ui/templates';
 |---|---|
 | `BottomSheet.tsx` | El panel inferior de `MapPanelTemplate`. |
 | `TemplateBottomNav.tsx` | Coloca la `BottomNav` fija abajo en Dashboard y Lista. |
-| `screenLayout.ts` | Área segura y ancho del contenido de `Screen`. |
+| `ScrollFade.tsx` | Desvanecido del contenido antes de la `BottomNav`, en `BottomSheet` y `DashboardTemplate`. Mide lo mismo que el espacio final, así que al llegar al final no tapa nada. |
+| `screenLayout.ts` | Área segura y ancho del contenido de `Screen`, margen superior de Dashboard (`getSafeTop`) y si el contenido no cabe (`hasHiddenContent`). |
+| `dashboardSpacing.ts` | Separación entre los bloques de `DashboardTemplate` y si hay que desplazar. |
 | `bottomSheetMath.ts` | Alturas del panel, a cuál ir al soltar y límites del arrastre. |
-| `mapPanelLayout.ts` | Modo, alturas y ancho del panel según la forma de la pantalla. |
+| `mapPanelLayout.ts` | Modo, alturas y ancho del panel según la forma de la pantalla, y cuánto mapa queda tapado. |
 
-Los tres archivos `.ts` son lógica pura, sin imports de `react-native` ni de `@shared/theme`, y sus pruebas están en `tests/src/shared/ui/templates/`.
+Los cuatro archivos `.ts` son lógica pura, sin imports de `react-native` ni de `@shared/theme`, y sus pruebas están en `tests/src/shared/ui/templates/`.
 
 **Medidas del prototipo aprobado:**
 - Margen lateral de 24.
-- Primer bloque a 54 del borde superior y 34 abajo.
+- Primer bloque a 54 del borde superior y 34 abajo. `DashboardTemplate` en vertical usa el área segura más 8.
 - Controles del mapa a 59 del borde superior.
-- Separación entre bloques: 16 en Dashboard, Lista y Detalle; 18 en Recarga; 14 en Chat.
+- Separación entre bloques: 16 en Dashboard (10 si falta alto), Lista y Detalle; 18 en Recarga; 14 en Chat.
 - Radio de 32 en las esquinas superiores del panel.
 
 **Uso:**
-- `SafeAreaProvider` (de `react-native-safe-area-context`) debe envolver la raíz de la app. Cuando exista la raíz en `src/app/`, va por fuera de `ThemeProvider`.
+- `SafeAreaProvider` (de `react-native-safe-area-context`) debe envolver la raíz de la app. En `AppRoot` va por fuera de `ThemeProvider`.
 - El bloque `map` de `MapPanelTemplate` debe llenar su contenedor (`flex: 1` o `StyleSheet.absoluteFill`).
 - La `list` de `ListTemplate` y la `conversation` de `ChatTemplate` deben ser un `FlatList` o `ScrollView` propio: la plantilla no los envuelve en un `ScrollView`.
 
@@ -368,7 +430,7 @@ Cada una está comentada en su archivo con "No está en el Figma":
 - **`fullWidth` y dos columnas en horizontal** en Dashboard, Lista y Chat. Con el tope de 480 no caben dos columnas. En Chat cambia lo que decía Jira (contenido centrado): en una sola columna la conversación se quedaba sin altura con el teléfono girado.
 - **Mapa + panel en horizontal y en 1:1.** En horizontal, el mapa va a la izquierda y el panel a la derecha, de 393 sin pasar de la mitad de la pantalla. En 1:1, el panel queda fijo en la mitad inferior. En los dos casos el panel tiene una sola altura y no se arrastra.
 - **Las 3 alturas del panel.** El prototipo usa 174, 352, 445, 465 y 584; se acordaron 174, 352 y 584.
-- **Scroll de la zona central** en las plantillas, para que la barra o la acción queden fijas aunque el contenido no quepa. **Scroll del contenido del panel**, porque en horizontal no cabe.
+- **Scroll de la zona central** en las plantillas, para que la barra o la acción queden fijas aunque el contenido no quepa. Desde USR-88, en Dashboard vertical solo aparece si hace falta. **Scroll del contenido del panel**, porque en horizontal no cabe.
 - **`keyboardShouldPersistTaps="handled"`** en Detalle y Recarga: tocar el botón con el teclado abierto no necesita dos toques.
 - **`KeyboardAvoidingView` en Chat**: sin él, el teclado tapa el `ChatInput`.
 - **`BottomNav` centrada con tope de 480 en horizontal**, para que no se estire a todo el ancho.
@@ -379,11 +441,67 @@ Cada una está comentada en su archivo con "No está en el Figma":
 #### Preguntas abiertas de USR-48
 
 1. **Margen del `TopBar`.** Queda a 48 del borde en Mi saldo, Recargar saldo, Reservar con saldo y Recarga en efectivo (una instancia de 345 dentro de márgenes de 24), pero a 24 en Asistente de rutas (a todo el ancho). Es una inconsistencia del propio prototipo; se replicó cada una.
-2. **Horizontal y 1:1.** El Figma no los define. En horizontal, el margen superior de 54 desperdicia espacio (el teléfono de lado mide unos 360 de alto); se podría usar solo el área segura.
+2. **Horizontal y 1:1.** El Figma no los define. En horizontal, el margen superior de 54 desperdicia espacio (el teléfono de lado mide unos 360 de alto); se podría usar solo el área segura. Desde USR-88, en Dashboard el `topBar` se desplaza con el contenido para ganar alto, pero el margen de 54 sigue; se revisa en USR-98.
 3. **1:1 sin probar en dispositivo.** No se alcanza girando un teléfono; está cubierta por los tests de la lógica.
 4. **Navegación de 3 botones de Android.** El área segura inferior (unos 44) es mayor que los 34 del Figma, así que la `BottomNav` queda justo sobre la barra.
-5. **Panel en la altura baja.** Con `BottomNav`, en 174 casi todo el contenido del panel queda detrás de la nav.
+5. **Panel en la altura baja (resuelto en USR-88).** Con `BottomNav`, en 174 casi todo el contenido del panel quedaba detrás de la nav. Con `sheetPeek` solo se ve la fila superior y el resto se oculta.
 6. **Contenido real.** Las pantallas nuevas deben usar el contenido real del Figma; las pruebas se hicieron con una pantalla temporal que no se commiteó.
+
+## Mapas
+
+**Librería: `react-native-maps` 1.29.11.** El proyecto se prueba con Expo Go, como pide el profesor, y esta librería viene incluida en Expo Go.
+- En Expo Go no necesita clave de Google Maps. La clave hará falta al compilar la app para las tiendas.
+- Se descartó `expo-maps` porque necesita una compilación de desarrollo: no funciona en Expo Go.
+
+**Organismos** (en `@shared/ui/organisms`). Los marcadores van como `children` de `MapView`:
+
+| Organismo | Props principales |
+|---|---|
+| `MapView` | `coordinates` (encuadra la vista para que se vean todas) o `initialRegion` (vista exacta), `viewPadding`, `interactive`, `route` (`coordinates` y `doneCount`), `riskZones` y `ref` con `centerOn(coordinate)` |
+| `BusMarker` | `coordinate`, `heading` (sin él no se dibuja el triángulo), `size` (72 por defecto; la flota del Figma usa 56) |
+| `StopMarker` | `coordinate`, `type` (`default` o `mine`) |
+| `UserDot` | `coordinate` |
+
+```tsx
+<MapView coordinates={path} route={{ coordinates: path, doneCount: 3 }}>
+  <StopMarker coordinate={stop} type="mine" />
+  <BusMarker coordinate={bus} heading={174} />
+</MapView>
+```
+
+- `MapView` llena su contenedor. Con `interactive={false}` no se mueve y los toques pasan a lo que haya detrás.
+- `route` separa el tramo recorrido (gris) del pendiente (color de la ruta), con un borde blanco.
+- `riskZones` dibuja un círculo por zona, con el color de su nivel: `RISK_COLORS`, con relleno al 24 % y borde al 70 %.
+- `MapPoint` es la base interna de los tres marcadores: centra el dibujo en la coordenada y evita que Android lo redibuje sin necesidad.
+
+**Estilo claro y oscuro.** `buildMapStyle` (`mapStyle.ts`) arma el estilo de Google Maps con los tokens `colors.map` del modo actual y oculta los puntos de interés y el transporte. En iOS con Expo Go el mapa es de Apple e ignora ese estilo: solo cambia entre claro y oscuro, sin puntos de interés.
+
+### Desviaciones del Figma de USR-88
+
+Cada una está comentada en su archivo.
+
+**Mapa y marcadores:**
+- **Mapa real.** No dibuja las etiquetas «Av. América» ni «Parque El Ejido» del dibujo: Google decide qué calles nombra según el zoom.
+- **Colores del mapa.** Google no tiene la categoría «manzana»: ese color se aplica a lo construido. El Figma no dice qué vías son mayores: su color se aplica a autopistas y avenidas.
+- **Sin girar ni inclinar**, para que el triángulo de rumbo siempre se lea con el norte arriba.
+- **Orden y aire.** El Figma no define qué marcador va encima (el bus, luego el usuario y luego las paradas) ni el margen alrededor de la ruta.
+- **Zonas de riesgo como círculos**, igual que en el backend; en el Figma son elipses.
+
+**Mapa en vivo:**
+- **Capa de zonas.** La enciende el botón de capas y empieza apagada.
+- **Aviso de zona alta.** Va debajo del grabber del panel; en el Figma, encima. En modo oscuro usa los tokens de peligro del tema, porque el Figma solo define el claro.
+- **Panel de paradas.** Se vuelve al de llegada al bajar el panel a la altura mínima (en horizontal y 1:1, al arrastrar el grabber); el Figma no lo define.
+- **Título del panel.** Se reduce si no cabe, por ejemplo en 360 de ancho.
+- **Sin acción.** El buscador y sus filtros todavía no hacen nada.
+
+**Inicio:**
+- **Saludo según la hora.** El Figma solo trae «Buenos días». «Buenas tardes» (de 12 a 18 h) y «Buenas noches» (de 19 a 4 h) son decisión propia.
+- **Título.** Se encoge antes de cortarse en pantallas angostas o con letra grande.
+- **Punto de notificaciones.** Va sujeto a la esquina del botón y sobresale 2; en el Figma flota aparte.
+- **Tarjeta del bus.** Usa el mapa real en vez de una imagen, con el bus en 56 para que no tape la ruta. Al tocarla se abre la pestaña Mapa; el Figma no define el toque.
+- **Sin acción.** Los botones de seguridad y notificaciones y el asistente de rutas son de USR-91; los horarios de conductores, de USR-89.
+
+**Plantillas:** las de `DashboardTemplate` y el panel inferior están en [Plantillas (Atomic Design)](#plantillas-atomic-design).
 
 ## DDD en el frontend
 
@@ -446,10 +564,21 @@ SafeAreaProvider › ThemeProvider › SessionRoleProvider › ToastProvider ›
 **Cómo registrar una pantalla nueva en un rol:**
 1. Crea la pantalla en `presentation/` de su módulo, con una plantilla de `@shared/ui/templates`, y expórtala en el `index.ts` del módulo.
 2. Si es una pestaña, pasa `<RoleBottomNav />` en la prop `bottomNav` de la plantilla.
-3. En `RoleTabsNavigator.tsx`, usa esa pantalla como `component` de su ruta en lugar de `TemporaryTabScreen`. Las rutas de cada rol están en `ROLE_TAB_ROUTES` (`roleTabs.ts`); no cambies su orden, que es el de la `BottomNav`.
+3. Crea en `src/app/navigation/` un componente que conecte la pantalla con sus fuentes de datos (como `StudentHomeTab`) y agrégalo a `TAB_SCREENS` en `RoleTabsNavigator.tsx`, con el nombre de su ruta. Las rutas que no están ahí usan `TemporaryTabScreen`. Las rutas de cada rol están en `ROLE_TAB_ROUTES` (`roleTabs.ts`); no cambies su orden, que es el de la `BottomNav`.
 4. Si no es una pestaña (por ejemplo un detalle que se abre encima), agrégala como `Stack.Screen` en `RootNavigator.tsx`, junto a las pestañas del rol que la usa. `RoleBottomNav` solo sabe marcar rutas de pestañas: en otra ruta marca la pestaña 1.
 
-**Pantallas temporales.** `TemporaryTabScreen` (la misma en las 4 pestañas de cada rol) y el selector de rol de `useSessionRole` son solo para probar la navegación, la `BottomNav`, los avisos y el menú de ruta. Están marcados TEMPORAL (USR-87) y se reemplazan con las pantallas reales de cada módulo y la sesión de identity.
+**Pantallas registradas** (`TAB_SCREENS` en `RoleTabsNavigator.tsx`):
+
+| Rol | Ruta | Pantalla | Módulo |
+|---|---|---|---|
+| Estudiante | `StudentHome` | Inicio (`StudentHomeScreen`): saludo, bus en vivo, paradas cercanas y accesos. | `riders` |
+| Estudiante | `StudentMap` | Mapa en vivo (`StudentLiveMapScreen`): llegada del bus, paradas de la ruta y zonas de riesgo con el botón de capas. | `tracking` |
+
+Las demás pestañas (`StudentTrips`, `StudentProfile` y las del conductor y el admin) siguen con `TemporaryTabScreen`.
+
+**Conexión de las pantallas.** `StudentHomeTab` y `StudentMapTab` crean las fuentes de datos, pasan `<RoleBottomNav />` y, en Inicio, la navegación a la pestaña Mapa. Van en `app/` porque un módulo no importa de `app/` ni su `presentation/` de `infrastructure/`. Las dos usan la misma fuente (`studentLiveTripSource.ts`), así que muestran el mismo bus.
+
+**Pantallas temporales.** `TemporaryTabScreen` (la misma en todas las pestañas sin pantalla propia) y el selector de rol de `useSessionRole` son solo para probar la navegación, la `BottomNav`, los avisos y el menú de ruta. `TemporaryMapModal` (USR-88) prueba el mapa desde el botón «Probar mapa». Están marcados TEMPORAL y se reemplazan con las pantallas reales de cada módulo y la sesión de identity.
 
 ## Avisos y overlays
 
@@ -534,6 +663,50 @@ Están definidos en `mobile/tsconfig.json`:
 
 Dentro de un mismo módulo se usan rutas relativas (`../domain/Trip`).
 
+## Módulos de `src/modules/`
+
+Existen tres (USR-88). **Todos sus datos son de ejemplo:** cada módulo define en `application/` una interfaz (`…Source`) y en `infrastructure/` una clase `Sample…` que la cumple, sin red. `app/` elige cuál se usa. Para pasar a los datos reales se escribe un adaptador con la misma interfaz y se cambia en `src/app/navigation/`; las pantallas no cambian.
+
+### `tracking`: viaje en vivo y zonas de riesgo
+
+| Capa | Qué contiene |
+|---|---|
+| `domain/` | `liveTrip.ts` (modelo del viaje: ruta, paradas, bus y llegada), `routeGeometry.ts` (distancias, rumbo y avance sobre la ruta), `stopState.ts` (estado de cada parada según el bus), `riskZone.ts` y `riskZoneRoute.ts` (si la ruta cruza una zona alta) |
+| `application/` | `LiveTripSource` (`watch`, avisa con cada cambio) y `RiskZoneSource` (`list`) |
+| `infrastructure/` | `SampleLiveTripSource` (mueve el bus cada segundo), `sampleLiveTrip.ts` (sus datos) y `SampleRiskZoneSource` |
+| `presentation/` | `StudentLiveMapScreen` y sus partes (`PanelHeader`, `ArrivalPanel`, `StopsPanel`, `RiskAlert`, `RiskLegend`), `LiveTripHero`, los hooks `useLiveTrip`, `useNow` y `useRiskZones`, y los textos |
+
+**API pública:** `StudentLiveMapScreen`, `LiveTripHero`, los tipos `LiveTripSource` y `RiskZoneSource`, los del dominio, y las dos fuentes de ejemplo.
+
+- `LiveTripHero` es el viaje en vivo resumido (`LiveBusHero` con el mapa). Lo usa Inicio, y solo esa tarjeta se vuelve a dibujar cada segundo.
+- Una misma `SampleLiveTripSource` da el mismo recorrido a todas las pantallas que la escuchan.
+
+### `riders`: Inicio del estudiante
+
+| Capa | Qué contiene |
+|---|---|
+| `domain/` | `studentHome.ts` (nombre, notificaciones nuevas, salida de casa, parada de destino y accesos) y `greeting.ts` (saludo según la hora) |
+| `application/` | `StudentHomeSource` (`getHome`) |
+| `infrastructure/` | `SampleStudentHomeSource` |
+| `presentation/` | `StudentHomeScreen`, `HomeHeader`, los hooks de `useStudentHome.ts` y los textos |
+
+**API pública:** `StudentHomeScreen`, el tipo `StudentHomeSource`, los del dominio y `SampleStudentHomeSource`.
+
+La pantalla usa `tracking` y `transit` solo por su `index.ts`.
+
+### `transit`: paradas cercanas
+
+| Capa | Qué contiene |
+|---|---|
+| `domain/` | `nearbyStop.ts`: `NearbyStop`, con lo que la app usa hoy de `NearbyStopOut` (id, nombre, distancia y minutos a pie) |
+| `application/` | `NearbyStopSource` (`listNearby`) |
+| `infrastructure/` | `SampleNearbyStopSource` |
+| `presentation/` | Todavía no existe: no tiene pantallas propias |
+
+**API pública:** los tipos `NearbyStopSource` y `NearbyStop`, y `SampleNearbyStopSource`.
+
+Las pruebas de la lógica de los módulos están en `tests/src/modules/`, con la misma estructura que `src/`.
+
 ## Contextos del backend y módulos
 
 Cada módulo se crea en la tarea que lo usa, no antes.
@@ -542,10 +715,10 @@ Cada módulo se crea en la tarea que lo usa, no antes.
 |---|---|---|
 | `identity` | Cuentas, sesión y roles | Previsto |
 | `fleet` | Buses y conductores | Previsto |
-| `transit` | Rutas, paradas y paradas cercanas | Previsto |
-| `riders` | Perfil del estudiante, favoritas, recordatorios y sección Para ti | Previsto |
+| `transit` | Rutas, paradas y paradas cercanas | **Existe**: paradas cercanas |
+| `riders` | Perfil del estudiante, favoritas, recordatorios y sección Para ti | **Existe**: pantalla de Inicio |
 | `trips` | Viajes, reservas, abordaje y horarios semanales con suscripción y reserva automática | Previsto |
-| `tracking` | Posición del bus en vivo y hora de llegada | Previsto |
+| `tracking` | Posición del bus en vivo y hora de llegada | **Existe**: viaje en vivo, paradas de la ruta y zonas de riesgo |
 | `devices` | Equipos IoT de los buses | **No tendrá** |
 | `notifications` | Avisos, notificaciones push y plantillas de avisos | Previsto |
 | `safety` | SOS, incidencias, contactos de confianza y viaje compartido | Previsto |
@@ -558,11 +731,29 @@ Cada módulo se crea en la tarea que lo usa, no antes.
 
 Los horarios semanales (`/schedules`) son parte de `trips` y las zonas de riesgo (`/risk-zones`) de `monitoring`; por eso no tienen módulo aparte.
 
+**Zonas de riesgo en `tracking`.** En el backend son de `monitoring`, y este documento las asignaba a ese futuro módulo. En la app quedaron en `tracking` (USR-88), porque hoy solo se usan como una capa de Mapa en vivo.
+
 `devices` no tiene módulo porque la app no maneja los equipos IoT: ellos envían sus datos directamente al backend y el administrador los registra con la API. La app recibe las posiciones a través de `tracking`.
 
 **Pagos/saldo y asistente** todavía no tienen contexto en el backend, así que tampoco tienen módulo aquí. Se decidirá cuando el backend los defina.
 
 El detalle de los endpoints está en [`backend/README.md`](../../backend/README.md).
+
+## Preguntas abiertas y brechas con el backend (USR-88)
+
+**Lo que el backend no entrega hoy.** Hay que acordarlo antes de cambiar los datos de ejemplo por los reales:
+1. **Zonas de riesgo para el estudiante.** `GET /risk-zones` responde 403 a un estudiante: solo lo permite a admin, soporte y conductor.
+2. **Rutas.** No traen foto ni código de línea, como «N1».
+3. **Inicio.** Ningún endpoint entrega la hora de salir de casa, los minutos caminando hasta la parada del estudiante, su destino ni si hay notificaciones nuevas. `GET /riders/me/for-you` da próximas salidas sugeridas, que esta pantalla no muestra. `GET /stops/nearby` sí da los minutos caminando a cada parada cercana.
+
+**Pendiente de decidir o completar:**
+1. **Fotos.** El Figma usa fotos en las paradas y una imagen en la tarjeta del bus. Aquí hay un recuadro neutro y el mapa real.
+2. **Logo de Google.** En vertical lo tapa el panel inferior de Mapa en vivo, y en Inicio, el panel de la tarjeta del bus. Las condiciones de uso de Google piden que se vea.
+3. **Botón de capas.** El Figma no define su acción; hoy enciende y apaga las zonas de riesgo.
+4. **Carga y error.** El Figma no los define: sin datos, las pantallas muestran solo el fondo.
+5. **Márgenes superiores fijos.** El mínimo de 54 de `Screen` (Lista, Detalle, Recarga, Chat, y Dashboard en horizontal y 1:1) y el de 59 de los controles del mapa se revisan en la tarea final, USR-98.
+
+**Datos inventados.** Las zonas de riesgo no son datos reales de seguridad. La ruta une las paradas en línea recta, algunas paradas no están en su lugar real, y las horas y los tiempos son de ejemplo.
 
 ## Cómo ejecutar la app
 
