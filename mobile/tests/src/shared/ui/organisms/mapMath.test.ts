@@ -11,20 +11,43 @@ const B = { latitude: -0.2, longitude: -78.5 };
 const C = { latitude: -0.3, longitude: -78.45 };
 
 describe('getRegionForCoordinates', () => {
-  it('centra la vista y deja aire alrededor', () => {
-    const region = getRegionForCoordinates([A, B, C]);
+  const size = { width: 400, height: 800 };
+
+  it('centra la vista, con aire, y conserva la proporción del mapa', () => {
+    const region = getRegionForCoordinates([A, B, C], size);
     expect(region?.latitude).toBeCloseTo(-0.2);
     expect(region?.longitude).toBeCloseTo(-78.45);
     expect(region?.latitudeDelta).toBeCloseTo(0.28);
     expect(region?.longitudeDelta).toBeCloseTo(0.14);
   });
 
-  it('con una sola coordenada usa la vista mínima', () => {
-    expect(getRegionForCoordinates([A])).toEqual({ ...A, latitudeDelta: 0.01, longitudeDelta: 0.01 });
+  it('manda el eje que necesita alejarse más', () => {
+    const region = getRegionForCoordinates([A, B, C], { width: 800, height: 400 });
+    expect(region?.latitudeDelta).toBeCloseTo(0.28);
+    expect(region?.longitudeDelta).toBeCloseTo(0.56);
   });
 
-  it('sin coordenadas no hay región', () => {
-    expect(getRegionForCoordinates([])).toBeUndefined();
+  it('deja las coordenadas en la parte sin tapar', () => {
+    const padding = { top: 131, bottom: 352 };
+    const region = getRegionForCoordinates([A, B, C], size, padding)!;
+    const toY = (latitude: number) =>
+      ((region.latitude + region.latitudeDelta / 2 - latitude) / region.latitudeDelta) * size.height;
+    // El margen de arriba y el de abajo son iguales, y los dos caen en la parte libre.
+    expect(toY(A.latitude)).toBeGreaterThan(padding.top);
+    expect(toY(C.latitude)).toBeLessThan(size.height - padding.bottom);
+    expect(toY(A.latitude) - padding.top).toBeCloseTo(size.height - padding.bottom - toY(C.latitude));
+  });
+
+  it('con una sola coordenada usa la vista mínima', () => {
+    const region = getRegionForCoordinates([A], size);
+    expect(region).toMatchObject(A);
+    expect(region?.longitudeDelta).toBeCloseTo(0.01);
+    expect(region?.latitudeDelta).toBeCloseTo(0.02);
+  });
+
+  it('sin coordenadas o sin tamaño no hay región', () => {
+    expect(getRegionForCoordinates([], size)).toBeUndefined();
+    expect(getRegionForCoordinates([A], { width: 0, height: 800 })).toBeUndefined();
   });
 });
 

@@ -11,18 +11,38 @@ const REGION_MARGIN_FACTOR = 1.4;
 // No está en el Figma: lado mínimo de la vista, en grados (unos 1,1 km), para una sola coordenada.
 const REGION_MIN_DELTA = 0.01;
 
-/** Región que contiene todas las coordenadas, con aire alrededor. Sin coordenadas, undefined. */
-export function getRegionForCoordinates(coordinates: LatLng[]): Region | undefined {
-  if (coordinates.length === 0) return undefined;
+/** Tamaño del mapa en pantalla. */
+export type MapSize = { width: number; height: number };
+/** Parte del mapa que tapan otros elementos, arriba y abajo. */
+export type MapPadding = { top: number; bottom: number };
+
+/**
+ * Región del mapa entero en la que todas las coordenadas quedan, con aire, dentro de la parte sin tapar.
+ * Sin coordenadas o sin tamaño, undefined.
+ */
+export function getRegionForCoordinates(
+  coordinates: LatLng[],
+  { width, height }: MapSize,
+  padding: MapPadding = { top: 0, bottom: 0 },
+): Region | undefined {
+  if (coordinates.length === 0 || width <= 0 || height <= 0) return undefined;
   const latitudes = coordinates.map(({ latitude }) => latitude);
   const longitudes = coordinates.map(({ longitude }) => longitude);
   const [south, north] = [Math.min(...latitudes), Math.max(...latitudes)];
   const [west, east] = [Math.min(...longitudes), Math.max(...longitudes)];
+  const freeHeight = Math.max(height - padding.top - padding.bottom, 1);
+  // Grados por píxel: la escala más alejada de las dos, para que quepa a lo alto y a lo ancho.
+  // Se usa la misma en los dos ejes: vale cerca del ecuador, como en Quito.
+  const scale = Math.max(
+    Math.max((north - south) * REGION_MARGIN_FACTOR, REGION_MIN_DELTA) / freeHeight,
+    Math.max((east - west) * REGION_MARGIN_FACTOR, REGION_MIN_DELTA) / width,
+  );
   return {
-    latitude: (south + north) / 2,
+    // Si abajo se tapa más que arriba, el centro del mapa baja (al sur) y las coordenadas se ven más arriba.
+    latitude: (south + north) / 2 - (scale * (padding.bottom - padding.top)) / 2,
     longitude: (west + east) / 2,
-    latitudeDelta: Math.max((north - south) * REGION_MARGIN_FACTOR, REGION_MIN_DELTA),
-    longitudeDelta: Math.max((east - west) * REGION_MARGIN_FACTOR, REGION_MIN_DELTA),
+    latitudeDelta: scale * height,
+    longitudeDelta: scale * width,
   };
 }
 

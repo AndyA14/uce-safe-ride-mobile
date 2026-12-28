@@ -44,7 +44,7 @@ export type { UndoToastProps } from './UndoToast';
 export { RouteMenuOverlay } from './RouteMenuOverlay';
 export type { RouteMenuOverlayProps } from './RouteMenuOverlay';
 export { MapView } from './MapView';
-export type { MapRiskZone, MapRoute, MapViewProps } from './MapView';
+export type { MapRiskZone, MapRoute, MapViewHandle, MapViewProps } from './MapView';
 export type { RiskLevel } from './mapMath';
 export { BusMarker } from './BusMarker';
 export type { BusMarkerProps } from './BusMarker';
