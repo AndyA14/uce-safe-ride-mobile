@@ -69,16 +69,15 @@ export function getProgress(traveledMeters: number, totalMeters: number): number
  */
 export function insertBusInPath(path: Coordinate[], bus: Coordinate): { coordinates: Coordinate[]; doneCount: number } {
   if (path.length < 2) return { coordinates: path, doneCount: 0 };
-  let nearest = 1;
-  let nearestDistance = Infinity;
-  for (let index = 1; index < path.length; index++) {
-    const distance = getDistanceToSegment(bus, path[index - 1], path[index]);
-    if (distance < nearestDistance) {
-      nearest = index;
-      nearestDistance = distance;
-    }
-  }
+  const distances = path.slice(1).map((point, index) => getDistanceToSegment(bus, path[index], point));
+  const nearest = distances.indexOf(Math.min(...distances)) + 1;
   return { coordinates: [...path.slice(0, nearest), bus, ...path.slice(nearest)], doneCount: nearest + 1 };
+}
+
+/** Distancia de un punto al trazado, en metros. Sin puntos en el trazado, Infinity. */
+export function getDistanceToPath(point: Coordinate, path: Coordinate[]): number {
+  if (path.length === 1) return getDistanceMeters(point, path[0]);
+  return Math.min(...path.slice(1).map((to, index) => getDistanceToSegment(point, path[index], to)));
 }
 
 // Distancia de un punto a un tramo, en metros.
