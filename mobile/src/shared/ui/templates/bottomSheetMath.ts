@@ -27,6 +27,13 @@ export function getTargetSnap(currentHeight: number, velocityY: number, points: 
   );
 }
 
+// No está en el Figma: alturas entre las que aparece con fundido el contenido que se oculta en la mínima:
+// invisible en la primera y completo en la segunda (la media), para que media y máxima no cambien.
+// Con una sola altura (horizontal y 1:1) no hay nada que ocultar.
+export function getRevealRange(points: readonly number[]): [number, number] | undefined {
+  return points.length >= 2 ? [points[0], points[1]] : undefined;
+}
+
 export function clampHeight(height: number, min: number, max: number): number {
   return Math.min(Math.max(height, min), max);
 }

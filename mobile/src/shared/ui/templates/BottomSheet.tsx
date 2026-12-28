@@ -2,7 +2,7 @@
 // (Estudiante/Mapa en vivo, Admin/Flota en vivo, Conductor/Navegación).
 // Pegado al borde inferior, con 3 alturas de anclaje y un grabber para arrastrarlo.
 // Componente interno: no se exporta en index.ts, lo usan las plantillas de esta carpeta.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, PanResponder, ScrollView, View, type ViewStyle } from 'react-native';
 
 import { spacing, useTheme } from '@shared/theme';
@@ -12,11 +12,17 @@ import {
   SHEET_SNAP_POINTS,
   clampHeight,
   clampSnapPoints,
+  getRevealRange,
   getTargetSnap,
 } from './bottomSheetMath';
 
 type BottomSheetProps = {
   children: ReactNode;
+  /**
+   * Primera parte del contenido, lo único que se ve en la altura mínima: children aparece con fundido al subir
+   * a la media. Sin peek, todo el contenido se ve siempre. Debe caber en la altura mínima, sobre la BottomNav.
+   */
+  peek?: ReactNode;
   /** Alturas de anclaje. Por defecto 174, 352 y 584. */
   snapPoints?: readonly number[];
   /** Altura inicial, como índice de snapPoints. Por defecto la media. */
@@ -41,6 +47,7 @@ const SNAP_DURATION_MS = 220;
 
 export function BottomSheet({
   children,
+  peek,
   snapPoints = SHEET_SNAP_POINTS,
   initialIndex = SHEET_DEFAULT_INDEX,
   maxHeight,
@@ -56,15 +63,36 @@ export function BottomSheet({
   // Altura actual, para el reajuste al cambiar los puntos (solo se lee en un efecto).
   const currentHeight = useRef(initialHeight);
 
+  const minHeight = points[0] ?? 0;
+  const maxSnap = points[points.length - 1] ?? 0;
+
+  // No está en el Figma, que no define el contenido de la altura mínima: con peek, ahí se oculta el resto,
+  // porque la BottomNav lo taparía a medias.
+  const hasPeek = Boolean(peek);
+  const revealRange = useMemo(() => (hasPeek ? getRevealRange(points) : undefined), [hasPeek, points]);
+  const contentOpacity = useMemo(
+    () =>
+      revealRange ? height.interpolate({ inputRange: revealRange, outputRange: [0, 1], extrapolate: 'clamp' }) : 1,
+    [height, revealRange],
+  );
+  // En la altura mínima lo oculto tampoco se toca, ni se lee, ni se desplaza.
+  const [isAtMinHeight, setIsAtMinHeight] = useState(initialHeight <= minHeight);
+  const isContentHidden = revealRange !== undefined && isAtMinHeight;
+
+  // Altura elegida al soltar. Si es la mínima, el contenido vuelve arriba mientras baja, para que se vea peek.
+  const [releasedTo, setReleasedTo] = useState(initialHeight);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (revealRange && releasedTo === minHeight) scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, [revealRange, releasedTo, minHeight]);
+
   useEffect(() => {
     const id = height.addListener(({ value }) => {
       currentHeight.current = value;
+      setIsAtMinHeight(value <= minHeight);
     });
     return () => height.removeListener(id);
-  }, [height]);
-
-  const minHeight = points[0] ?? 0;
-  const maxSnap = points[points.length - 1] ?? 0;
+  }, [height, minHeight]);
 
   // Mientras se arrastra, la altura dibujada no sale del rango de los puntos
   // (equivale a clampHeight sobre la altura de inicio menos lo que bajó el dedo).
@@ -102,7 +130,9 @@ export function BottomSheet({
         // La animación parte de la altura que se ve, no de la que pasó del rango.
         const visible = clampHeight(value, minHeight, maxSnap);
         height.setValue(visible);
-        animateTo(getTargetSnap(visible, velocityY, points));
+        const target = getTargetSnap(visible, velocityY, points);
+        setReleasedTo(target);
+        animateTo(target);
       });
     };
 
@@ -172,12 +202,26 @@ export function BottomSheet({
             el contenido no cabe. Así siempre se llega a él por encima de la BottomNav.
             El arrastre sigue siendo solo desde el grabber. */}
         <ScrollView
+          ref={scrollRef}
+          scrollEnabled={!isContentHidden}
           style={{ flex: 1 }}
           contentContainerStyle={contentStyle}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {children}
+          {peek}
+          {hasPeek ? (
+            <Animated.View
+              style={{ opacity: contentOpacity }}
+              pointerEvents={isContentHidden ? 'none' : 'auto'}
+              accessibilityElementsHidden={isContentHidden}
+              importantForAccessibility={isContentHidden ? 'no-hide-descendants' : 'auto'}
+            >
+              {children}
+            </Animated.View>
+          ) : (
+            children
+          )}
         </ScrollView>
       </View>
     </Animated.View>

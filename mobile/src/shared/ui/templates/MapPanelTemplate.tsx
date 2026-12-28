@@ -20,6 +20,11 @@ export type MapPanelTemplateProps = {
   controls: ReactNode;
   /** Bloque 3: contenido del panel inferior. */
   sheet: ReactNode;
+  /**
+   * No está en el Figma: inicio del panel, encima de sheet y lo único que se ve en la altura mínima.
+   * sheet aparece con fundido al subir. Sin él, sheet se ve siempre.
+   */
+  sheetPeek?: ReactNode;
   /** Bloque 4: barra inferior, encima del panel. La navegación del conductor no la tiene. */
   bottomNav?: ReactNode;
   /** Altura inicial del panel, como índice de sus alturas. Por defecto la media. */
@@ -31,7 +36,14 @@ const SIDE_MARGIN = spacing.xl; // 24: controles y BottomNav de 345 en 393
 const BOTTOM_NAV_HEIGHT = 68; // alto de la BottomNav
 const NAV_GAP = spacing.lg; // 16: entre el contenido del panel y la BottomNav
 
-export function MapPanelTemplate({ map, controls, sheet, bottomNav, initialSnapIndex }: MapPanelTemplateProps) {
+export function MapPanelTemplate({
+  map,
+  controls,
+  sheet,
+  sheetPeek,
+  bottomNav,
+  initialSnapIndex,
+}: MapPanelTemplateProps) {
   const { colors } = useTheme();
   const { width, height, shape } = useLayout();
   const insets = useSafeAreaInsets();
@@ -64,6 +76,7 @@ export function MapPanelTemplate({ map, controls, sheet, bottomNav, initialSnapI
       maxHeight={layout.maxHeight}
       initialIndex={initialSnapIndex}
       bottomInset={sheetBottomInset}
+      peek={sheetPeek}
     >
       {sheet}
     </BottomSheet>
