@@ -7,6 +7,20 @@ export const SHEET_SNAP_POINTS = [174, 352, 584];
 // Empieza en la altura media.
 export const SHEET_DEFAULT_INDEX = 1;
 
+// Cambia la altura media (la segunda de 3) sin pasar de la máxima. Con menos de 3 alturas (horizontal, 1:1
+// o pantallas muy bajas) no hay una media que cambiar.
+export function withMidHeight(points: readonly number[], midHeight: number | undefined): number[] {
+  if (midHeight === undefined || points.length !== 3) return [...points];
+  const [min, , max] = points;
+  return clampSnapPoints([min, Math.max(midHeight, min), max], max);
+}
+
+// Si las alturas cambian, a cuál pasa el panel: la del mismo puesto que la más cercana a donde estaba.
+export function getMatchingSnap(currentHeight: number, previous: readonly number[], next: readonly number[]): number {
+  const index = previous.indexOf(getTargetSnap(currentHeight, 0, previous));
+  return next[index] ?? getTargetSnap(currentHeight, 0, next);
+}
+
 // Al soltar, se proyecta dónde quedaría el panel si siguiera 150 ms a la velocidad del dedo.
 // Así un gesto rápido llega al siguiente punto aunque el dedo no haya recorrido toda la distancia.
 const PROJECTION_MS = 150;

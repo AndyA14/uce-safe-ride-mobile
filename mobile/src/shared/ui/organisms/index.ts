@@ -45,6 +45,7 @@ export { RouteMenuOverlay } from './RouteMenuOverlay';
 export type { RouteMenuOverlayProps } from './RouteMenuOverlay';
 export { MapView } from './MapView';
 export type { MapRiskZone, MapRoute, MapViewHandle, MapViewProps } from './MapView';
+export { RISK_COLORS } from './mapMath';
 export type { RiskLevel } from './mapMath';
 export { BusMarker } from './BusMarker';
 export type { BusMarkerProps } from './BusMarker';

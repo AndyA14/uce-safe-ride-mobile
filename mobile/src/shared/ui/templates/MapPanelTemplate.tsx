@@ -25,6 +25,14 @@ export type MapPanelTemplateProps = {
    * sheet aparece con fundido al subir. Sin él, sheet se ve siempre.
    */
   sheetPeek?: ReactNode;
+  /**
+   * Aviso encima de sheetPeek. Se abre y se cierra con isBannerVisible (por defecto false) y no se ve en la
+   * altura mínima. Se pasa siempre, también cerrado, para que el cierre se pueda animar.
+   */
+  sheetBanner?: ReactNode;
+  isBannerVisible?: boolean;
+  /** Altura media del panel, si no es la de siempre (352). No aplica en horizontal ni en 1:1. */
+  midHeight?: number;
   /** Bloque 4: barra inferior, encima del panel. La navegación del conductor no la tiene. */
   bottomNav?: ReactNode;
   /** Altura inicial del panel, como índice de sus alturas. Por defecto la media. */
@@ -48,6 +56,9 @@ export function MapPanelTemplate({
   controls,
   sheet,
   sheetPeek,
+  sheetBanner,
+  isBannerVisible,
+  midHeight,
   bottomNav,
   initialSnapIndex,
   snapIndex,
@@ -97,6 +108,9 @@ export function MapPanelTemplate({
       leftInset={sheetLeftInset}
       rightInset={rightInset}
       peek={sheetPeek}
+      banner={sheetBanner}
+      isBannerVisible={isBannerVisible}
+      midHeight={midHeight}
       snapIndex={snapIndex}
       onCollapse={onCollapse}
     >

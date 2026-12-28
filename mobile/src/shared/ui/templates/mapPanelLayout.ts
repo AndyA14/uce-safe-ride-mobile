@@ -2,7 +2,7 @@
 // Lógica pura, sin React Native ni el tema, para poder probarla con Jest.
 import type { ScreenShape } from '@shared/theme/layout';
 
-import { SHEET_DEFAULT_INDEX, SHEET_SNAP_POINTS, clampSnapPoints } from './bottomSheetMath';
+import { SHEET_DEFAULT_INDEX, SHEET_SNAP_POINTS, clampSnapPoints, withMidHeight } from './bottomSheetMath';
 
 // Medidas del Figma (Estudiante/Mapa en vivo, Admin/Flota en vivo, Conductor/Navegación).
 // Controles flotantes a 59 del borde superior. El esquema de Plantillas usa 54,
@@ -49,9 +49,16 @@ export type MapPanelPadding = { top: number; bottom: number };
 
 // Lo que tapan del mapa el primer control (56 de alto) y el panel en su altura inicial por defecto.
 // No cuenta lo que haya debajo del primer control ni sigue al panel cuando se arrastra.
-export function getMapPanelPadding(width: number, height: number, shape: ScreenShape, insetTop: number): MapPanelPadding {
+// midHeight: la misma que se le pase a MapPanelTemplate.
+export function getMapPanelPadding(
+  width: number,
+  height: number,
+  shape: ScreenShape,
+  insetTop: number,
+  midHeight?: number,
+): MapPanelPadding {
   const { mode, snapPoints, maxHeight } = getMapPanelLayout(width, height, shape);
-  const points = clampSnapPoints(snapPoints, maxHeight);
+  const points = withMidHeight(clampSnapPoints(snapPoints, maxHeight), midHeight);
   const panelHeight = points[Math.min(SHEET_DEFAULT_INDEX, points.length - 1)];
   return {
     top: Math.max(insetTop, MAP_CONTROLS_TOP) + MAP_CONTROLS_HEIGHT + MAP_CONTROLS_GAP,

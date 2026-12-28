@@ -59,6 +59,12 @@ describe('getMapPanelPadding', () => {
     expect(getMapPanelPadding(393, 852, 'portrait', 70).top).toBe(142);
   });
 
+  it('usa la altura media que se pida, solo en vertical', () => {
+    expect(getMapPanelPadding(393, 852, 'portrait', 0, 465).bottom).toBe(465);
+    expect(getMapPanelPadding(700, 700, 'square', 0, 465).bottom).toBe(350);
+    expect(getMapPanelPadding(852, 393, 'landscape', 0, 465).bottom).toBe(0);
+  });
+
   it('en cuadrada el panel tapa la mitad inferior', () => {
     expect(getMapPanelPadding(700, 700, 'square', 0).bottom).toBe(350);
   });

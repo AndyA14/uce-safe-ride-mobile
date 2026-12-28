@@ -61,7 +61,7 @@ export function splitRoute(coordinates: LatLng[], doneCount: number): { done: La
 }
 
 // Colores de las zonas del Figma. Sin token: no coinciden con los de colors.status.
-const RISK_COLORS: Record<RiskLevel, string> = { HIGH: '#DB2626', MEDIUM: '#F59E0A', LOW: '#17A34A' };
+export const RISK_COLORS: Record<RiskLevel, string> = { HIGH: '#DB2626', MEDIUM: '#F59E0A', LOW: '#17A34A' };
 const RISK_FILL_ALPHA = '3D'; // 24 %
 const RISK_STROKE_ALPHA = 'B3'; // 70 %
 

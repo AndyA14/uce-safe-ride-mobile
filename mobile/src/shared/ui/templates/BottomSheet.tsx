@@ -13,9 +13,11 @@ import {
   SHEET_SNAP_POINTS,
   clampHeight,
   clampSnapPoints,
+  getMatchingSnap,
   getRevealRange,
   getSnapHeight,
   getTargetSnap,
+  withMidHeight,
 } from './bottomSheetMath';
 
 type BottomSheetProps = {
@@ -25,6 +27,15 @@ type BottomSheetProps = {
    * a la media. Sin peek, todo el contenido se ve siempre. Debe caber en la altura mínima, sobre la BottomNav.
    */
   peek?: ReactNode;
+  /**
+   * Aviso encima de peek. Al abrirse (isBannerVisible) empuja lo de abajo, y en la altura mínima no se ve.
+   * Se pasa siempre, también cerrado, para que el cierre se pueda animar.
+   */
+  banner?: ReactNode;
+  /** Por defecto false. */
+  isBannerVisible?: boolean;
+  /** Reemplaza la altura media. Si el panel está en ella cuando cambia, va a la nueva. */
+  midHeight?: number;
   /** Alturas de anclaje. Por defecto 174, 352 y 584. */
   snapPoints?: readonly number[];
   /** Altura inicial, como índice de snapPoints. Por defecto la media. */
@@ -62,10 +73,15 @@ const GRABBER_RADIUS = 3; // no hay token para 3
 const GRABBER_TOUCH_HEIGHT = 28;
 // No está en el Figma: duración de la animación hasta la altura de anclaje.
 const SNAP_DURATION_MS = 220;
+// Entre el aviso y lo que sigue: 16 en el Figma (del aviso al grabber).
+const BANNER_GAP = spacing.lg;
 
 export function BottomSheet({
   children,
   peek,
+  banner,
+  isBannerVisible = false,
+  midHeight,
   snapPoints = SHEET_SNAP_POINTS,
   initialIndex = SHEET_DEFAULT_INDEX,
   snapIndex,
@@ -78,7 +94,8 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const { colors, elevation } = useTheme();
 
-  const points = useMemo(() => clampSnapPoints(snapPoints, maxHeight), [snapPoints, maxHeight]);
+  const basePoints = useMemo(() => clampSnapPoints(snapPoints, maxHeight), [snapPoints, maxHeight]);
+  const points = useMemo(() => withMidHeight(basePoints, midHeight), [basePoints, midHeight]);
   const initialHeight = getSnapHeight(points, snapIndex ?? initialIndex);
 
   // La altura no admite useNativeDriver: se anima en JS (useNativeDriver: false).
@@ -92,7 +109,8 @@ export function BottomSheet({
   // No está en el Figma, que no define el contenido de la altura mínima: con peek, ahí se oculta el resto,
   // porque la BottomNav lo taparía a medias.
   const hasPeek = Boolean(peek);
-  const revealRange = useMemo(() => (hasPeek ? getRevealRange(points) : undefined), [hasPeek, points]);
+  // Con las alturas de siempre, sin midHeight: así el contenido no parpadea cuando midHeight cambia.
+  const revealRange = useMemo(() => (hasPeek ? getRevealRange(basePoints) : undefined), [hasPeek, basePoints]);
   const contentOpacity = useMemo(
     () =>
       revealRange ? height.interpolate({ inputRange: revealRange, outputRange: [0, 1], extrapolate: 'clamp' }) : 1,
@@ -139,16 +157,23 @@ export function BottomSheet({
     [height],
   );
 
-  // Si cambia maxHeight o los puntos (por ejemplo, al girar) y la altura queda fuera
-  // del rango, vuelve al punto válido más cercano.
+  // Si cambian los puntos (otro maxHeight u otra midHeight), el panel pasa al del mismo puesto.
+  const previousPoints = useRef(points);
   useEffect(() => {
-    if (points.length === 0) return;
+    const previous = previousPoints.current;
+    if (previous === points) return;
+    previousPoints.current = points;
     const current = currentHeight.current;
-    if (current < minHeight || current > maxSnap) animateTo(getTargetSnap(current, 0, points));
-  }, [points, minHeight, maxSnap, animateTo]);
+    const target = getMatchingSnap(current, previous, points);
+    if (target !== current) animateTo(target);
+  }, [points, animateTo]);
 
   // Altura pedida desde afuera. El contenido suele cambiar con ella, así que se muestra desde arriba.
+  const previousSnapIndex = useRef(snapIndex);
   useEffect(() => {
+    // Solo cuando cambia snapIndex: si cambian los puntos, el panel ya se ajusta en el efecto de arriba.
+    if (previousSnapIndex.current === snapIndex) return;
+    previousSnapIndex.current = snapIndex;
     if (snapIndex === undefined) return;
     scrollRef.current?.scrollTo({ y: 0, animated: false });
     animateTo(getSnapHeight(points, snapIndex));
@@ -184,6 +209,25 @@ export function BottomSheet({
       onPanResponderTerminate: (_, gesture) => settle(gesture.vy),
     });
   }, [height, animateTo, points, minHeight, maxSnap, onCollapse]);
+
+  // No está en el Figma: el aviso se abre y se cierra con la misma animación que lleva el panel a su nueva altura
+  // media, así lo de abajo no se mueve en la pantalla.
+  const [bannerOpen] = useState(() => new Animated.Value(isBannerVisible ? 1 : 0));
+  const [bannerHeight, setBannerHeight] = useState(0);
+  useEffect(() => {
+    Animated.timing(bannerOpen, {
+      toValue: isBannerVisible ? 1 : 0,
+      duration: SNAP_DURATION_MS,
+      useNativeDriver: false,
+    }).start();
+  }, [bannerOpen, isBannerVisible]);
+  // De 0 a 1: también se cierra al bajar a la altura mínima, igual que el resto del contenido.
+  const bannerVisibility = useMemo(() => Animated.multiply(bannerOpen, contentOpacity), [bannerOpen, contentOpacity]);
+  const bannerStyle = useMemo(
+    () => ({ height: Animated.multiply(bannerVisibility, bannerHeight), opacity: bannerVisibility }),
+    [bannerVisibility, bannerHeight],
+  );
+  const isBannerHidden = !isBannerVisible || isContentHidden;
 
   // Capa exterior: posición, alto, esquinas y sombra.
   // Sombra del Figma: 0, 8, desenfoque 32 al 10 % (= elevation2).
@@ -259,6 +303,22 @@ export function BottomSheet({
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
+          {banner ? (
+            <Animated.View
+              style={[{ overflow: 'hidden' }, bannerStyle]}
+              pointerEvents={isBannerHidden ? 'none' : 'auto'}
+              accessibilityElementsHidden={isBannerHidden}
+              importantForAccessibility={isBannerHidden ? 'no-hide-descendants' : 'auto'}
+            >
+              {/* Absoluto: mide su alto natural aunque el contenedor esté cerrado. */}
+              <View
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingBottom: BANNER_GAP }}
+                onLayout={({ nativeEvent }) => setBannerHeight(nativeEvent.layout.height)}
+              >
+                {banner}
+              </View>
+            </Animated.View>
+          ) : null}
           {peek}
           {hasPeek ? (
             <Animated.View
