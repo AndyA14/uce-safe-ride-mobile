@@ -6,3 +6,8 @@ export type Credentials = Readonly<{
 export type Registration = Credentials & Readonly<{
     fullName: string;
 }>;
+
+export type PasswordReset = Readonly<{
+    token: string;
+    newPassword: string;
+}>;
