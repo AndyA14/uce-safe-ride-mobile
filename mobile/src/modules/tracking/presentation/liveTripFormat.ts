@@ -1,5 +1,5 @@
-// Textos del panel de llegada. Lógica pura, sin React Native ni el tema, para poder probarla.
-import type { LiveTrip, StopArrival } from '../domain/liveTrip';
+// Textos de los paneles de llegada y de paradas. Lógica pura, sin React Native ni el tema, para poder probarla.
+import type { LiveStop, LiveTrip, StopArrival } from '../domain/liveTrip';
 
 /** Distancia en km con un decimal y coma: "1,8 km". */
 export function formatDistanceKm(meters: number): string {
@@ -19,4 +19,16 @@ export function formatBusTitle(trip: Pick<LiveTrip, 'busNumber' | 'route'>): str
 /** "06:42 · a 1,8 km · actualizado hace 1 s" */
 export function formatArrivalDetail(arrival: StopArrival, updatedAt: number, now: number): string {
   return [arrival.time, `a ${formatDistanceKm(arrival.distanceMeters)}`, formatUpdatedAgo(updatedAt, now)].join(' · ');
+}
+
+/** "Recorrido · 5 paradas" */
+export function formatStopsTitle(stopCount: number): string {
+  return `Recorrido · ${stopCount} ${stopCount === 1 ? 'parada' : 'paradas'}`;
+}
+
+/** Detalle de una parada: "Pasó 06:22", "Tu parada · en 6 min", "Llegada estimada" (la última) o "Estimado". */
+export function formatStopDetail(stop: Pick<LiveStop, 'state' | 'time' | 'isMine'>, myStopEtaMinutes: number): string {
+  if (stop.state === 'done') return `Pasó ${stop.time}`;
+  if (stop.isMine) return `Tu parada · en ${myStopEtaMinutes} min`;
+  return stop.state === 'last' ? 'Llegada estimada' : 'Estimado';
 }

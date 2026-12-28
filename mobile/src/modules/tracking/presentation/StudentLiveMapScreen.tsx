@@ -1,6 +1,6 @@
-// Pantalla Estudiante/Mapa en vivo del Figma (pestaña 2 del estudiante): el bus en el mapa
-// y su llegada a la parada. Recibe la fuente de datos y la BottomNav desde app/.
-import { useRef, type ReactNode } from 'react';
+// Pantallas Estudiante/Mapa en vivo y Estudiante/Mapa · paradas del Figma (pestaña 2 del estudiante):
+// el mismo mapa con el panel de llegada o el de paradas. Recibe la fuente de datos y la BottomNav desde app/.
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { spacing, useTheme } from '@shared/theme';
@@ -11,7 +11,10 @@ import { MapPanelTemplate, useMapPanelPadding } from '@shared/ui/templates';
 
 import type { LiveTripSource } from '../application/LiveTripSource';
 import { insertBusInPath } from '../domain/routeGeometry';
-import { ArrivalPanel, ArrivalPanelHeader } from './ArrivalPanel';
+import { ArrivalPanel } from './ArrivalPanel';
+import { formatBusTitle, formatStopsTitle } from './liveTripFormat';
+import { PanelHeader } from './PanelHeader';
+import { StopsPanel } from './StopsPanel';
 import { useLiveTrip } from './useLiveTrip';
 
 export type StudentLiveMapScreenProps = {
@@ -22,6 +25,8 @@ export type StudentLiveMapScreenProps = {
 // Medidas del Figma. Las que coinciden con un token lo usan.
 const CONTROLS_GAP = spacing.lg; // 16: entre el buscador y los botones
 const BUTTONS_GAP = 10; // no hay token para 10
+// El panel de paradas se abre en la altura máxima (584), la tercera de MapPanelTemplate.
+const STOPS_SNAP_INDEX = 2;
 
 // El Figma no define todavía qué hacen los filtros. SearchBar solo dibuja su burbuja si recibe una acción.
 const noFilterAction = () => {};
@@ -31,6 +36,10 @@ export function StudentLiveMapScreen({ source, bottomNav }: StudentLiveMapScreen
   const trip = useLiveTrip(source);
   const mapRef = useRef<MapViewHandle>(null);
   const mapPadding = useMapPanelPadding();
+  const [showStops, setShowStops] = useState(false);
+  // Desviación: el Figma no define cómo volver al panel de llegada. Se vuelve al bajar el panel a la altura
+  // mínima; en horizontal y 1:1, donde hay una sola altura, al arrastrar el grabber.
+  const closeStops = useCallback(() => setShowStops(false), []);
 
   // No está en el Figma: hasta el primer dato, solo el fondo. Con datos de ejemplo no llega a verse;
   // con los reales harán falta los estados de carga y de error.
@@ -46,7 +55,7 @@ export function StudentLiveMapScreen({ source, bottomNav }: StudentLiveMapScreen
           viewPadding={mapPadding}
           route={insertBusInPath(trip.route.path, trip.bus.coordinate)}
         >
-          {trip.stops.map((stop) => (
+          {trip.stops.filter(({ isOnMap }) => isOnMap).map((stop) => (
             <StopMarker key={stop.id} coordinate={stop.coordinate} type={stop.isMine ? 'mine' : 'default'} />
           ))}
           <UserDot coordinate={trip.userLocation} />
@@ -69,8 +78,14 @@ export function StudentLiveMapScreen({ source, bottomNav }: StudentLiveMapScreen
           </View>
         </View>
       }
-      sheetPeek={<ArrivalPanelHeader trip={trip} />}
-      sheet={<ArrivalPanel trip={trip} />}
+      sheetPeek={
+        <PanelHeader route={trip.route} title={showStops ? formatStopsTitle(trip.stops.length) : formatBusTitle(trip)} />
+      }
+      sheet={
+        showStops ? <StopsPanel trip={trip} /> : <ArrivalPanel trip={trip} onViewStops={() => setShowStops(true)} />
+      }
+      snapIndex={showStops ? STOPS_SNAP_INDEX : undefined}
+      onCollapse={closeStops}
       bottomNav={bottomNav}
     />
   );

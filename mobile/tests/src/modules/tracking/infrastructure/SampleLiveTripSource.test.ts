@@ -25,9 +25,19 @@ describe('SampleLiveTripSource', () => {
     expect(last().arrival.progress).toBeCloseTo(240 / 345, 4);
   });
 
-  it('tiene 4 paradas y solo La Prensa es la del estudiante', () => {
-    expect(last().stops.map(({ state }) => state)).toEqual(['done', 'done', 'pending', 'pending']);
+  it('tiene las 5 paradas del Figma, y solo La Prensa es la del estudiante', () => {
+    expect(last().stops.map(({ name, state, time }) => [name, state, time])).toEqual([
+      ['Carcelén', 'done', '06:22'],
+      ['Av. América y Mañosca', 'done', '06:31'],
+      ['La Prensa', 'current', '06:42'],
+      ['Av. Universitaria', 'next', '06:49'],
+      ['UCE · Ciudadela', 'last', '06:55'],
+    ]);
     expect(last().stops.filter(({ isMine }) => isMine).map(({ name }) => name)).toEqual(['La Prensa']);
+  });
+
+  it('el mapa muestra 4 paradas, sin Av. Universitaria', () => {
+    expect(last().stops.filter(({ isOnMap }) => !isOnMap).map(({ name }) => name)).toEqual(['Av. Universitaria']);
   });
 
   it('mueve el bus cada segundo', () => {

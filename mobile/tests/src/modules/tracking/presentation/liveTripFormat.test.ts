@@ -2,6 +2,8 @@ import {
   formatArrivalDetail,
   formatBusTitle,
   formatDistanceKm,
+  formatStopDetail,
+  formatStopsTitle,
   formatUpdatedAgo,
 } from '@modules/tracking/presentation/liveTripFormat';
 
@@ -24,5 +26,24 @@ describe('textos del panel de llegada', () => {
     expect(formatBusTitle({ busNumber: '12', route })).toBe('Bus 12 · hacia UCE');
     const arrival = { stopName: 'La Prensa', etaMinutes: 6, time: '06:42', distanceMeters: 1800, progress: 0.7 };
     expect(formatArrivalDetail(arrival, 0, 1000)).toBe('06:42 · a 1,8 km · actualizado hace 1 s');
+  });
+});
+
+describe('textos del panel de paradas', () => {
+  it('cuenta las paradas', () => {
+    expect(formatStopsTitle(5)).toBe('Recorrido · 5 paradas');
+    expect(formatStopsTitle(1)).toBe('Recorrido · 1 parada');
+  });
+
+  it('el detalle depende del estado y de si es la parada del estudiante', () => {
+    expect(formatStopDetail({ state: 'done', time: '06:22', isMine: false }, 6)).toBe('Pasó 06:22');
+    expect(formatStopDetail({ state: 'current', time: '06:42', isMine: true }, 6)).toBe('Tu parada · en 6 min');
+    expect(formatStopDetail({ state: 'next', time: '06:49', isMine: false }, 6)).toBe('Estimado');
+    expect(formatStopDetail({ state: 'last', time: '06:55', isMine: false }, 6)).toBe('Llegada estimada');
+  });
+
+  it('tu parada se reconoce antes de ser la siguiente, y deja de esperarse cuando el bus pasa', () => {
+    expect(formatStopDetail({ state: 'next', time: '06:42', isMine: true }, 9)).toBe('Tu parada · en 9 min');
+    expect(formatStopDetail({ state: 'done', time: '06:42', isMine: true }, 0)).toBe('Pasó 06:42');
   });
 });

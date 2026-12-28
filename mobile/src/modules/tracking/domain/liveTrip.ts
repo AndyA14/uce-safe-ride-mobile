@@ -6,16 +6,20 @@ export type Coordinate = { latitude: number; longitude: number };
 /** Línea de la ruta: las 4 de RouteBadge. Da el color. */
 export type RouteLine = 'N' | 'S' | 'V' | 'C';
 
-/** done: el bus ya pasó. pending: todavía no. */
-export type LiveStopState = 'done' | 'pending';
+/** Los 4 estados de una parada en el Figma. Los calcula getStopStates con la posición del bus. */
+export type LiveStopState = 'done' | 'current' | 'next' | 'last';
 
 export type LiveStop = {
   id: string;
   name: string;
   coordinate: Coordinate;
   state: LiveStopState;
+  /** Hora en que pasó o en que se estima que llegue, por ejemplo "06:42". */
+  time: string;
   /** La parada donde espera el estudiante. */
   isMine: boolean;
+  /** Si lleva marcador en el mapa: el Figma dibuja 4 de las 5 paradas. */
+  isOnMap: boolean;
 };
 
 export type LiveRoute = {
