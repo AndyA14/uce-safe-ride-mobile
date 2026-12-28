@@ -1,7 +1,7 @@
 // TEMPORAL (USR-87): pantalla de prueba de cada pestaña. Usa DashboardTemplate con la RoleBottomNav
 // para comprobar que la barra queda como en el Figma, e incluye el selector de rol temporal.
 // Se reemplaza por las pantallas reales de cada módulo.
-import { useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -16,6 +16,7 @@ import { useSessionRole } from '../session/useSessionRole';
 import { RoleBottomNav } from './RoleBottomNav';
 import { getTabNumber, type SessionRole } from './roleTabs';
 import { TemporaryMapModal } from './TemporaryMapModal';
+import { STUDENT_PERMISSION_ROUTE } from './StudentPermissionFlow';
 
 // TEMPORAL (USR-87): opciones del selector de rol de prueba.
 const ROLE_OPTIONS: { value: SessionRole; label: string }[] = [
@@ -27,6 +28,7 @@ const ROLE_OPTIONS: { value: SessionRole; label: string }[] = [
 export function TemporaryTabScreen() {
   const { role, setRole } = useSessionRole();
   const route = useRoute();
+  const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const toast = useToast();
   const [routeMenuVisible, setRouteMenuVisible] = useState(false);
   const [mapVisible, setMapVisible] = useState(false);
@@ -73,6 +75,14 @@ export function TemporaryTabScreen() {
             <Button label="Probar menú de ruta" size="md" variant="secondary" onPress={() => setRouteMenuVisible(true)} />
             {/* TEMPORAL (USR-88): abre el mapa de prueba. */}
             <Button label="Probar mapa" size="md" variant="secondary" onPress={() => setMapVisible(true)} />
+            {__DEV__ && role === 'student' && route.name === 'StudentProfile' && (
+              <>
+                <Button label="Probar permisos" size="md" variant="secondary"
+                  onPress={() => navigation.navigate(STUDENT_PERMISSION_ROUTE)} />
+                <Button label="Panel de permisos" size="md" variant="secondary"
+                  onPress={() => navigation.navigate(STUDENT_PERMISSION_ROUTE, { initialPanel: true })} />
+              </>
+            )}
           </View>
         }
         mainCard={<SegmentedControl options={ROLE_OPTIONS} value={role} onChange={setRole} />}

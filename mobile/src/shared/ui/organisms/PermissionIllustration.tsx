@@ -15,6 +15,8 @@ export type PermissionState = 'request' | 'denied';
 export type PermissionIllustrationProps = {
   permission: PermissionKind;
   state: PermissionState;
+  /** Tamaño del conjunto; por defecto 220, como en el catálogo. */
+  size?: number;
 };
 
 // Ícono del núcleo según el permiso (el mismo en los dos estados). Es un mapa trivial: se queda aquí.
@@ -66,11 +68,11 @@ function withOpacity(color: string, opacity: number): string {
   return `${color.slice(0, 7)}${alpha}`;
 }
 
-export function PermissionIllustration({ permission, state }: PermissionIllustrationProps) {
+export function PermissionIllustration({ permission, state, size = SIZE }: PermissionIllustrationProps) {
   const { colors, elevation } = useTheme();
   const denied = state === 'denied';
 
-  const circleColor = denied ? colors.status.dangerSoft : colors.brand.soft;
+  const circleColor = denied ? colors.accent.soft : colors.brand.soft;
 
   const circle = (size: number, offset: number): ViewStyle => ({
     position: 'absolute',
@@ -90,7 +92,7 @@ export function PermissionIllustration({ permission, state }: PermissionIllustra
     width: CORE_SIZE,
     height: CORE_SIZE,
     borderRadius: CORE_RADIUS,
-    backgroundColor: denied ? colors.status.danger : undefined,
+    backgroundColor: denied ? colors.status.warning : undefined,
     // En Android, boxShadow (nueva arquitectura) sí admite color y desenfoque: no hace falta aproximar con elevation.
     ...(denied
       ? elevation.elevation3
@@ -115,7 +117,7 @@ export function PermissionIllustration({ permission, state }: PermissionIllustra
     justifyContent: 'center',
   };
 
-  const coreIcon = <Icon name={PERMISSION_ICONS[permission]} size={CORE_ICON_SIZE} color={colors.text.onBrand} />;
+  const coreIcon = <Icon name={PERMISSION_ICONS[permission]} size={CORE_ICON_SIZE} color={denied ? colors.status.onWarning : colors.text.onBrand} />;
 
   const badgeStyle: ViewStyle = {
     position: 'absolute',
@@ -143,13 +145,20 @@ export function PermissionIllustration({ permission, state }: PermissionIllustra
   return (
     // Un solo elemento accesible: las capas internas no se leen por separado.
     <View
-      style={{ width: SIZE, height: SIZE }}
+      style={{ width: size, height: size }}
       accessible
       accessibilityRole="image"
       accessibilityLabel={getPermissionIllustrationLabel(permission, state)}
     >
       <View
-        style={{ flex: 1 }}
+        style={{
+          position: 'absolute',
+          width: SIZE,
+          height: SIZE,
+          left: (size - SIZE) / 2,
+          top: (size - SIZE) / 2,
+          transform: [{ scale: size / SIZE }],
+        }}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
@@ -175,7 +184,7 @@ export function PermissionIllustration({ permission, state }: PermissionIllustra
         {/* La insignia va después del núcleo para dibujarse por encima. */}
         <View style={badgeStyle}>
           {denied ? (
-            <Icon name="x" size={BADGE_ICON_SIZE} color={colors.status.danger} />
+            <Icon name="x" size={BADGE_ICON_SIZE} color={colors.status.warningStrong} />
           ) : (
             <Icon name="shield-check" size={BADGE_ICON_SIZE} color={colors.status.onWarning} />
           )}
