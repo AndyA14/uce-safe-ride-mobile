@@ -14,6 +14,8 @@ export type RouteBadgeProps = {
   label: string;
   /** Por defecto, el mismo texto de la etiqueta. */
   accessibilityLabel?: string;
+  /** No está en el Figma: cuánto puede crecer el texto con la letra grande del sistema. Por defecto, sin tope. */
+  maxFontSizeMultiplier?: number;
 };
 
 // Valores del Figma que no tienen token en el tema.
@@ -40,7 +42,7 @@ export function getLineStyle(line: RouteBadgeLine, colors: ColorTokens): LineSty
   }
 }
 
-export function RouteBadge({ line, label, accessibilityLabel }: RouteBadgeProps) {
+export function RouteBadge({ line, label, accessibilityLabel, maxFontSizeMultiplier }: RouteBadgeProps) {
   const { colors, typography, radius } = useTheme();
   const lineStyle = getLineStyle(line, colors);
 
@@ -62,7 +64,9 @@ export function RouteBadge({ line, label, accessibilityLabel }: RouteBadgeProps)
     <View style={containerStyle} accessible accessibilityRole="text" accessibilityLabel={accessibilityLabel ?? label}>
       {/* El ícono es decorativo: la etiqueta la lleva el contenedor. */}
       <Icon name="bus-front" size={ICON_SIZE} color={lineStyle.foreground} />
-      <Text style={[typography.labelSmall, { color: lineStyle.foreground }]}>{label}</Text>
+      <Text maxFontSizeMultiplier={maxFontSizeMultiplier} style={[typography.labelSmall, { color: lineStyle.foreground }]}>
+        {label}
+      </Text>
     </View>
   );
 }

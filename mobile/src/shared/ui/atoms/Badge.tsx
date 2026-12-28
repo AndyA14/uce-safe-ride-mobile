@@ -9,6 +9,8 @@ export type BadgeProps = {
   label: string;
   /** Por defecto 'neutral'. */
   tone?: BadgeTone;
+  /** No está en el Figma: cuánto puede crecer el texto con la letra grande del sistema. Por defecto, sin tope. */
+  maxFontSizeMultiplier?: number;
 };
 
 // Valores del Figma que no tienen token en el tema.
@@ -44,7 +46,7 @@ function getToneStyle(tone: BadgeTone, colors: ColorTokens): ToneStyle {
   }
 }
 
-export function Badge({ label, tone = 'neutral' }: BadgeProps) {
+export function Badge({ label, tone = 'neutral', maxFontSizeMultiplier }: BadgeProps) {
   const { colors, typography, radius } = useTheme();
   const toneStyle = getToneStyle(tone, colors);
 
@@ -72,7 +74,9 @@ export function Badge({ label, tone = 'neutral' }: BadgeProps) {
         style={{ width: DOT_SIZE, height: DOT_SIZE, borderRadius: radius.full, backgroundColor: toneStyle.dot }}
       />
       {/* Overline: se respeta el interlineado del token (12, menor que la letra). */}
-      <Text style={[typography.overline, { color: toneStyle.text }]}>{label}</Text>
+      <Text maxFontSizeMultiplier={maxFontSizeMultiplier} style={[typography.overline, { color: toneStyle.text }]}>
+        {label}
+      </Text>
     </View>
   );
 }
