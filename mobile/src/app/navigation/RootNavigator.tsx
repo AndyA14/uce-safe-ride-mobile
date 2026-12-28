@@ -10,6 +10,7 @@ import { useTheme } from '@shared/theme';
 import { useSessionRole } from '../session/useSessionRole';
 import { RoleTabsNavigator } from './RoleTabsNavigator';
 import { ROLE_TABS_SCREEN, type SessionRole } from './roleTabs';
+import { STUDENT_PERMISSION_ROUTE, StudentPermissionFlow } from './StudentPermissionFlow';
 
 const Stack = createNativeStackNavigator();
 
@@ -37,6 +38,9 @@ function RoleStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen key={role} name={ROLE_TABS_SCREEN[role]} component={ROLE_TABS_COMPONENT[role]} />
+      {__DEV__ && role === 'student' && (
+        <Stack.Screen name={STUDENT_PERMISSION_ROUTE} component={StudentPermissionFlow} />
+      )}
     </Stack.Navigator>
   );
 }
