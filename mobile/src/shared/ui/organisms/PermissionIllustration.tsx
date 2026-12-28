@@ -72,7 +72,7 @@ export function PermissionIllustration({ permission, state, size = SIZE }: Permi
   const { colors, elevation } = useTheme();
   const denied = state === 'denied';
 
-  const circleColor = denied ? colors.status.dangerSoft : colors.brand.soft;
+  const circleColor = denied ? colors.accent.soft : colors.brand.soft;
 
   const circle = (size: number, offset: number): ViewStyle => ({
     position: 'absolute',
@@ -92,7 +92,7 @@ export function PermissionIllustration({ permission, state, size = SIZE }: Permi
     width: CORE_SIZE,
     height: CORE_SIZE,
     borderRadius: CORE_RADIUS,
-    backgroundColor: denied ? colors.status.danger : undefined,
+    backgroundColor: denied ? colors.status.warning : undefined,
     // En Android, boxShadow (nueva arquitectura) sí admite color y desenfoque: no hace falta aproximar con elevation.
     ...(denied
       ? elevation.elevation3
@@ -117,7 +117,7 @@ export function PermissionIllustration({ permission, state, size = SIZE }: Permi
     justifyContent: 'center',
   };
 
-  const coreIcon = <Icon name={PERMISSION_ICONS[permission]} size={CORE_ICON_SIZE} color={colors.text.onBrand} />;
+  const coreIcon = <Icon name={PERMISSION_ICONS[permission]} size={CORE_ICON_SIZE} color={denied ? colors.status.onWarning : colors.text.onBrand} />;
 
   const badgeStyle: ViewStyle = {
     position: 'absolute',
@@ -184,7 +184,7 @@ export function PermissionIllustration({ permission, state, size = SIZE }: Permi
         {/* La insignia va después del núcleo para dibujarse por encima. */}
         <View style={badgeStyle}>
           {denied ? (
-            <Icon name="x" size={BADGE_ICON_SIZE} color={colors.status.danger} />
+            <Icon name="x" size={BADGE_ICON_SIZE} color={colors.status.warningStrong} />
           ) : (
             <Icon name="shield-check" size={BADGE_ICON_SIZE} color={colors.status.onWarning} />
           )}

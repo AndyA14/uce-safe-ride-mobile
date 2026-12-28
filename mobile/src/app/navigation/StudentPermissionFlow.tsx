@@ -10,6 +10,7 @@ import {
   type DevicePermission,
 } from '@shared/permissions/devicePermissions';
 import { PermissionRequestScreen } from '@shared/permissions/PermissionRequestScreen';
+import { LocationFallbackScreen, type ManualStopOption } from '@shared/permissions/LocationFallbackScreen';
 import { spacing, useTheme } from '@shared/theme';
 import { useToast } from '@shared/toast';
 import { Button } from '@shared/ui/atoms';
@@ -18,6 +19,7 @@ import { DetailTemplate } from '@shared/ui/templates';
 
 import { getPermissionDestination } from './permissionFlow';
 import { getTabRoute, ROLE_TABS_SCREEN } from './roleTabs';
+import { studentLiveTripSource } from './studentLiveTripSource';
 
 export const STUDENT_PERMISSION_ROUTE = 'StudentPermissions';
 
@@ -45,11 +47,29 @@ export function StudentPermissionFlow() {
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const checkingSettings = useRef<DevicePermission | null>(null);
+  const [manualStops, setManualStops] = useState<ManualStopOption[]>([]);
+  const [selectedStop, setSelectedStop] = useState<ManualStopOption>();
+  const showLocationFallback = destination.kind === 'fallback' && destination.permission === 'location';
+
+  useEffect(() => {
+    if (!showLocationFallback) return;
+    // Datos de ejemplo del mapa compartido. Las paradas reales se conectarán en las tareas de datos.
+    return studentLiveTripSource.watch((trip) => {
+      setManualStops(trip.stops
+        .filter((stop) => stop.id === 'stop-3' || stop.id === 'stop-4')
+        .map((stop) => ({
+          id: stop.id,
+          name: stop.name,
+          description: `Ruta ${trip.route.line} · ${stop.time} (ejemplo)`,
+        })));
+    });
+  }, [showLocationFallback]);
 
   function advance(permission: PermissionKind, decision: Decision) {
     if (!navigation.isFocused()) return;
     const next = getPermissionDestination(permission, decision);
     if (next.kind === 'finish') {
+      if (selectedStop) toast.show({ icon: 'map-pin', message: `Parada de ejemplo elegida: ${selectedStop.name}` });
       navigation.dispatch(StackActions.popTo(ROLE_TABS_SCREEN.student, { screen: getTabRoute('student', 1) }));
     } else {
       setDestination(next);
@@ -119,6 +139,20 @@ export function StudentPermissionFlow() {
         onAllow={() => { void allow(permission); }}
         onSkip={() => { if (!busy.current) advance(permission, 'skipped'); }}
         pending={pending}
+      />
+    );
+  }
+
+  if (permission === 'location') {
+    return (
+      <LocationFallbackScreen
+        stops={manualStops}
+        onSelectStop={(stop) => {
+          setSelectedStop(stop);
+          advance('location', 'continue');
+        }}
+        onContinueWithoutStop={() => advance('location', 'continue')}
+        onSettings={() => { void settings('location'); }}
       />
     );
   }
