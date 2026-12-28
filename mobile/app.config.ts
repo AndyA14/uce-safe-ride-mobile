@@ -16,7 +16,31 @@ const config: ExpoConfig = {
   android: {
     package: 'ec.edu.uce.saferide',
   },
-      plugins: ['expo-font', 'expo-secure-store'],
+  plugins: [
+    'expo-font',
+    'expo-secure-store',
+    [
+      'expo-location',
+      {
+        locationWhenInUsePermission: '$(PRODUCT_NAME) usa tu ubicación para mostrarte las paradas y rutas cercanas.',
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        motionUsagePermission: false,
+        locationFullAccuracyPermission: false,
+        isIosBackgroundLocationEnabled: false,
+        isAndroidBackgroundLocationEnabled: false,
+      },
+    ],
+    [
+      'expo-camera',
+      {
+        cameraPermission: '$(PRODUCT_NAME) usa tu cámara para escanear códigos QR y tomar fotografías.',
+        microphonePermission: false,
+        recordAudioAndroid: false,
+      },
+    ],
+    'expo-notifications',
+  ],
 };
 
 export default config;
