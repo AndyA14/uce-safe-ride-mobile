@@ -1,5 +1,6 @@
 import { createAuth } from '@modules/identity/application/auth';
 import type { AuthRepository } from '@modules/identity/domain/AuthRepository';
+import type { Session } from '@modules/identity/domain/Session';
 
 const repository: jest.Mocked<AuthRepository> = {
     login: jest.fn(),
@@ -83,5 +84,52 @@ describe('register', () => {
 
         expect(repository.register).toHaveBeenCalledTimes(1);
         expect(repository.login).not.toHaveBeenCalled();
+    });
+});
+
+describe('refreshSession', () => {
+    it('devuelve la sesión renovada', async () => {
+        const session: Session = {
+            user: {
+                id: 'user-001',
+                email: 'estudiante@uce.edu.ec',
+                fullName: 'Ana Ruiz',
+                role: 'STUDENT',
+                isActive: true,
+                createdAt: '2026-12-20T10:00:00Z',
+            },
+        };
+
+        repository.refreshSession.mockResolvedValueOnce(session);
+
+        await expect(auth.refreshSession()).resolves.toEqual(session);
+
+        expect(repository.refreshSession).toHaveBeenCalledTimes(1);
+    });
+
+    it('propaga el error cuando la sesión ha expirado', async () => {
+        const error = new Error('Sesión expirada');
+
+        repository.refreshSession.mockRejectedValueOnce(error);
+
+        await expect(auth.refreshSession()).rejects.toBe(error);
+    });
+});
+
+describe('logout', () => {
+    it('solicita el cierre de sesión correctamente', async () => {
+        repository.logout.mockResolvedValueOnce(undefined);
+
+        await expect(auth.logout()).resolves.toBeUndefined();
+
+        expect(repository.logout).toHaveBeenCalledTimes(1);
+    });
+
+    it('propaga los errores al cerrar sesión', async () => {
+        const error = new Error('Error al cerrar sesión');
+
+        repository.logout.mockRejectedValueOnce(error);
+
+        await expect(auth.logout()).rejects.toBe(error);
     });
 });
