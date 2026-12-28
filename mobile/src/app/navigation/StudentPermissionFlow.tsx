@@ -1,6 +1,6 @@
 import { StackActions, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Text, View } from 'react-native';
+import { AppState } from 'react-native';
 
 import {
   getDevicePermission,
@@ -11,11 +11,10 @@ import {
 } from '@shared/permissions/devicePermissions';
 import { PermissionRequestScreen } from '@shared/permissions/PermissionRequestScreen';
 import { LocationFallbackScreen, type ManualStopOption } from '@shared/permissions/LocationFallbackScreen';
-import { spacing, useTheme } from '@shared/theme';
+import { CameraFallbackScreen } from '@shared/permissions/CameraFallbackScreen';
+import { PhoneFallbackScreen } from '@shared/permissions/PhoneFallbackScreen';
 import { useToast } from '@shared/toast';
-import { Button } from '@shared/ui/atoms';
-import { PermissionIllustration, type PermissionKind } from '@shared/ui/organisms';
-import { DetailTemplate } from '@shared/ui/templates';
+import { type PermissionKind } from '@shared/ui/organisms';
 
 import { getPermissionDestination } from './permissionFlow';
 import { getTabRoute, ROLE_TABS_SCREEN } from './roleTabs';
@@ -39,7 +38,6 @@ async function isUsable(permission: DevicePermission, request: boolean): Promise
 export function StudentPermissionFlow() {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const toast = useToast();
-  const { colors, typography } = useTheme();
   const [destination, setDestination] = useState<Destination>({
     kind: 'request',
     permission: 'location',
@@ -157,27 +155,19 @@ export function StudentPermissionFlow() {
     );
   }
 
-  // Contingencia temporal: se sustituye por las tres pantallas del Figma en los siguientes cambios.
-  return (
-    <DetailTemplate
-      topBar={null}
-      content={(
-        <View style={{ alignItems: 'center', gap: spacing.lg }}>
-          <PermissionIllustration permission={permission} state="denied" size={132} />
-          <Text style={[typography.titleLarge, { color: colors.text.primary, textAlign: 'center' }]}>
-            Puedes continuar sin este permiso
-          </Text>
-        </View>
-      )}
-      action={(
-        <View style={{ gap: spacing.sm }}>
-          <Button label="Continuar" onPress={() => advance(permission, 'continue')} />
-          {permission !== 'phone' && (
-            <Button label="Abrir Ajustes" variant="secondary" icon="settings"
-              onPress={() => { void settings(permission); }} />
-          )}
-        </View>
-      )}
-    />
-  );
+  if (permission === 'camera') {
+    return (
+      <CameraFallbackScreen
+        onContinue={(hasValidFormat) => {
+          if (hasValidFormat) {
+            toast.show({ icon: 'check', message: 'Formato correcto. El abordaje aún no se ha validado.' });
+          }
+          advance('camera', 'continue');
+        }}
+        onSettings={() => { void settings('camera'); }}
+      />
+    );
+  }
+
+  return <PhoneFallbackScreen onContinue={() => advance('phone', 'continue')} />;
 }
