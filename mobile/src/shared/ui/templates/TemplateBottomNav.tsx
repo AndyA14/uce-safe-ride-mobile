@@ -9,13 +9,15 @@ import { CONTENT_MAX_WIDTH } from './screenLayout';
 
 type TemplateBottomNavProps = {
   children: ReactNode;
+  /** Espacio sobre la nav. Por defecto 16. */
+  topGap?: number;
 };
 
 // Medidas del Figma: margen lateral de 24 (nav de 342 en 390) y 16 sobre la nav.
 const NAV_MARGIN_HORIZONTAL = spacing.xl; // 24
 const NAV_PADDING_TOP = spacing.lg; // 16
 
-export function TemplateBottomNav({ children }: TemplateBottomNavProps) {
+export function TemplateBottomNav({ children, topGap = NAV_PADDING_TOP }: TemplateBottomNavProps) {
   const { isLandscape } = useLayout();
 
   if (isLandscape) {
@@ -24,7 +26,7 @@ export function TemplateBottomNav({ children }: TemplateBottomNavProps) {
     const navWrapperStyle: ViewStyle = {
       alignItems: 'center',
       paddingHorizontal: NAV_MARGIN_HORIZONTAL,
-      paddingTop: NAV_PADDING_TOP,
+      paddingTop: topGap,
     };
 
     return (
@@ -34,5 +36,5 @@ export function TemplateBottomNav({ children }: TemplateBottomNavProps) {
     );
   }
 
-  return <View style={{ marginHorizontal: NAV_MARGIN_HORIZONTAL, paddingTop: NAV_PADDING_TOP }}>{children}</View>;
+  return <View style={{ marginHorizontal: NAV_MARGIN_HORIZONTAL, paddingTop: topGap }}>{children}</View>;
 }

@@ -18,9 +18,11 @@ export type ScreenProps = {
    * en horizontal lo usan las plantillas de dos columnas, porque en 480 no caben dos columnas.
    */
   fullWidth?: boolean;
+  /** Margen superior, si no es el de siempre: el área segura con un mínimo de 54. */
+  topPadding?: number;
 };
 
-export function Screen({ children, style, fullWidth = false }: ScreenProps) {
+export function Screen({ children, style, fullWidth = false, topPadding }: ScreenProps) {
   const { colors } = useTheme();
   const { width, shape } = useLayout();
   const insets = useSafeAreaInsets();
@@ -30,7 +32,7 @@ export function Screen({ children, style, fullWidth = false }: ScreenProps) {
   const rootStyle: ViewStyle = {
     flex: 1,
     backgroundColor: colors.bg.app,
-    paddingTop: top,
+    paddingTop: topPadding ?? top,
     paddingBottom: bottom,
   };
 
