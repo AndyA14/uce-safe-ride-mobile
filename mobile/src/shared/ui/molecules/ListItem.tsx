@@ -41,7 +41,9 @@ type ListItemSwitchProps = ListItemBaseProps & {
 export type ListItemProps = ListItemPressableProps | ListItemSwitchProps;
 
 // Medidas del Figma. Las que coinciden con un token lo usan.
-const ROW_PADDING = 14;
+// Alto de 66: 10 + burbuja de 44 + 10, y el borde de 1 arriba y abajo.
+const ROW_PADDING_HORIZONTAL = 14;
+const ROW_PADDING_VERTICAL = 10; // no hay token para 10
 const ROW_GAP = 14;
 const ROW_BORDER_WIDTH = 1;
 const ICON_BUBBLE_SIZE = 44;
@@ -68,7 +70,8 @@ export function ListItem({
     flexDirection: 'row',
     alignItems: 'center',
     gap: ROW_GAP,
-    padding: ROW_PADDING,
+    paddingHorizontal: ROW_PADDING_HORIZONTAL,
+    paddingVertical: ROW_PADDING_VERTICAL,
     borderRadius: radius.lg,
     borderWidth: ROW_BORDER_WIDTH,
     borderColor: colors.border.divider,

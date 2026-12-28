@@ -3,7 +3,11 @@ import {
   SHEET_SNAP_POINTS,
   clampHeight,
   clampSnapPoints,
+  getMatchingSnap,
+  getRevealRange,
+  getSnapHeight,
   getTargetSnap,
+  withMidHeight,
 } from '@shared/ui/templates/bottomSheetMath';
 
 describe('constantes', () => {
@@ -78,5 +82,61 @@ describe('clampHeight', () => {
   it('en los bordes devuelve el mismo valor', () => {
     expect(clampHeight(174, 174, 584)).toBe(174);
     expect(clampHeight(584, 174, 584)).toBe(584);
+  });
+});
+
+describe('getRevealRange', () => {
+  it('va de la altura mínima a la media', () => {
+    expect(getRevealRange(SHEET_SNAP_POINTS)).toEqual([174, 352]);
+  });
+
+  it('con una sola altura (horizontal y 1:1) no se oculta nada', () => {
+    expect(getRevealRange([393])).toBeUndefined();
+    expect(getRevealRange([])).toBeUndefined();
+  });
+});
+
+describe('getSnapHeight', () => {
+  it('da la altura del índice, o la más cercana si está fuera de rango', () => {
+    expect(getSnapHeight(SHEET_SNAP_POINTS, 2)).toBe(584);
+    expect(getSnapHeight(SHEET_SNAP_POINTS, -1)).toBe(174);
+    expect(getSnapHeight([393], 2)).toBe(393);
+    expect(getSnapHeight([], 1)).toBe(0);
+  });
+});
+
+describe('withMidHeight', () => {
+  it('cambia solo la altura media', () => {
+    expect(withMidHeight(SHEET_SNAP_POINTS, 465)).toEqual([174, 465, 584]);
+    expect(withMidHeight(SHEET_SNAP_POINTS, undefined)).toEqual(SHEET_SNAP_POINTS);
+  });
+
+  it('no pasa de la máxima ni baja de la mínima', () => {
+    expect(withMidHeight([174, 352, 440], 465)).toEqual([174, 440]);
+    expect(withMidHeight(SHEET_SNAP_POINTS, 100)).toEqual([174, 584]);
+  });
+
+  it('con menos de 3 alturas no cambia nada', () => {
+    expect(withMidHeight([393], 465)).toEqual([393]);
+    expect(withMidHeight([174, 300], 465)).toEqual([174, 300]);
+  });
+});
+
+describe('getMatchingSnap', () => {
+  const withAlert = [174, 465, 584];
+
+  it('el panel pasa a la altura del mismo puesto', () => {
+    expect(getMatchingSnap(352, SHEET_SNAP_POINTS, withAlert)).toBe(465);
+    expect(getMatchingSnap(465, withAlert, SHEET_SNAP_POINTS)).toBe(352);
+    expect(getMatchingSnap(174, SHEET_SNAP_POINTS, withAlert)).toBe(174);
+    expect(getMatchingSnap(584, SHEET_SNAP_POINTS, withAlert)).toBe(584);
+  });
+
+  it('a mitad de una animación cuenta la altura más cercana', () => {
+    expect(getMatchingSnap(430, withAlert, SHEET_SNAP_POINTS)).toBe(352);
+  });
+
+  it('si ya no existe ese puesto, va a la más cercana', () => {
+    expect(getMatchingSnap(584, SHEET_SNAP_POINTS, [174, 440])).toBe(440);
   });
 });
