@@ -20,5 +20,13 @@ export function createAuth(repository: AuthRepository) {
                 password,
             });
         },
+
+        refreshSession() {
+            return repository.refreshSession();
+        },
+
+        logout() {
+            return repository.logout();
+        },
     };
 }
