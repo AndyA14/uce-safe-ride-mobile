@@ -1,6 +1,7 @@
 import type {
     AuthRepository,
     Credentials,
+    PasswordReset,
     Registration,
 } from '../domain/AuthRepository';
 
@@ -27,6 +28,14 @@ export function createAuth(repository: AuthRepository) {
 
         logout() {
             return repository.logout();
+        },
+
+        forgotPassword(email: string) {
+            return repository.forgotPassword(email.trim());
+        },
+
+        resetPassword(input: PasswordReset) {
+            return repository.resetPassword(input);
         },
     };
 }

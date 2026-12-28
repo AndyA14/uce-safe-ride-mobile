@@ -133,3 +133,60 @@ describe('logout', () => {
         await expect(auth.logout()).rejects.toBe(error);
     });
 });
+
+describe('forgotPassword', () => {
+    it('normaliza el correo y devuelve el mensaje del servidor', async () => {
+        const message = 'Consulta tu correo electrónico.';
+
+        repository.forgotPassword.mockResolvedValueOnce(message);
+
+        await expect(
+            auth.forgotPassword('  estudiante@uce.edu.ec  ')
+        ).resolves.toBe(message);
+
+        expect(repository.forgotPassword).toHaveBeenCalledWith(
+            'estudiante@uce.edu.ec'
+        );
+    });
+
+    it('propaga los errores de recuperación', async () => {
+        const error = new Error('Error de recuperación');
+
+        repository.forgotPassword.mockRejectedValueOnce(error);
+
+        await expect(
+            auth.forgotPassword('estudiante@uce.edu.ec')
+        ).rejects.toBe(error);
+    });
+});
+
+describe('resetPassword', () => {
+    it('envía el token y conserva la nueva contraseña', async () => {
+        const input = {
+            token: 'token-de-recuperacion-de-prueba',
+            newPassword: '  nuevaClave123  ',
+        };
+
+        repository.resetPassword.mockResolvedValueOnce(undefined);
+
+        await expect(
+            auth.resetPassword(input)
+        ).resolves.toBeUndefined();
+
+        expect(repository.resetPassword).toHaveBeenCalledWith({
+            token: 'token-de-recuperacion-de-prueba',
+            newPassword: '  nuevaClave123  ',
+        });
+    });
+
+    it('propaga el error cuando el enlace es inválido', async () => {
+        const error = new Error('Enlace inválido o expirado');
+
+        repository.resetPassword.mockRejectedValueOnce(error);
+
+        await expect(auth.resetPassword({
+            token: 'token-de-recuperacion-invalido',
+            newPassword: 'nuevaClave123',
+        })).rejects.toBe(error);
+    });
+});
