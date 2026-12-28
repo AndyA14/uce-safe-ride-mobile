@@ -29,6 +29,13 @@ export type MapPanelTemplateProps = {
   bottomNav?: ReactNode;
   /** Altura inicial del panel, como índice de sus alturas. Por defecto la media. */
   initialSnapIndex?: number;
+  /**
+   * No está en el Figma: altura pedida desde afuera, como índice de sus alturas. El panel va a ella cuando cambia;
+   * después se puede arrastrar igual. undefined: no pide ninguna y el panel se queda donde está.
+   */
+  snapIndex?: number;
+  /** No está en el Figma: ver onCollapse de BottomSheet. Debe ser estable (useCallback). */
+  onCollapse?: () => void;
 };
 
 // Medidas del Figma. Las que coinciden con un token lo usan.
@@ -43,6 +50,8 @@ export function MapPanelTemplate({
   sheetPeek,
   bottomNav,
   initialSnapIndex,
+  snapIndex,
+  onCollapse,
 }: MapPanelTemplateProps) {
   const { colors } = useTheme();
   const { width, height, shape } = useLayout();
@@ -54,8 +63,16 @@ export function MapPanelTemplate({
   const controlsTop = Math.max(insets.top, MAP_CONTROLS_TOP);
   const navBottom = Math.max(insets.bottom, SCREEN_BOTTOM_MIN);
   // No está en el Figma un valor único: con BottomNav el relleno inferior del panel va de 108 a 123,
-  // y sin ella es 34. Con nav: su alto (68), su distancia al borde y 16 de separación.
-  const sheetBottomInset = bottomNav ? BOTTOM_NAV_HEIGHT + navBottom + NAV_GAP : navBottom;
+  // y sin ella es 34. Con nav: su alto (68) y su distancia al borde, donde no llega el contenido,
+  // más 16 de separación.
+  const sheetBottomInset = bottomNav ? BOTTOM_NAV_HEIGHT + navBottom : navBottom;
+  const sheetContentGap = bottomNav ? NAV_GAP : 0;
+  // No está en el Figma: en horizontal y 1:1, los botones del sistema o el recorte de la cámara pueden quedar
+  // a los lados. En vertical no se aplica, para no cambiar las medidas del Figma.
+  // En horizontal el panel solo toca el borde derecho de la pantalla, y los controles, el izquierdo.
+  const leftInset = layout.mode === 'sheet' ? 0 : insets.left;
+  const rightInset = layout.mode === 'sheet' ? 0 : insets.right;
+  const sheetLeftInset = layout.mode === 'side' ? 0 : leftInset;
 
   const rootStyle: ViewStyle = { flex: 1, backgroundColor: colors.bg.app };
 
@@ -63,8 +80,8 @@ export function MapPanelTemplate({
   const navStyle: ViewStyle = {
     position: 'absolute',
     bottom: navBottom,
-    left: SIDE_MARGIN,
-    right: SIDE_MARGIN,
+    left: SIDE_MARGIN + sheetLeftInset,
+    right: SIDE_MARGIN + rightInset,
     zIndex: 1,
   };
 
@@ -76,7 +93,12 @@ export function MapPanelTemplate({
       maxHeight={layout.maxHeight}
       initialIndex={initialSnapIndex}
       bottomInset={sheetBottomInset}
+      contentBottomGap={sheetContentGap}
+      leftInset={sheetLeftInset}
+      rightInset={rightInset}
       peek={sheetPeek}
+      snapIndex={snapIndex}
+      onCollapse={onCollapse}
     >
       {sheet}
     </BottomSheet>
@@ -103,7 +125,8 @@ export function MapPanelTemplate({
             top: controlsTop,
             left: 0,
             right: panelWidth,
-            paddingHorizontal: SIDE_MARGIN,
+            paddingLeft: SIDE_MARGIN + leftInset,
+            paddingRight: SIDE_MARGIN,
           }}
         >
           {controls}
@@ -128,7 +151,14 @@ export function MapPanelTemplate({
       <View style={StyleSheet.absoluteFill}>{map}</View>
       <View
         pointerEvents="box-none"
-        style={{ position: 'absolute', top: controlsTop, left: 0, right: 0, paddingHorizontal: SIDE_MARGIN }}
+        style={{
+          position: 'absolute',
+          top: controlsTop,
+          left: 0,
+          right: 0,
+          paddingLeft: SIDE_MARGIN + leftInset,
+          paddingRight: SIDE_MARGIN + rightInset,
+        }}
       >
         <View pointerEvents="box-none" style={limitStyle}>
           {controls}

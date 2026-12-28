@@ -4,6 +4,7 @@ import {
   clampHeight,
   clampSnapPoints,
   getRevealRange,
+  getSnapHeight,
   getTargetSnap,
 } from '@shared/ui/templates/bottomSheetMath';
 
@@ -90,5 +91,14 @@ describe('getRevealRange', () => {
   it('con una sola altura (horizontal y 1:1) no se oculta nada', () => {
     expect(getRevealRange([393])).toBeUndefined();
     expect(getRevealRange([])).toBeUndefined();
+  });
+});
+
+describe('getSnapHeight', () => {
+  it('da la altura del índice, o la más cercana si está fuera de rango', () => {
+    expect(getSnapHeight(SHEET_SNAP_POINTS, 2)).toBe(584);
+    expect(getSnapHeight(SHEET_SNAP_POINTS, -1)).toBe(174);
+    expect(getSnapHeight([393], 2)).toBe(393);
+    expect(getSnapHeight([], 1)).toBe(0);
   });
 });

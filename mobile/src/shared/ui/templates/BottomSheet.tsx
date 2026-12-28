@@ -3,6 +3,7 @@
 // Pegado al borde inferior, con 3 alturas de anclaje y un grabber para arrastrarlo.
 // Componente interno: no se exporta en index.ts, lo usan las plantillas de esta carpeta.
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Animated, PanResponder, ScrollView, View, type ViewStyle } from 'react-native';
 
 import { spacing, useTheme } from '@shared/theme';
@@ -13,6 +14,7 @@ import {
   clampHeight,
   clampSnapPoints,
   getRevealRange,
+  getSnapHeight,
   getTargetSnap,
 } from './bottomSheetMath';
 
@@ -27,10 +29,26 @@ type BottomSheetProps = {
   snapPoints?: readonly number[];
   /** Altura inicial, como índice de snapPoints. Por defecto la media. */
   initialIndex?: number;
+  /**
+   * Altura pedida desde afuera, como índice de snapPoints: el panel va a ella cuando cambia y después se puede
+   * arrastrar igual. undefined: no pide ninguna. Si hay menos alturas, usa la mayor.
+   */
+  snapIndex?: number;
+  /**
+   * Se llama cuando el panel, arrastrado por la persona, termina de bajar a la altura mínima. Con una sola altura
+   * (horizontal y 1:1), tras cualquier arrastre del grabber. Debe ser estable (useCallback): si cambia durante
+   * un arrastre, lo corta.
+   */
+  onCollapse?: () => void;
   /** Altura máxima permitida: ningún punto la pasa. */
   maxHeight: number;
-  /** Relleno inferior del contenido (por ejemplo, el área segura). */
+  /** Lo que tapan abajo la BottomNav y la barra del sistema: el contenido se desplaza solo por encima. */
   bottomInset: number;
+  /** Espacio entre el final del contenido y bottomInset; ahí se desvanece lo que sigue. Por defecto 0. */
+  contentBottomGap?: number;
+  /** Áreas seguras de los lados: se suman al margen lateral. Por defecto 0. */
+  leftInset?: number;
+  rightInset?: number;
 };
 
 // Medidas del Figma. Las que coinciden con un token lo usan.
@@ -50,13 +68,18 @@ export function BottomSheet({
   peek,
   snapPoints = SHEET_SNAP_POINTS,
   initialIndex = SHEET_DEFAULT_INDEX,
+  snapIndex,
+  onCollapse,
   maxHeight,
   bottomInset,
+  contentBottomGap = 0,
+  leftInset = 0,
+  rightInset = 0,
 }: BottomSheetProps) {
   const { colors, elevation } = useTheme();
 
   const points = useMemo(() => clampSnapPoints(snapPoints, maxHeight), [snapPoints, maxHeight]);
-  const initialHeight = points[Math.min(Math.max(initialIndex, 0), points.length - 1)] ?? 0;
+  const initialHeight = getSnapHeight(points, snapIndex ?? initialIndex);
 
   // La altura no admite useNativeDriver: se anima en JS (useNativeDriver: false).
   const [height] = useState(() => new Animated.Value(initialHeight));
@@ -80,11 +103,12 @@ export function BottomSheet({
   const isContentHidden = revealRange !== undefined && isAtMinHeight;
 
   // Altura elegida al soltar. Si es la mínima, el contenido vuelve arriba mientras baja, para que se vea peek.
-  const [releasedTo, setReleasedTo] = useState(initialHeight);
+  // Es un objeto para que cuente cada vez que se suelta, aunque la altura se repita.
+  const [release, setRelease] = useState({ target: initialHeight });
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
-    if (revealRange && releasedTo === minHeight) scrollRef.current?.scrollTo({ y: 0, animated: true });
-  }, [revealRange, releasedTo, minHeight]);
+    if (revealRange && release.target === minHeight) scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, [revealRange, release, minHeight]);
 
   useEffect(() => {
     const id = height.addListener(({ value }) => {
@@ -106,8 +130,11 @@ export function BottomSheet({
 
   // No está en el Figma: la animación hasta el punto de anclaje (timing de 220 ms).
   const animateTo = useCallback(
-    (target: number) => {
-      Animated.timing(height, { toValue: target, duration: SNAP_DURATION_MS, useNativeDriver: false }).start();
+    (target: number, onEnd?: () => void) => {
+      Animated.timing(height, { toValue: target, duration: SNAP_DURATION_MS, useNativeDriver: false }).start(
+        // Si otro arrastre la interrumpe, no terminó.
+        ({ finished }) => finished && onEnd?.(),
+      );
     },
     [height],
   );
@@ -120,19 +147,26 @@ export function BottomSheet({
     if (current < minHeight || current > maxSnap) animateTo(getTargetSnap(current, 0, points));
   }, [points, minHeight, maxSnap, animateTo]);
 
+  // Altura pedida desde afuera. El contenido suele cambiar con ella, así que se muestra desde arriba.
+  useEffect(() => {
+    if (snapIndex === undefined) return;
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    animateTo(getSnapHeight(points, snapIndex));
+  }, [snapIndex, points, animateTo]);
+
   // No está en el Figma: el arrastre es solo desde el grabber, para no chocar con el scroll del contenido.
   // Al empezar, la altura actual pasa al offset del valor animado y el arrastre se suma encima;
   // al soltar se juntan de nuevo y se anima hasta el punto elegido.
   const panResponder = useMemo(() => {
-    const release = (velocityY: number) => {
+    const settle = (velocityY: number) => {
       height.flattenOffset();
       height.stopAnimation((value) => {
         // La animación parte de la altura que se ve, no de la que pasó del rango.
         const visible = clampHeight(value, minHeight, maxSnap);
         height.setValue(visible);
         const target = getTargetSnap(visible, velocityY, points);
-        setReleasedTo(target);
-        animateTo(target);
+        setRelease({ target });
+        animateTo(target, target === minHeight ? onCollapse : undefined);
       });
     };
 
@@ -146,10 +180,10 @@ export function BottomSheet({
         // Si el dedo baja (dy positivo), el panel se achica.
         height.setValue(-gesture.dy);
       },
-      onPanResponderRelease: (_, gesture) => release(gesture.vy),
-      onPanResponderTerminate: (_, gesture) => release(gesture.vy),
+      onPanResponderRelease: (_, gesture) => settle(gesture.vy),
+      onPanResponderTerminate: (_, gesture) => settle(gesture.vy),
     });
-  }, [height, animateTo, points, minHeight, maxSnap]);
+  }, [height, animateTo, points, minHeight, maxSnap, onCollapse]);
 
   // Capa exterior: posición, alto, esquinas y sombra.
   // Sombra del Figma: 0, 8, desenfoque 32 al 10 % (= elevation2).
@@ -177,11 +211,26 @@ export function BottomSheet({
     minHeight: GRABBER_TOUCH_HEIGHT,
     paddingTop: SHEET_PADDING_TOP,
     alignItems: 'center',
+    // Centrado en lo que dejan libre las áreas seguras, igual que el contenido.
+    paddingLeft: leftInset,
+    paddingRight: rightInset,
   };
 
   const contentStyle: ViewStyle = {
-    paddingHorizontal: SHEET_PADDING_HORIZONTAL,
-    paddingBottom: bottomInset,
+    paddingLeft: SHEET_PADDING_HORIZONTAL + leftInset,
+    paddingRight: SHEET_PADDING_HORIZONTAL + rightInset,
+    paddingBottom: contentBottomGap,
+  };
+
+  // No está en el Figma: el contenido se desvanece antes de la BottomNav en vez de cortarse en seco. Mide lo mismo
+  // que el espacio final, así que al desplazar hasta el final no tapa nada. En la altura mínima no se ve, para no
+  // aclarar peek.
+  const fadeStyle: ViewStyle = {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: bottomInset,
+    height: contentBottomGap,
   };
 
   return (
@@ -204,7 +253,8 @@ export function BottomSheet({
         <ScrollView
           ref={scrollRef}
           scrollEnabled={!isContentHidden}
-          style={{ flex: 1 }}
+          // Termina encima de la BottomNav: debajo solo queda el fondo del panel.
+          style={{ flex: 1, marginBottom: bottomInset }}
           contentContainerStyle={contentStyle}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -223,6 +273,9 @@ export function BottomSheet({
             children
           )}
         </ScrollView>
+        <Animated.View pointerEvents="none" style={[fadeStyle, { opacity: contentOpacity }]}>
+          <LinearGradient colors={[`${colors.bg.surface}00`, colors.bg.surface]} style={{ flex: 1 }} />
+        </Animated.View>
       </View>
     </Animated.View>
   );

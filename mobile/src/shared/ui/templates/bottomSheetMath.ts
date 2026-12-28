@@ -17,6 +17,11 @@ export function clampSnapPoints(points: readonly number[], maxHeight: number): n
   return clamped.filter((point, index) => index === 0 || point !== clamped[index - 1]);
 }
 
+// Altura de un índice. Fuera de rango usa la más cercana; sin puntos, 0.
+export function getSnapHeight(points: readonly number[], index: number): number {
+  return points[clampHeight(index, 0, points.length - 1)] ?? 0;
+}
+
 // Punto más cercano a la altura proyectada. velocityY (px/ms) es positiva cuando el dedo baja,
 // es decir, cuando el panel se achica. Sin puntos, se queda en la altura actual.
 export function getTargetSnap(currentHeight: number, velocityY: number, points: readonly number[]): number {
