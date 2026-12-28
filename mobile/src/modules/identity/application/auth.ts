@@ -1,6 +1,7 @@
 import type {
     AuthRepository,
     Credentials,
+    Registration,
 } from '../domain/AuthRepository';
 
 export function createAuth(repository: AuthRepository) {
@@ -8,6 +9,14 @@ export function createAuth(repository: AuthRepository) {
         login({ email, password }: Credentials) {
             return repository.login({
                 email: email.trim(),
+                password,
+            });
+        },
+
+        register({ email, fullName, password }: Registration) {
+            return repository.register({
+                email: email.trim(),
+                fullName: fullName.trim(),
                 password,
             });
         },
