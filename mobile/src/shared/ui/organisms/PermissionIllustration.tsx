@@ -15,6 +15,8 @@ export type PermissionState = 'request' | 'denied';
 export type PermissionIllustrationProps = {
   permission: PermissionKind;
   state: PermissionState;
+  /** Tamaño del conjunto; por defecto 220, como en el catálogo. */
+  size?: number;
 };
 
 // Ícono del núcleo según el permiso (el mismo en los dos estados). Es un mapa trivial: se queda aquí.
@@ -66,7 +68,7 @@ function withOpacity(color: string, opacity: number): string {
   return `${color.slice(0, 7)}${alpha}`;
 }
 
-export function PermissionIllustration({ permission, state }: PermissionIllustrationProps) {
+export function PermissionIllustration({ permission, state, size = SIZE }: PermissionIllustrationProps) {
   const { colors, elevation } = useTheme();
   const denied = state === 'denied';
 
@@ -143,13 +145,20 @@ export function PermissionIllustration({ permission, state }: PermissionIllustra
   return (
     // Un solo elemento accesible: las capas internas no se leen por separado.
     <View
-      style={{ width: SIZE, height: SIZE }}
+      style={{ width: size, height: size }}
       accessible
       accessibilityRole="image"
       accessibilityLabel={getPermissionIllustrationLabel(permission, state)}
     >
       <View
-        style={{ flex: 1 }}
+        style={{
+          position: 'absolute',
+          width: SIZE,
+          height: SIZE,
+          left: (size - SIZE) / 2,
+          top: (size - SIZE) / 2,
+          transform: [{ scale: size / SIZE }],
+        }}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
