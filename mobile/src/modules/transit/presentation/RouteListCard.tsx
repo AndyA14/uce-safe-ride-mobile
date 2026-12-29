@@ -1,7 +1,7 @@
 // Tarjeta "ruta-con-foto" del Figma: franja de foto y, debajo, la TripCard de la ruta.
 import { View, type ViewStyle } from 'react-native';
 
-import { useTheme } from '@shared/theme';
+import { useLayout, useTheme } from '@shared/theme';
 import { Icon, type BadgeTone } from '@shared/ui/atoms';
 import { TripCard } from '@shared/ui/organisms';
 
@@ -9,6 +9,9 @@ import type { RouteStatus, RouteSummary } from '../domain/routeSummary';
 
 // Medidas del Figma, sin token.
 const PHOTO_HEIGHT = 64;
+// No está en el Figma: en horizontal la foto es más baja, para que la tarjeta se vea completa sobre la BottomNav
+// también si sus datos ocupan 2 líneas (200 de unos 224, y el desvanecimiento tapa 16).
+const PHOTO_HEIGHT_LANDSCAPE = 40;
 const PLACEHOLDER_ICON_SIZE = 24; // el mismo de PlacesCarousel
 
 const STATUS_LOOK: Record<RouteStatus, { label: string; tone: BadgeTone }> = {
@@ -17,6 +20,7 @@ const STATUS_LOOK: Record<RouteStatus, { label: string; tone: BadgeTone }> = {
 
 export function RouteListCard({ route }: { route: RouteSummary }) {
   const { colors, radius } = useTheme();
+  const { isLandscape } = useLayout();
   const status = STATUS_LOOK[route.status];
 
   const cardStyle: ViewStyle = {
@@ -28,7 +32,7 @@ export function RouteListCard({ route }: { route: RouteSummary }) {
 
   // Desviación: en el Figma son fotos reales, que el backend no entrega. Va el recuadro neutro de PlacesCarousel.
   const photoStyle: ViewStyle = {
-    height: PHOTO_HEIGHT,
+    height: isLandscape ? PHOTO_HEIGHT_LANDSCAPE : PHOTO_HEIGHT,
     backgroundColor: colors.bg.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
