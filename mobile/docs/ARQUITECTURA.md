@@ -18,6 +18,7 @@ src/
 │   │   ├── roleTabs.ts             # Rutas de cada pestaña por rol
 │   │   ├── StudentHomeTab.tsx      # Pestaña Inicio del estudiante: conecta riders, transit y tracking
 │   │   ├── StudentMapTab.tsx       # Pestaña Mapa del estudiante: conecta tracking
+│   │   ├── StudentRoutesRoute.tsx  # Lista de rutas del estudiante (no es pestaña): conecta transit
 │   │   ├── studentLiveTripSource.ts # Viaje en vivo compartido entre Inicio y Mapa
 │   │   ├── TemporaryTabScreen.tsx  # TEMPORAL: pantalla de prueba de las demás pestañas
 │   │   └── TemporaryMapModal.tsx   # TEMPORAL: mapa de prueba, se abre desde TemporaryTabScreen
@@ -26,7 +27,7 @@ src/
 ├── modules/                        # Ver "Módulos de `src/modules/`"
 │   ├── riders/                     # Inicio del estudiante
 │   ├── tracking/                   # Viaje en vivo, paradas de la ruta y zonas de riesgo
-│   └── transit/                    # Paradas cercanas
+│   └── transit/                    # Paradas cercanas y rutas en servicio
 └── shared/
     ├── api/
     ├── config/
@@ -121,6 +122,7 @@ src/
             ├── MapPanelTemplate.tsx     # Mapa + panel
             ├── BottomSheet.tsx          # Panel inferior de 3 alturas (interno)
             ├── TemplateBottomNav.tsx    # BottomNav fija abajo (interno)
+            ├── FadingList.tsx           # Lista de ListTemplate: solo se desplaza si no cabe
             ├── ScrollFade.tsx           # Desvanecido al final del scroll (interno)
             ├── screenLayout.ts          # Área segura, ancho del contenido y si algo no cabe
             ├── dashboardSpacing.ts      # Separación entre bloques de DashboardTemplate
@@ -130,7 +132,7 @@ src/
             └── index.ts                 # API pública de las plantillas
 ```
 
-Todos los módulos siguen esta estructura. Cada uno crea solo las carpetas que usa (por ejemplo, `transit` todavía no tiene `presentation/`):
+Todos los módulos siguen esta estructura. Cada uno crea solo las carpetas que usa:
 
 ```
 src/modules/<contexto>/
@@ -212,7 +214,7 @@ import { Button, Icon } from '@shared/ui/atoms';
 | Molécula | Variantes o estados | Props principales |
 |---|---|---|
 | `InputField` | Normal, enfocado y con error | `label`, `icon`, `helperText`, `error` y las de `TextInput` (menos `style` y `accessibilityLabel`) |
-| `SearchBar` | Con o sin botón de filtros | `onFilterPress`, `filterAccessibilityLabel` y las de `TextInput` (menos `style`) |
+| `SearchBar` | Con o sin botón de filtros | `onPress`, `onFilterPress`, `filterAccessibilityLabel` y las de `TextInput` (menos `style`) |
 | `ListItem` | Tocable, informativa o con interruptor | `icon`, `title`, `description`, `badge`, `showChevron`, `onPress`, `accessibilityLabel`, `switchValue`, `onSwitchChange` |
 | `StatTile` | Tonos `info`, `success`, `warning`, `danger` | `tone`, `icon`, `value`, `label` |
 | `AlertCard` | Tonos `warning`, `success`, `danger`, `info` | `tone`, `title`, `description`, `icon` (`triangle-alert` por defecto) |
@@ -229,7 +231,7 @@ import { InputField, ListItem } from '@shared/ui/molecules';
 ```
 
 - `InputField`: el halo del enfoque usa el token `brand.primary18`. En el Figma es azul fijo al 15 %, que no se vería en modo oscuro.
-- `SearchBar`: sin `onFilterPress` no se dibuja la burbuja de filtros.
+- `SearchBar`: sin `onFilterPress` no se dibuja la burbuja de filtros. Con `onPress` (USR-88) la barra es un botón y no se escribe en ella: así el mapa abre la lista de rutas.
 - `ListItem`: la insignia, el interruptor y la flecha son opcionales. Con interruptor no se permite `onPress`; lo controla el tipo de las props.
 - `ListItem`: mide 66 de alto, como en el Figma: 10 de relleno arriba y abajo, burbuja de 44 y borde de 1. A los lados el relleno es 14. Si el texto ocupa más líneas, la fila crece.
 - `StatTile`: el ícono tiene un solo color por tono. En el Figma algunos trazos salen en `text.primary`.
@@ -337,7 +339,7 @@ Una plantilla es un componente de `shared/ui/templates/` que recibe los bloques 
 
 **`Screen`** es la base de casi todas las plantillas:
 - Pinta el fondo `bg.app` en toda la ventana, también fuera del ancho máximo.
-- Respeta el área segura: arriba `max(inset, 54)` y abajo `max(inset, 34)`. Con `topPadding` (opcional) la plantilla pone otro margen superior; hoy solo lo usa `DashboardTemplate` en vertical.
+- Respeta el área segura: arriba `max(inset, 54)` y abajo `max(inset, 34)`. Con `topPadding` (opcional) la plantilla pone otro margen superior; hoy lo usan `DashboardTemplate` y `ListTemplate` en vertical.
 - En vertical el contenido ocupa todo el ancho. En 1:1 y 16:9 se centra con un ancho máximo de 480. Con `fullWidth` usa todo el ancho en cualquier forma; lo usan las plantillas de dos columnas.
 - No aplica margen lateral: el `TopBar` ya trae 24 y cada plantilla pone el 24 a sus bloques.
 - No desplaza: cada plantilla decide dónde va el scroll.
@@ -345,7 +347,7 @@ Una plantilla es un componente de `shared/ui/templates/` que recibe los bloques 
 | Plantilla | Componente | Props (bloques) | Vertical y cuadrada | Horizontal | Pantallas del prototipo |
 |---|---|---|---|---|---|
 | Dashboard con hero | `DashboardTemplate` | `topBar`, `hero`, `notice` (opcional), `mainCard`, `bottomNav` | Una columna: `topBar`, zona central (hero, aviso y tarjeta) y `bottomNav` fija abajo. En vertical el `topBar` queda fijo y la zona central solo se desplaza si no cabe; en 1:1 el `topBar` se desplaza con el contenido. | `fullWidth`. Un solo scroll con el `topBar` arriba y dos columnas: hero y aviso a la izquierda, tarjeta a la derecha. `bottomNav` centrada con tope de 480. | Inicio del estudiante, turno del conductor, panel admin. |
-| Lista con filtros | `ListTemplate` | `header`, `search`, `filters` (opcional), `list`, `bottomNav` | Título, buscador y filtros fijos arriba; la lista ocupa el resto; `bottomNav` fija abajo. | `fullWidth`. Dos columnas: título, buscador y filtros con scroll a la izquierda, lista a la derecha. `bottomNav` como en Dashboard. | Rutas, horarios de conductores, mis viajes, usuarios, alertas, reportes de pasajeros, bitácora. |
+| Lista con filtros | `ListTemplate` | `header`, `search`, `filters` (opcional), `list`, `bottomNav` | Título, buscador y filtros fijos arriba (en vertical, desde el área segura real + 8); la lista (`FadingList`) llega hasta la `bottomNav`, fija abajo, y solo se desplaza si no cabe. | `fullWidth`. Dos columnas: título, buscador y filtros con scroll a la izquierda, lista a la derecha. `bottomNav` como en Dashboard. | Rutas, horarios de conductores, mis viajes, usuarios, alertas, reportes de pasajeros, bitácora. |
 | Detalle / formulario | `DetailTemplate` | `topBar`, `summary` (opcional), `content`, `action` | Una columna: `topBar`, zona central con scroll (resumen y contenido) y `action` fija abajo. | Igual que en vertical; el tope de 480 lo da `Screen`. | Login, registro, detalle de ruta, incidencia, reportar pasajero, cuenta suspendida, usuario. |
 | Recarga y saldo | `RechargeTemplate` | `topBar`, `balance`, `content`, `notice` (opcional), `action` (opcional) | Una columna: `topBar` con margen de 24, zona central con scroll (saldo, contenido y aviso) y `action` fija abajo si llega. | Igual que en vertical; el tope de 480 lo da `Screen`. | Mi saldo, recargar saldo, reservar con saldo, recarga en efectivo, ingresos del conductor. |
 | Chat del asistente | `ChatTemplate` | `topBar`, `context` (opcional), `conversation`, `quickReplies` (opcional), `input` | Una columna: `topBar`, contexto, conversación (ocupa el resto), respuestas rápidas e `input` fijo abajo. | `fullWidth`. Dos columnas: `topBar`, contexto y respuestas rápidas con scroll a la izquierda; conversación e `input` a la derecha. | Asistente de rutas, ayuda y soporte. |
@@ -492,7 +494,7 @@ Cada una está comentada en su archivo.
 - **Aviso de zona alta.** Va debajo del grabber del panel; en el Figma, encima. En modo oscuro usa los tokens de peligro del tema, porque el Figma solo define el claro.
 - **Panel de paradas.** Se vuelve al de llegada al bajar el panel a la altura mínima (en horizontal y 1:1, al arrastrar el grabber); el Figma no lo define.
 - **Título del panel.** Se reduce si no cabe, por ejemplo en 360 de ancho.
-- **Sin acción.** El buscador y sus filtros todavía no hacen nada.
+- **Buscador.** Es un botón que abre la lista de rutas. En el Figma lleva a «Para ti»; mientras no exista, abre «Todas activas». Sus filtros todavía no hacen nada.
 
 **Inicio:**
 - **Saludo según la hora.** El Figma solo trae «Buenos días». «Buenas tardes» (de 12 a 18 h) y «Buenas noches» (de 19 a 4 h) son decisión propia.
@@ -500,6 +502,12 @@ Cada una está comentada en su archivo.
 - **Punto de notificaciones.** Va sujeto a la esquina del botón y sobresale 2; en el Figma flota aparte.
 - **Tarjeta del bus.** Usa el mapa real en vez de una imagen, con el bus en 56 para que no tape la ruta. Al tocarla se abre la pestaña Mapa; el Figma no define el toque.
 - **Sin acción.** Los botones de seguridad y notificaciones y el asistente de rutas son de USR-91; los horarios de conductores, de USR-89.
+
+**Rutas · Todas activas:**
+- **Margen superior.** En vertical usa el área segura real + 8, no los 54 del Figma, y la lista llega hasta la `BottomNav`. Sin eso, las 2 tarjetas no caben en 360 × 800 con barra de 3 botones (a ese ancho, los datos de Ruta Norte ocupan 2 líneas).
+- **Foto.** Es un recuadro neutro.
+- **Vacío, sin resultados, carga y error.** El Figma no los define para esta pantalla. La carga deja el espacio vacío.
+- **Pendiente.** «Para ti» no tiene contenido, y ni las tarjetas ni los filtros tienen acción.
 
 **Plantillas:** las de `DashboardTemplate` y el panel inferior están en [Plantillas (Atomic Design)](#plantillas-atomic-design).
 
@@ -565,7 +573,7 @@ SafeAreaProvider › ThemeProvider › SessionRoleProvider › ToastProvider ›
 1. Crea la pantalla en `presentation/` de su módulo, con una plantilla de `@shared/ui/templates`, y expórtala en el `index.ts` del módulo.
 2. Si es una pestaña, pasa `<RoleBottomNav />` en la prop `bottomNav` de la plantilla.
 3. Crea en `src/app/navigation/` un componente que conecte la pantalla con sus fuentes de datos (como `StudentHomeTab`) y agrégalo a `TAB_SCREENS` en `RoleTabsNavigator.tsx`, con el nombre de su ruta. Las rutas que no están ahí usan `TemporaryTabScreen`. Las rutas de cada rol están en `ROLE_TAB_ROUTES` (`roleTabs.ts`); no cambies su orden, que es el de la `BottomNav`.
-4. Si no es una pestaña (por ejemplo un detalle que se abre encima), agrégala como `Stack.Screen` en `RootNavigator.tsx`, junto a las pestañas del rol que la usa. `RoleBottomNav` solo sabe marcar rutas de pestañas: en otra ruta marca la pestaña 1.
+4. Si no es una pestaña (por ejemplo un detalle que se abre encima), agrégala como `Stack.Screen` en `RootNavigator.tsx`, junto a las pestañas del rol que la usa. Si lleva `<RoleBottomNav />`, indica en `STACK_ROUTE_TAB` (`roleTabs.ts`) qué pestaña marca; si no está ahí, marca la 1. Al tocar una pestaña, la pantalla se cierra y se vuelve a las pestañas ya montadas.
 
 **Pantallas registradas** (`TAB_SCREENS` en `RoleTabsNavigator.tsx`):
 
@@ -573,6 +581,8 @@ SafeAreaProvider › ThemeProvider › SessionRoleProvider › ToastProvider ›
 |---|---|---|---|
 | Estudiante | `StudentHome` | Inicio (`StudentHomeScreen`): saludo, bus en vivo, paradas cercanas y accesos. | `riders` |
 | Estudiante | `StudentMap` | Mapa en vivo (`StudentLiveMapScreen`): llegada del bus, paradas de la ruta y zonas de riesgo con el botón de capas. | `tracking` |
+
+Encima de las pestañas (`Stack.Screen` en `RootNavigator.tsx`), el estudiante tiene `StudentRoutes`: Rutas en servicio (`StudentRoutesScreen`, módulo `transit`), que se abre desde el buscador del mapa y marca la pestaña Mapa.
 
 Las demás pestañas (`StudentTrips`, `StudentProfile` y las del conductor y el admin) siguen con `TemporaryTabScreen`.
 
@@ -694,16 +704,16 @@ Existen tres (USR-88). **Todos sus datos son de ejemplo:** cada módulo define e
 
 La pantalla usa `tracking` y `transit` solo por su `index.ts`.
 
-### `transit`: paradas cercanas
+### `transit`: paradas cercanas y rutas en servicio
 
 | Capa | Qué contiene |
 |---|---|
-| `domain/` | `nearbyStop.ts`: `NearbyStop`, con lo que la app usa hoy de `NearbyStopOut` (id, nombre, distancia y minutos a pie) |
-| `application/` | `NearbyStopSource` (`listNearby`) |
-| `infrastructure/` | `SampleNearbyStopSource` |
-| `presentation/` | Todavía no existe: no tiene pantallas propias |
+| `domain/` | `nearbyStop.ts`: `NearbyStop`, con lo que la app usa hoy de `NearbyStopOut` (id, nombre, distancia y minutos a pie). `routeSummary.ts`: `RouteSummary`, una ruta con su próximo viaje. `routeSearch.ts`: búsqueda por texto |
+| `application/` | `NearbyStopSource` (`listNearby`) y `RouteListSource` (`listInService`) |
+| `infrastructure/` | `SampleNearbyStopSource` y `SampleRouteListSource` |
+| `presentation/` | `StudentRoutesScreen`, `RouteListCard`, el hook `useRouteList` y los textos |
 
-**API pública:** los tipos `NearbyStopSource` y `NearbyStop`, y `SampleNearbyStopSource`.
+**API pública:** `StudentRoutesScreen`, los tipos `NearbyStopSource`, `RouteListSource` y los del dominio, y las dos fuentes de ejemplo.
 
 Las pruebas de la lógica de los módulos están en `tests/src/modules/`, con la misma estructura que `src/`.
 
@@ -715,7 +725,7 @@ Cada módulo se crea en la tarea que lo usa, no antes.
 |---|---|---|
 | `identity` | Cuentas, sesión y roles | Previsto |
 | `fleet` | Buses y conductores | Previsto |
-| `transit` | Rutas, paradas y paradas cercanas | **Existe**: paradas cercanas |
+| `transit` | Rutas, paradas y paradas cercanas | **Existe**: paradas cercanas y rutas en servicio |
 | `riders` | Perfil del estudiante, favoritas, recordatorios y sección Para ti | **Existe**: pantalla de Inicio |
 | `trips` | Viajes, reservas, abordaje y horarios semanales con suscripción y reserva automática | Previsto |
 | `tracking` | Posición del bus en vivo y hora de llegada | **Existe**: viaje en vivo, paradas de la ruta y zonas de riesgo |
@@ -743,7 +753,7 @@ El detalle de los endpoints está en [`backend/README.md`](../../backend/README.
 
 **Lo que el backend no entrega hoy.** Hay que acordarlo antes de cambiar los datos de ejemplo por los reales:
 1. **Zonas de riesgo para el estudiante.** `GET /risk-zones` responde 403 a un estudiante: solo lo permite a admin, soporte y conductor.
-2. **Rutas.** No traen foto ni código de línea, como «N1».
+2. **Rutas.** No traen foto, línea ni código de línea, como «N1». Los viajes tampoco traen el número del bus (`VehicleOut` solo da la placa) ni si van «A tiempo».
 3. **Inicio.** Ningún endpoint entrega la hora de salir de casa, los minutos caminando hasta la parada del estudiante, su destino ni si hay notificaciones nuevas. `GET /riders/me/for-you` da próximas salidas sugeridas, que esta pantalla no muestra. `GET /stops/nearby` sí da los minutos caminando a cada parada cercana.
 
 **Pendiente de decidir o completar:**
