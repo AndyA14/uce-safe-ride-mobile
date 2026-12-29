@@ -12,6 +12,8 @@ export type IconButtonProps = {
   onPress?: () => void;
   /** Por defecto 'surface'. */
   variant?: IconButtonVariant;
+  /** Lado del botón. Por defecto 44; el Figma usa 48 en el botón del asistente de Rutas. El ícono no cambia. */
+  size?: 44 | 48;
   /** Obligatoria: el botón no tiene texto y el lector de pantalla necesita qué anunciar. */
   accessibilityLabel: string;
   /** No está en el Figma: se muestra con opacidad 0.5 y no responde al toque. */
@@ -19,7 +21,7 @@ export type IconButtonProps = {
 };
 
 // Valores del Figma que no tienen token en el tema.
-const BUTTON_SIZE = 44;
+const DEFAULT_BUTTON_SIZE = 44;
 const ICON_SIZE = 20;
 const BORDER_WIDTH = 1;
 const PRESSED_OPACITY = 0.85;
@@ -41,13 +43,20 @@ function getVariantStyle(variant: IconButtonVariant, colors: ColorTokens): Varia
   }
 }
 
-export function IconButton({ icon, onPress, variant = 'surface', accessibilityLabel, disabled = false }: IconButtonProps) {
+export function IconButton({
+  icon,
+  onPress,
+  variant = 'surface',
+  size = DEFAULT_BUTTON_SIZE,
+  accessibilityLabel,
+  disabled = false,
+}: IconButtonProps) {
   const { colors, radius, elevation } = useTheme();
   const variantStyle = getVariantStyle(variant, colors);
 
   const containerStyle: ViewStyle = {
-    width: BUTTON_SIZE,
-    height: BUTTON_SIZE,
+    width: size,
+    height: size,
     borderRadius: radius.md,
     backgroundColor: variantStyle.background,
     // Ícono centrado.
