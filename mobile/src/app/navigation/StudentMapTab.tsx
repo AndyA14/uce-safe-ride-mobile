@@ -45,7 +45,6 @@ export function StudentMapTab() {
     <StudentLiveMapScreen
       source={studentLiveTripSource}
       riskZoneSource={riskZoneSource}
-      // Desviación temporal: en el Figma abre Rutas · Para ti (pantalla 2); hasta que exista, Todas activas.
       onSearchPress={() => navigation.navigate(STUDENT_ROUTES_ROUTE)}
       bottomNav={<RoleBottomNav />}
     />
