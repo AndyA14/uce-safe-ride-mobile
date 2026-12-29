@@ -1,5 +1,6 @@
 // Pestaña StudentMap: conecta la pantalla del módulo tracking con sus fuentes de datos y la BottomNav.
 // Va en app/ porque un módulo no importa de app/ (RoleBottomNav) ni su presentation/ de infrastructure/.
+import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useRef } from 'react';
 
 import { StudentOfflineScreen } from '@modules/riders';
@@ -9,12 +10,14 @@ import { useToast } from '@shared/toast';
 import { SampleRiskZoneSource, StudentLiveMapScreen } from '@modules/tracking';
 
 import { RoleBottomNav } from './RoleBottomNav';
+import { STUDENT_ROUTES_ROUTE } from './roleTabs';
 import { studentLiveTripSource } from './studentLiveTripSource';
 
 // Datos de ejemplo: aquí se cambian por la fuente real del backend.
 const riskZoneSource = new SampleRiskZoneSource();
 
 export function StudentMapTab() {
+  const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { status, refresh } = useConnectivity();
   const toast = useToast();
   const retrying = useRef(false);
@@ -39,6 +42,12 @@ export function StudentMapTab() {
   }
 
   return (
-    <StudentLiveMapScreen source={studentLiveTripSource} riskZoneSource={riskZoneSource} bottomNav={<RoleBottomNav />} />
+    <StudentLiveMapScreen
+      source={studentLiveTripSource}
+      riskZoneSource={riskZoneSource}
+      // Desviación temporal: en el Figma abre Rutas · Para ti (pantalla 2); hasta que exista, Todas activas.
+      onSearchPress={() => navigation.navigate(STUDENT_ROUTES_ROUTE)}
+      bottomNav={<RoleBottomNav />}
+    />
   );
 }

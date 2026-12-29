@@ -27,6 +27,8 @@ import { useRiskZones } from './useRiskZones';
 export type StudentLiveMapScreenProps = {
   source: LiveTripSource;
   riskZoneSource: RiskZoneSource;
+  /** Al tocar el buscador: abre la lista de rutas, donde se escribe. */
+  onSearchPress: () => void;
   bottomNav: ReactNode;
 };
 
@@ -42,7 +44,7 @@ const ALERT_MID_HEIGHT = 465;
 // El Figma no define todavía qué hacen los filtros. SearchBar solo dibuja su burbuja si recibe una acción.
 const noFilterAction = () => {};
 
-export function StudentLiveMapScreen({ source, riskZoneSource, bottomNav }: StudentLiveMapScreenProps) {
+export function StudentLiveMapScreen({ source, riskZoneSource, onSearchPress, bottomNav }: StudentLiveMapScreenProps) {
   const { colors } = useTheme();
   const trip = useLiveTrip(source);
   const mapRef = useRef<MapViewHandle>(null);
@@ -86,8 +88,7 @@ export function StudentLiveMapScreen({ source, riskZoneSource, bottomNav }: Stud
       controls={
         // box-none: el mapa se puede mover también en el espacio libre junto a los botones.
         <View pointerEvents="box-none" style={{ gap: CONTROLS_GAP }}>
-          {/* Buscar no hace nada todavía: el Figma no lo define en esta pantalla. */}
-          <SearchBar placeholder="¿A dónde vas hoy?" onFilterPress={noFilterAction} />
+          <SearchBar placeholder="¿A dónde vas hoy?" onPress={onSearchPress} onFilterPress={noFilterAction} />
           <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
             {showZones ? (
               // La leyenda va a 13 del buscador y los botones a 16: sube la diferencia. No recibe toques.

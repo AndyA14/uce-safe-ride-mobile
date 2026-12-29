@@ -1,8 +1,10 @@
 import {
   ROLE_TABS_SCREEN,
   ROLE_TAB_ROUTES,
+  STUDENT_ROUTES_ROUTE,
   getTabNumber,
   getTabRoute,
+  isTabRoute,
   type SessionRole,
 } from '@app/navigation/roleTabs';
 import { getBottomNavTabs } from '@shared/ui/organisms/bottomNavTabs';
@@ -17,7 +19,7 @@ describe('ROLE_TAB_ROUTES', () => {
   });
 
   it('no hay nombres de ruta repetidos entre roles ni con las pantallas de pestañas', () => {
-    const names = [...ROLES.flatMap((role) => ROLE_TAB_ROUTES[role]), ...Object.values(ROLE_TABS_SCREEN)];
+    const names = [...ROLES.flatMap((role) => ROLE_TAB_ROUTES[role]), ...Object.values(ROLE_TABS_SCREEN), STUDENT_ROUTES_ROUTE];
     expect(new Set(names).size).toBe(names.length);
   });
 
@@ -43,5 +45,12 @@ describe('getTabRoute y getTabNumber', () => {
   it('una ruta que no es del rol cae en la pestaña 1', () => {
     expect(getTabNumber('student', 'DriverRoute')).toBe(1);
     expect(getTabNumber('admin', 'NoExiste')).toBe(1);
+  });
+
+  it('la lista de rutas no es una pestaña, pero marca Mapa', () => {
+    expect(isTabRoute('student', STUDENT_ROUTES_ROUTE)).toBe(false);
+    expect(isTabRoute('student', 'StudentMap')).toBe(true);
+    const tab = getTabNumber('student', STUDENT_ROUTES_ROUTE);
+    expect(getBottomNavTabs('student')[tab - 1].label).toBe('Mapa');
   });
 });
