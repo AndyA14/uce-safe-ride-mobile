@@ -30,6 +30,15 @@ export function getSafeTop(insetTop: number): number {
   return insetTop + SAFE_TOP_GAP;
 }
 
+// Horizontal, que no está en el Figma: hay muy poco alto (360 en un teléfono), así que el contenido empieza justo bajo
+// la barra de estado, sin los 8 de getSafeTop. Si no hay barra de estado, esos 8 son el mínimo.
+export function getLandscapeTop(insetTop: number): number {
+  return Math.max(insetTop, SAFE_TOP_GAP);
+}
+
+/** Horizontal: aire mínimo entre el final del contenido y la BottomNav. */
+export const LANDSCAPE_NAV_AIR = 12;
+
 // Los altos medidos se redondean al píxel: una diferencia menor que esto no es contenido oculto.
 const OVERFLOW_TOLERANCE = 0.5;
 

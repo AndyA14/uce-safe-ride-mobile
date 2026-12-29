@@ -2,11 +2,12 @@
 // Bloques: título + acción, buscador, chips o segmentado (opcional), lista virtualizada y BottomNav.
 // Solo distribuye: cada bloque llega armado por props.
 import type { ReactNode } from 'react';
-import { ScrollView, View, type ViewStyle } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { spacing, useLayout } from '@shared/theme';
 
+import { LandscapeColumns } from './LandscapeColumns';
 import { Screen } from './Screen';
 import { getSafeTop } from './screenLayout';
 import { TemplateBottomNav } from './TemplateBottomNav';
@@ -51,41 +52,27 @@ export function ListTemplate({ header, search, filters, list, bottomNav }: ListT
     paddingHorizontal: CONTENT_PADDING_HORIZONTAL,
   };
 
+  // No está en el Figma: en horizontal va en dos columnas, izquierda título, buscador y filtros y derecha la lista.
   if (isLandscape) {
-    // No está en el Figma: en horizontal va en dos columnas,
-    // izquierda título, buscador y filtros y derecha la lista.
-    const rowStyle: ViewStyle = {
-      flex: 1,
-      flexDirection: 'row',
-      paddingHorizontal: CONTENT_PADDING_HORIZONTAL,
-      gap: BLOCK_GAP,
-    };
-
     return (
-      // Margen seguro lateral: los botones del sistema o la cámara quedan a los lados.
-      <Screen fullWidth style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
-        <View style={rowStyle}>
-          {/* No está en el Figma: la columna izquierda desplaza para no cortarse en pantallas bajas. */}
-          <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={{ gap: BLOCK_GAP }}
-            showsVerticalScrollIndicator={false}
-          >
+      <LandscapeColumns
+        controls={
+          <>
             {header}
             {search}
             {filters}
-          </ScrollView>
-          <View style={{ flex: 1 }}>{list}</View>
-        </View>
-        <TemplateBottomNav topGap={0}>{bottomNav}</TemplateBottomNav>
-      </Screen>
+          </>
+        }
+        content={list}
+        bottomNav={bottomNav}
+      />
     );
   }
 
   // Vertical y cuadrada: una columna, como el Figma.
   // Desviación, solo en vertical y como en DashboardTemplate: el título no empieza a 54 sino en el área segura real
   // (getSafeTop), y la lista llega hasta la BottomNav. Sin eso, las 2 tarjetas del Figma no caben en 360 × 800 con
-  // barra de 3 botones.
+  // barra de 3 botones. En 1:1 sigue a 54.
   return (
     <Screen topPadding={isPortrait ? getSafeTop(insets.top) : undefined}>
       <View style={controlsStyle}>
