@@ -9,8 +9,15 @@ import { useTheme } from '@shared/theme';
 
 import { useSessionRole } from '../session/useSessionRole';
 import { RoleTabsNavigator } from './RoleTabsNavigator';
-import { ROLE_TABS_SCREEN, STUDENT_ROUTE_FILTERS_ROUTE, STUDENT_ROUTES_ROUTE, type SessionRole } from './roleTabs';
+import {
+  ROLE_TABS_SCREEN,
+  STUDENT_ROUTE_DETAIL_ROUTE,
+  STUDENT_ROUTE_FILTERS_ROUTE,
+  STUDENT_ROUTES_ROUTE,
+  type SessionRole,
+} from './roleTabs';
 import { STUDENT_PERMISSION_ROUTE, StudentPermissionFlow } from './StudentPermissionFlow';
+import { StudentRouteDetailRoute } from './StudentRouteDetailRoute';
 import { StudentRouteFiltersRoute } from './StudentRouteFiltersRoute';
 import { StudentRoutesRoute } from './StudentRoutesRoute';
 
@@ -42,6 +49,7 @@ function RoleStack() {
       <Stack.Screen key={role} name={ROLE_TABS_SCREEN[role]} component={ROLE_TABS_COMPONENT[role]} />
       {role === 'student' && <Stack.Screen name={STUDENT_ROUTES_ROUTE} component={StudentRoutesRoute} />}
       {role === 'student' && <Stack.Screen name={STUDENT_ROUTE_FILTERS_ROUTE} component={StudentRouteFiltersRoute} />}
+      {role === 'student' && <Stack.Screen name={STUDENT_ROUTE_DETAIL_ROUTE} component={StudentRouteDetailRoute} />}
       {__DEV__ && role === 'student' && (
         <Stack.Screen name={STUDENT_PERMISSION_ROUTE} component={StudentPermissionFlow} />
       )}

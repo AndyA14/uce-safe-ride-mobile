@@ -1,6 +1,7 @@
 import {
   ROLE_TABS_SCREEN,
   ROLE_TAB_ROUTES,
+  STUDENT_ROUTE_DETAIL_ROUTE,
   STUDENT_ROUTE_FILTERS_ROUTE,
   STUDENT_ROUTES_ROUTE,
   getTabNumber,
@@ -25,6 +26,7 @@ describe('ROLE_TAB_ROUTES', () => {
       ...Object.values(ROLE_TABS_SCREEN),
       STUDENT_ROUTES_ROUTE,
       STUDENT_ROUTE_FILTERS_ROUTE,
+      STUDENT_ROUTE_DETAIL_ROUTE,
     ];
     expect(new Set(names).size).toBe(names.length);
   });

@@ -21,6 +21,8 @@ export type StudentRoutesScreenProps = {
   filters?: RouteFilters;
   /** Abre Filtrar rutas. */
   onFilterPress: () => void;
+  /** Abre el detalle de una ruta. */
+  onRoutePress: (routeId: string) => void;
   bottomNav: ReactNode;
 };
 
@@ -37,6 +39,7 @@ export function StudentRoutesScreen({
   studentFaculty,
   filters,
   onFilterPress,
+  onRoutePress,
   bottomNav,
 }: StudentRoutesScreenProps) {
   // Se abre en "Para ti", como en el Figma desde el buscador del mapa.
@@ -53,6 +56,7 @@ export function StudentRoutesScreen({
       state={forYou.state}
       onRetry={forYou.retry}
       onShowAll={() => setView('all')}
+      onRoutePress={onRoutePress}
       viewSwitch={viewSwitch}
       bottomNav={bottomNav}
     />
@@ -65,6 +69,7 @@ export function StudentRoutesScreen({
       filters={filters}
       studentFaculty={studentFaculty}
       onFilterPress={onFilterPress}
+      onRoutePress={onRoutePress}
       viewSwitch={viewSwitch}
       bottomNav={bottomNav}
     />

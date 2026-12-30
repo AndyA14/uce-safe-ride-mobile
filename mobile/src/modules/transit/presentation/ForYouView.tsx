@@ -19,6 +19,8 @@ type ForYouViewProps = {
   onRetry: () => void;
   /** Cambia a "Todas activas". */
   onShowAll: () => void;
+  /** Abre el detalle de una ruta. */
+  onRoutePress: (routeId: string) => void;
   /** El segmentado que cambia de vista. */
   viewSwitch: ReactNode;
   bottomNav: ReactNode;
@@ -43,7 +45,7 @@ const SHADOW_BOTTOM = 40;
 // Mismo arreglo que StatTile: no cambia el diseño.
 const OVERLINE_CLIP_FIX = 4;
 
-export function ForYouView({ state, onRetry, onShowAll, viewSwitch, bottomNav }: ForYouViewProps) {
+export function ForYouView({ state, onRetry, onShowAll, onRoutePress, viewSwitch, bottomNav }: ForYouViewProps) {
   const { isLandscape } = useLayout();
 
   const renderContent = () => {
@@ -56,8 +58,8 @@ export function ForYouView({ state, onRetry, onShowAll, viewSwitch, bottomNav }:
     }
     // Una sección sin datos no se muestra.
     return [
-      mostUsed.length > 0 ? <MostUsedSection key="most-used" routes={mostUsed} /> : null,
-      recommended ? <RecommendedSection key="recommended" route={recommended} /> : null,
+      mostUsed.length > 0 ? <MostUsedSection key="most-used" routes={mostUsed} onRoutePress={onRoutePress} /> : null,
+      recommended ? <RecommendedSection key="recommended" route={recommended} onRoutePress={onRoutePress} /> : null,
     ];
   };
 
@@ -112,7 +114,9 @@ function SectionTitle({ label, icon }: { label: string; icon?: IconName }) {
   );
 }
 
-function MostUsedSection({ routes }: { routes: RouteUsageSummary[] }) {
+type OnRoutePress = ForYouViewProps['onRoutePress'];
+
+function MostUsedSection({ routes, onRoutePress }: { routes: RouteUsageSummary[]; onRoutePress: OnRoutePress }) {
   const { colors } = useTheme();
   const { isPortrait, isLandscape } = useLayout();
   const bleedLeft = isLandscape ? LANDSCAPE_BLEED : SCREEN_MARGIN;
@@ -145,8 +149,7 @@ function MostUsedSection({ routes }: { routes: RouteUsageSummary[] }) {
             paddingBottom: SHADOW_BOTTOM,
           }}
         >
-          {routes.map((route) => (
-            // TODO(USR-88, pantallas 4 y 5): tocar la tarjeta abre el detalle o las paradas de la ruta.
+          {routes.map((route, index) => (
             <RouteCardCompact
               key={route.id}
               line={route.line}
@@ -157,6 +160,8 @@ function MostUsedSection({ routes }: { routes: RouteUsageSummary[] }) {
               isFavorite={route.isFavorite}
               // Desviación: fuera de vertical hay poco alto y se quita el hueco de la fila superior (140 en vez de 230).
               compact={!isPortrait}
+              // TODO(USR-88, pantalla 5): en el Figma la primera (Ruta Norte) abre Paradas de la ruta; las demás, el detalle.
+              onPress={index === 0 ? undefined : () => onRoutePress(route.id)}
             />
           ))}
         </ScrollView>
@@ -174,11 +179,10 @@ function MostUsedSection({ routes }: { routes: RouteUsageSummary[] }) {
   );
 }
 
-function RecommendedSection({ route }: { route: RouteRecommendation }) {
+function RecommendedSection({ route, onRoutePress }: { route: RouteRecommendation; onRoutePress: OnRoutePress }) {
   return (
     <View style={{ gap: SECTION_GAP }}>
       <SectionTitle label="Recomendada para tu horario" icon="sparkles" />
-      {/* TODO(USR-88, pantallas 4 y 5): tocar la tarjeta abre el detalle o las paradas de la ruta. */}
       <TripCard
         line={route.line}
         lineLabel={route.lineCode}
@@ -193,6 +197,7 @@ function RecommendedSection({ route }: { route: RouteRecommendation }) {
         seatsTotal={route.seatsTotal}
         seatsLabel={formatFreeSeats(route)}
         busNumber={route.busNumber}
+        onPress={() => onRoutePress(route.id)}
       />
     </View>
   );

@@ -22,6 +22,7 @@ type AllRoutesViewProps = {
   filters?: RouteFilters;
   studentFaculty: string;
   onFilterPress: () => void;
+  onRoutePress: (routeId: string) => void;
   /** El segmentado que cambia de vista. */
   viewSwitch: ReactNode;
   bottomNav: ReactNode;
@@ -38,6 +39,7 @@ export function AllRoutesView({
   filters,
   studentFaculty,
   onFilterPress,
+  onRoutePress,
   viewSwitch,
   bottomNav,
 }: AllRoutesViewProps) {
@@ -75,7 +77,7 @@ export function AllRoutesView({
         <FadingList
           data={visibleRoutes}
           keyExtractor={(route) => route.id}
-          renderItem={({ item }) => <RouteListCard route={item} />}
+          renderItem={({ item }) => <RouteListCard route={item} onPress={() => onRoutePress(item.id)} />}
           itemGap={CARDS_GAP}
           ListEmptyComponent={renderEmpty()}
         />

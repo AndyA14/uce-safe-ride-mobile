@@ -1,5 +1,5 @@
 // Tarjeta "ruta-con-foto" del Figma: franja de foto y, debajo, la TripCard de la ruta.
-import { View, type ViewStyle } from 'react-native';
+import { Pressable, View, type ViewStyle } from 'react-native';
 
 import { useLayout, useTheme } from '@shared/theme';
 import { Icon, type BadgeTone } from '@shared/ui/atoms';
@@ -18,7 +18,7 @@ const STATUS_LOOK: Record<RouteStatus, { label: string; tone: BadgeTone }> = {
   'on-time': { label: 'A tiempo', tone: 'success' },
 };
 
-export function RouteListCard({ route }: { route: RouteSummary }) {
+export function RouteListCard({ route, onPress }: { route: RouteSummary; onPress: () => void }) {
   const { colors, radius } = useTheme();
   const { isLandscape } = useLayout();
   const status = STATUS_LOOK[route.status];
@@ -40,11 +40,16 @@ export function RouteListCard({ route }: { route: RouteSummary }) {
 
   return (
     <View style={cardStyle}>
-      {/* Decorativo: la TripCard ya dice todo al lector de pantalla. */}
-      <View style={photoStyle} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {/* Se toca como el resto de la tarjeta. Oculto al lector de pantalla: la TripCard ya dice todo y es el botón. */}
+      <Pressable
+        onPress={onPress}
+        accessible={false}
+        style={photoStyle}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
         <Icon name="map-pin" size={PLACEHOLDER_ICON_SIZE} color={colors.text.muted} />
-      </View>
-      {/* TODO(USR-88, pantalla 3): tocar la tarjeta abre Detalle de ruta. */}
+      </Pressable>
       <TripCard
         line={route.line}
         lineLabel={route.lineCode}
@@ -58,6 +63,7 @@ export function RouteListCard({ route }: { route: RouteSummary }) {
         seatsTaken={route.seatsTaken}
         seatsTotal={route.seatsTotal}
         busNumber={route.busNumber}
+        onPress={onPress}
       />
     </View>
   );
