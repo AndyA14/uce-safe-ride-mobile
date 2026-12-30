@@ -27,6 +27,8 @@ export const ROLE_TABS_SCREEN: Record<SessionRole, string> = {
 
 /** Pantalla del estudiante con la lista de rutas: va en el navegador raíz, encima de las pestañas. */
 export const STUDENT_ROUTES_ROUTE = 'StudentRoutes';
+/** Pantalla del estudiante para filtrar esa lista. No tiene BottomNav. */
+export const STUDENT_ROUTE_FILTERS_ROUTE = 'StudentRouteFilters';
 
 // Pantallas que no son pestañas pero muestran la BottomNav: la pestaña que marcan como activa (Figma, "Activo").
 const STACK_ROUTE_TAB: Record<string, TabNumber | undefined> = {

@@ -1,6 +1,7 @@
 import {
   ROLE_TABS_SCREEN,
   ROLE_TAB_ROUTES,
+  STUDENT_ROUTE_FILTERS_ROUTE,
   STUDENT_ROUTES_ROUTE,
   getTabNumber,
   getTabRoute,
@@ -19,7 +20,12 @@ describe('ROLE_TAB_ROUTES', () => {
   });
 
   it('no hay nombres de ruta repetidos entre roles ni con las pantallas de pestañas', () => {
-    const names = [...ROLES.flatMap((role) => ROLE_TAB_ROUTES[role]), ...Object.values(ROLE_TABS_SCREEN), STUDENT_ROUTES_ROUTE];
+    const names = [
+      ...ROLES.flatMap((role) => ROLE_TAB_ROUTES[role]),
+      ...Object.values(ROLE_TABS_SCREEN),
+      STUDENT_ROUTES_ROUTE,
+      STUDENT_ROUTE_FILTERS_ROUTE,
+    ];
     expect(new Set(names).size).toBe(names.length);
   });
 
