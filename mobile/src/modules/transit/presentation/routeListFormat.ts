@@ -11,6 +11,9 @@ export const NO_ROUTES_TEXTS = {
   message: 'Vuelve a revisar más tarde.',
 };
 
-export function getNoResultsTexts(query: string): { title: string; message: string } {
-  return { title: 'Sin resultados', message: `Ninguna ruta ni parada coincide con «${query.trim()}».` };
+export function getNoResultsTexts(query: string, hasFilters = false): { title: string; message: string } {
+  const search = query.trim();
+  const title = 'Sin resultados';
+  if (!hasFilters) return { title, message: `Ninguna ruta ni parada coincide con «${search}».` };
+  return { title, message: `Ninguna ruta coincide con los filtros${search ? ` y «${search}»` : ''}.` };
 }

@@ -6,6 +6,7 @@ import { SegmentedControl, type SegmentedControlOption } from '@shared/ui/molecu
 
 import type { ForYouRoutesSource } from '../application/ForYouRoutesSource';
 import type { RouteListSource } from '../application/RouteListSource';
+import type { RouteFilters } from '../domain/routeFilters';
 import { AllRoutesView } from './AllRoutesView';
 import { ForYouView } from './ForYouView';
 import { useForYouRoutes } from './useForYouRoutes';
@@ -14,6 +15,12 @@ import { useRouteList } from './useRouteList';
 export type StudentRoutesScreenProps = {
   forYouSource: ForYouRoutesSource;
   routeListSource: RouteListSource;
+  /** La facultad del perfil del estudiante. */
+  studentFaculty: string;
+  /** Filtros de "Todas activas". Sin ellos se ven todas las rutas. */
+  filters?: RouteFilters;
+  /** Abre Filtrar rutas. */
+  onFilterPress: () => void;
   bottomNav: ReactNode;
 };
 
@@ -24,7 +31,14 @@ const VIEW_OPTIONS: SegmentedControlOption<RoutesView>[] = [
   { value: 'all', label: 'Todas activas' },
 ];
 
-export function StudentRoutesScreen({ forYouSource, routeListSource, bottomNav }: StudentRoutesScreenProps) {
+export function StudentRoutesScreen({
+  forYouSource,
+  routeListSource,
+  studentFaculty,
+  filters,
+  onFilterPress,
+  bottomNav,
+}: StudentRoutesScreenProps) {
   // Se abre en "Para ti", como en el Figma desde el buscador del mapa.
   const [view, setView] = useState<RoutesView>('for-you');
   // Los datos y la búsqueda viven aquí para no perderse al cambiar de vista.
@@ -48,6 +62,9 @@ export function StudentRoutesScreen({ forYouSource, routeListSource, bottomNav }
       onRetry={routeList.retry}
       query={query}
       onQueryChange={setQuery}
+      filters={filters}
+      studentFaculty={studentFaculty}
+      onFilterPress={onFilterPress}
       viewSwitch={viewSwitch}
       bottomNav={bottomNav}
     />

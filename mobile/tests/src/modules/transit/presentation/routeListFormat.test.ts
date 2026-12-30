@@ -16,4 +16,9 @@ describe('getNoResultsTexts', () => {
   it('repite lo buscado sin espacios a los lados', () => {
     expect(getNoResultsTexts(' valle ').message).toContain('«valle»');
   });
+
+  it('con filtros los menciona, y la búsqueda solo si hay', () => {
+    expect(getNoResultsTexts(' ', true).message).toBe('Ninguna ruta coincide con los filtros.');
+    expect(getNoResultsTexts('sur', true).message).toBe('Ninguna ruta coincide con los filtros y «sur».');
+  });
 });

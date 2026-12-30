@@ -6,6 +6,7 @@ import { SearchBar } from '@shared/ui/molecules';
 import { ScreenState } from '@shared/ui/organisms';
 import { FadingList, ListTemplate } from '@shared/ui/templates';
 
+import { applyRouteFilters, type RouteFilters } from '../domain/routeFilters';
 import { filterRoutes } from '../domain/routeSearch';
 import type { RouteSummary } from '../domain/routeSummary';
 import { RouteListCard } from './RouteListCard';
@@ -18,6 +19,9 @@ type AllRoutesViewProps = {
   onRetry: () => void;
   query: string;
   onQueryChange: (query: string) => void;
+  filters?: RouteFilters;
+  studentFaculty: string;
+  onFilterPress: () => void;
   /** El segmentado que cambia de vista. */
   viewSwitch: ReactNode;
   bottomNav: ReactNode;
@@ -26,31 +30,44 @@ type AllRoutesViewProps = {
 // Medida del Figma.
 const CARDS_GAP = spacing.md; // 12
 
-// TODO(USR-88, pantalla 4): abrir Filtrar rutas. SearchBar solo dibuja la burbuja si recibe una acción.
-const noFilterAction = () => {};
-
-export function AllRoutesView({ state, onRetry, query, onQueryChange, viewSwitch, bottomNav }: AllRoutesViewProps) {
+export function AllRoutesView({
+  state,
+  onRetry,
+  query,
+  onQueryChange,
+  filters,
+  studentFaculty,
+  onFilterPress,
+  viewSwitch,
+  bottomNav,
+}: AllRoutesViewProps) {
   const routes = state.status === 'ready' ? state.data : undefined;
-  const visibleRoutes = useMemo(() => filterRoutes(routes ?? [], query), [routes, query]);
+  // La búsqueda se suma a los filtros.
+  const visibleRoutes = useMemo(() => {
+    const allRoutes = routes ?? [];
+    return filterRoutes(filters ? applyRouteFilters(allRoutes, filters, studentFaculty) : allRoutes, query);
+  }, [routes, filters, studentFaculty, query]);
 
   // Lo que se ve cuando no hay tarjetas.
   const renderEmpty = () => {
     // Desviación: el Figma no define la carga. Se deja el espacio vacío, como en Inicio y Mapa.
     if (state.status === 'loading') return undefined;
     if (state.status === 'error') return <ScreenState state="error" onActionPress={onRetry} />;
-    return <ScreenState state="empty" {...(state.data.length === 0 ? NO_ROUTES_TEXTS : getNoResultsTexts(query))} />;
+    return <ScreenState state="empty" {...(state.data.length === 0 ? NO_ROUTES_TEXTS : getNoResultsTexts(query, Boolean(filters)))} />;
   };
 
   return (
     <ListTemplate
-      // Cuenta todas las rutas en servicio, no solo las que coinciden con la búsqueda.
+      // Cuenta todas las rutas en servicio, no solo las que coinciden con la búsqueda y los filtros.
       header={<RoutesHeader overline={formatRoutesOverline(routes?.length)} title="Rutas en servicio" />}
       search={
         <SearchBar
           placeholder="Buscar ruta o parada"
           value={query}
           onChangeText={onQueryChange}
-          onFilterPress={noFilterAction}
+          onFilterPress={onFilterPress}
+          // Desviación: el Figma no define cómo se ve que hay filtros activos. Solo lo dice el lector de pantalla.
+          filterAccessibilityLabel={filters ? 'Filtros, hay filtros activos' : undefined}
         />
       }
       filters={viewSwitch}
