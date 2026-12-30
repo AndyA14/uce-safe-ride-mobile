@@ -1,5 +1,5 @@
-// Pieza interna de DashboardTemplate: como FadingList, pero para bloques sueltos. Si todo cabe, con aire sobre la
-// BottomNav, queda quieto; si no, se desplaza y se desvanece. No está en el Figma. No se exporta en index.ts.
+// Pieza interna de DashboardTemplate, HeroDetailTemplate y MessageTemplate: como FadingList, pero para bloques sueltos. Si todo cabe, con aire sobre lo
+// que hay debajo, queda quieto; si no, se desplaza y se desvanece. No está en el Figma. No se exporta en index.ts.
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 
