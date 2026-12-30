@@ -15,6 +15,8 @@ export { MapListTemplate } from './MapListTemplate';
 export type { MapListTemplateProps } from './MapListTemplate';
 export { ProfileTemplate } from './ProfileTemplate';
 export type { ProfileTemplateProps } from './ProfileTemplate';
+export { RowListTemplate } from './RowListTemplate';
+export type { RowListTemplateProps } from './RowListTemplate';
 export { MessageTemplate } from './MessageTemplate';
 export type { MessageTemplateProps } from './MessageTemplate';
 export { FormTemplate } from './FormTemplate';
