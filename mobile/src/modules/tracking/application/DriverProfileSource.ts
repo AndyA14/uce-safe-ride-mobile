@@ -4,8 +4,8 @@ import type { DriverProfile } from '../domain/driverProfile';
 
 export interface DriverProfileSource {
   /**
-   * El conductor que hoy lleva esa ruta. Llama a `callback` con el estado actual y con cada cambio; con null si no hay
-   * perfil. Devuelve la función para dejar de escuchar.
+   * El conductor que hoy lleva ese bus de la ruta. Llama a `callback` con el estado actual y con cada cambio; con null
+   * si no hay perfil. Devuelve la función para dejar de escuchar.
    */
-  watch(routeId: string, callback: (profile: DriverProfile | null) => void): () => void;
+  watch(routeId: string, busNumber: string, callback: (profile: DriverProfile | null) => void): () => void;
 }

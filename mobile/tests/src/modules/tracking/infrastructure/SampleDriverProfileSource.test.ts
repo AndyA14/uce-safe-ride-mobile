@@ -19,7 +19,7 @@ describe('SampleDriverProfileSource', () => {
   it('da el conductor del Figma con el mismo viaje de Detalle de ruta, y deja de escuchar', () => {
     const { source, stop } = createSource();
     const callback = jest.fn();
-    const unwatch = source.watch(SAMPLE_DETAIL_ROUTE_ID, callback);
+    const unwatch = source.watch(SAMPLE_DETAIL_ROUTE_ID, '12', callback);
     expect(callback).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'Carlos Patiño',
@@ -38,9 +38,12 @@ describe('SampleDriverProfileSource', () => {
     expect(stop).toHaveBeenCalledTimes(1);
   });
 
-  it('de otra ruta no hay perfil', () => {
+  it.each([
+    ['otra ruta', 'sample-ruta-sur', '12'],
+    ['otro bus de la misma ruta', SAMPLE_DETAIL_ROUTE_ID, '4'],
+  ])('de %s no hay perfil', (_, routeId, busNumber) => {
     const callback = jest.fn();
-    createSource().source.watch('sample-ruta-sur', callback);
-    expect(callback).toHaveBeenCalledWith(null);
+    createSource().source.watch(routeId, busNumber, callback);
+    expect(callback.mock.calls).toEqual([[null]]);
   });
 });

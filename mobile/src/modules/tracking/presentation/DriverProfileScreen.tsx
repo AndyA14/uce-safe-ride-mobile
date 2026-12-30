@@ -23,6 +23,7 @@ import { useDriverProfile } from './useDriverProfile';
 export type DriverProfileScreenProps = {
   source: DriverProfileSource;
   routeId: string;
+  busNumber: string;
   onBack: () => void;
   /** Abre Paradas de la ruta. */
   onStopsPress: () => void;
@@ -41,9 +42,16 @@ const REVIEW_SAVINGS = 2 * (REVIEW_PADDING - REVIEW_PADDING_MIN);
 // Overline tiene interlineado 12 con letra 13: en Android recorta los trazos bajos (la "y"). No cambia el diseño.
 const OVERLINE_CLIP_FIX = 4;
 
-export function DriverProfileScreen({ source, routeId, onBack, onStopsPress, onMapPress }: DriverProfileScreenProps) {
+export function DriverProfileScreen({
+  source,
+  routeId,
+  busNumber,
+  onBack,
+  onStopsPress,
+  onMapPress,
+}: DriverProfileScreenProps) {
   const { colors } = useTheme();
-  const profile = useDriverProfile(source, routeId);
+  const profile = useDriverProfile(source, routeId, busNumber);
 
   // No está en el Figma: hasta el primer dato, solo el fondo, como en Detalle de ruta.
   if (profile === undefined) return <View style={{ flex: 1, backgroundColor: colors.bg.app }} />;

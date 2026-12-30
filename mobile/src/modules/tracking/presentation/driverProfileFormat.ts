@@ -33,8 +33,8 @@ export function formatSeats({ seatsTaken, seatsTotal }: Pick<RouteDetail, 'seats
 
 export const PRIVACY_NOTE = 'Por privacidad no mostramos teléfono ni datos personales del conductor.';
 
-// Desviación: el Figma no define una ruta sin conductor asignado. Textos propios.
+// Desviación: el Figma no define un bus sin perfil de conductor. Textos propios.
 export const NO_PROFILE_TEXTS = {
   title: 'Perfil no disponible',
-  message: 'Todavía no tenemos los datos del conductor de esta ruta.',
+  message: 'Todavía no tenemos los datos de este conductor.',
 };

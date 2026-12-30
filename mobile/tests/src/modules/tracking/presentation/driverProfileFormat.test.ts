@@ -12,7 +12,7 @@ import {
 function getSampleProfile(): DriverProfile {
   const received: (DriverProfile | null)[] = [];
   const source = new SampleDriverProfileSource(new SampleRouteDetailSource(new SampleLiveTripSource()));
-  source.watch(SAMPLE_DETAIL_ROUTE_ID, (profile) => received.push(profile))();
+  source.watch(SAMPLE_DETAIL_ROUTE_ID, '12', (profile) => received.push(profile))();
   if (!received[0]) throw new Error('La fuente de ejemplo no dio el perfil.');
   return received[0];
 }
