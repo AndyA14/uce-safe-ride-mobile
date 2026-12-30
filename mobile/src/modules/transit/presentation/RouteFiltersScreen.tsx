@@ -10,7 +10,7 @@ import { TopBar } from '@shared/ui/organisms';
 import { FormTemplate } from '@shared/ui/templates';
 
 import type { RouteListSource } from '../application/RouteListSource';
-import { applyRouteFilters, INITIAL_ROUTE_FILTERS, type DepartureSlot, type RouteFilters } from '../domain/routeFilters';
+import { applyRouteFilters, type DepartureSlot, type RouteFilters } from '../domain/routeFilters';
 import type { RouteDirection } from '../domain/routeSummary';
 import { formatApplyLabel, formatFaculty } from './routeFilterFormat';
 import { getRouteFilterSpacing, getRouteFilterWidths, ROUTE_FILTER_SAVINGS } from './routeFilterLayout';
@@ -20,8 +20,8 @@ export type RouteFiltersScreenProps = {
   routeListSource: RouteListSource;
   /** La facultad del perfil del estudiante. */
   studentFaculty: string;
-  /** Los filtros ya aplicados. Por defecto, los que muestra el Figma. */
-  initialFilters?: RouteFilters;
+  /** Con qué empieza el formulario: los filtros ya aplicados o, si no hay, los valores de partida. */
+  initialFilters: RouteFilters;
   onBack: () => void;
   onApply: (filters: RouteFilters) => void;
 };
@@ -44,7 +44,7 @@ const OVERLINE_CLIP_FIX = 4;
 export function RouteFiltersScreen({
   routeListSource,
   studentFaculty,
-  initialFilters = INITIAL_ROUTE_FILTERS,
+  initialFilters,
   onBack,
   onApply,
 }: RouteFiltersScreenProps) {

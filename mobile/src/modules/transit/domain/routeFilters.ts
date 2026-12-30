@@ -18,17 +18,6 @@ export type RouteFilters = {
   onlyMyFaculty: boolean;
 };
 
-/** Los valores que muestra el Figma. El origen debería salir de la ubicación del estudiante. */
-export const INITIAL_ROUTE_FILTERS: RouteFilters = {
-  origin: 'Carcelén, Quito',
-  destination: 'Facultad de Ingeniería',
-  direction: 'to-campus',
-  slot: 'morning',
-  onlyFreeSeats: true,
-  onlyAccessible: true,
-  onlyMyFaculty: true,
-};
-
 // Regla propia: ni el Figma ni el backend definen las franjas.
 const AFTERNOON_START_HOUR = 12;
 const EVENING_START_HOUR = 19;

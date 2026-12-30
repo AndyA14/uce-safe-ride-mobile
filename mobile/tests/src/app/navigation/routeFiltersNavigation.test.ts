@@ -7,7 +7,7 @@ import {
   STUDENT_ROUTE_FILTERS_ROUTE,
   STUDENT_ROUTES_ROUTE,
 } from '@app/navigation/roleTabs';
-import { INITIAL_ROUTE_FILTERS } from '@modules/transit/domain/routeFilters';
+import { SAMPLE_ROUTE_FILTERS } from '@modules/transit/infrastructure/sampleRouteFilters';
 
 type State = StackNavigationState<ParamListBase>;
 type Action = Parameters<typeof router.getStateForAction>[1];
@@ -29,7 +29,7 @@ const map = router.getRehydratedState(
   options,
 );
 const openFilters = CommonActions.navigate(STUDENT_ROUTE_FILTERS_ROUTE);
-const applyFilters = getApplyFiltersAction(INITIAL_ROUTE_FILTERS);
+const applyFilters = getApplyFiltersAction(SAMPLE_ROUTE_FILTERS);
 
 describe('Filtrar rutas abierta desde el mapa', () => {
   const filtersOpen = run(map, openFilters);
@@ -42,7 +42,7 @@ describe('Filtrar rutas abierta desde el mapa', () => {
   it('al aplicar, Rutas ocupa su lugar con los filtros, y atrás vuelve al mapa', () => {
     const applied = run(filtersOpen, applyFilters);
     expect(getNames(applied)).toEqual([TABS, STUDENT_ROUTES_ROUTE]);
-    expect(applied.routes[1].params).toEqual({ filters: INITIAL_ROUTE_FILTERS });
+    expect(applied.routes[1].params).toEqual({ filters: SAMPLE_ROUTE_FILTERS });
     expect(run(applied, CommonActions.goBack()).routes).toEqual(map.routes);
   });
 });
@@ -54,6 +54,6 @@ describe('Filtrar rutas abierta desde "Todas activas"', () => {
     expect(getNames(applied)).toEqual([TABS, STUDENT_ROUTES_ROUTE]);
     // La misma key: no se vuelve a montar, y conserva su vista y su búsqueda.
     expect(applied.routes[1].key).toBe(routes.routes[1].key);
-    expect(applied.routes[1].params).toEqual({ filters: INITIAL_ROUTE_FILTERS });
+    expect(applied.routes[1].params).toEqual({ filters: SAMPLE_ROUTE_FILTERS });
   });
 });

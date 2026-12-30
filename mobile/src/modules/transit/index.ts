@@ -14,4 +14,5 @@ export type { StudentRoutesScreenProps } from './presentation/StudentRoutesScree
 export { SampleForYouRoutesSource } from './infrastructure/SampleForYouRoutesSource';
 export { SampleNearbyStopSource } from './infrastructure/SampleNearbyStopSource';
 export { SampleRouteListSource } from './infrastructure/SampleRouteListSource';
+export { SAMPLE_ROUTE_FILTERS } from './infrastructure/sampleRouteFilters';
 export { SAMPLE_STUDENT_FACULTY } from './infrastructure/sampleStudentFaculty';

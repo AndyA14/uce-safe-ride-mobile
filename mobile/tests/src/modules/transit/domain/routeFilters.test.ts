@@ -1,10 +1,10 @@
 import {
   applyRouteFilters,
   getDepartureSlot,
-  INITIAL_ROUTE_FILTERS,
   type RouteFilters,
 } from '@modules/transit/domain/routeFilters';
 import type { RouteSummary } from '@modules/transit/domain/routeSummary';
+import { SAMPLE_ROUTE_FILTERS } from '@modules/transit/infrastructure/sampleRouteFilters';
 import { SAMPLE_ROUTES } from '@modules/transit/infrastructure/SampleRouteListSource';
 
 const FACULTY = 'Facultad de Ingeniería';
@@ -35,11 +35,11 @@ describe('getDepartureSlot', () => {
 
 describe('applyRouteFilters', () => {
   it('con los valores iniciales solo coincide la ruta que sale de Carcelén', () => {
-    expect(applyRouteFilters(SAMPLE_ROUTES, INITIAL_ROUTE_FILTERS, FACULTY)).toEqual([NORTH]);
+    expect(applyRouteFilters(SAMPLE_ROUTES, SAMPLE_ROUTE_FILTERS, FACULTY)).toEqual([NORTH]);
   });
 
   it('con los iniciales y sin origen coinciden las 2, como en el Figma', () => {
-    expect(applyRouteFilters(SAMPLE_ROUTES, { ...INITIAL_ROUTE_FILTERS, origin: '' }, FACULTY)).toEqual(SAMPLE_ROUTES);
+    expect(applyRouteFilters(SAMPLE_ROUTES, { ...SAMPLE_ROUTE_FILTERS, origin: '' }, FACULTY)).toEqual(SAMPLE_ROUTES);
   });
 
   it('sin restricciones deja todas, en su orden', () => {

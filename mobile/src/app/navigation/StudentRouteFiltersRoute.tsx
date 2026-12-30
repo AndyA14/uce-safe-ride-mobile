@@ -2,7 +2,12 @@
 // Se abre desde la burbuja de filtros de "Todas activas" o del mapa, y pasa los filtros como parámetro de StudentRoutes.
 import { useNavigation, useRoute, type NavigationProp, type ParamListBase, type RouteProp } from '@react-navigation/native';
 
-import { RouteFiltersScreen, SAMPLE_STUDENT_FACULTY, SampleRouteListSource } from '@modules/transit';
+import {
+  RouteFiltersScreen,
+  SAMPLE_ROUTE_FILTERS,
+  SAMPLE_STUDENT_FACULTY,
+  SampleRouteListSource,
+} from '@modules/transit';
 
 import { getApplyFiltersAction } from './routeFiltersNavigation';
 import type { RouteFiltersParams } from './StudentRoutesRoute';
@@ -18,7 +23,7 @@ export function StudentRouteFiltersRoute() {
     <RouteFiltersScreen
       routeListSource={routeListSource}
       studentFaculty={SAMPLE_STUDENT_FACULTY}
-      initialFilters={params?.filters}
+      initialFilters={params?.filters ?? SAMPLE_ROUTE_FILTERS}
       onBack={() => navigation.goBack()}
       onApply={(filters) => navigation.dispatch(getApplyFiltersAction(filters))}
     />
