@@ -20,6 +20,7 @@ src/
 │   │   ├── StudentMapTab.tsx       # Pestaña Mapa del estudiante: conecta tracking
 │   │   ├── StudentRoutesRoute.tsx  # Rutas del estudiante (no es pestaña): conecta transit
 │   │   ├── StudentRouteFiltersRoute.tsx # Filtrar rutas (no es pestaña): conecta transit
+│   │   ├── routeFiltersNavigation.ts # Cómo vuelve Filtrar rutas con los filtros aplicados
 │   │   ├── StudentRouteDetailRoute.tsx # Detalle de ruta (no es pestaña): conecta tracking
 │   │   ├── StudentRouteStopsRoute.tsx # Paradas de la ruta (no es pestaña): conecta tracking
 │   │   ├── StudentDriverProfileRoute.tsx # Perfil del conductor (no es pestaña): conecta tracking
@@ -589,7 +590,7 @@ Cada una está comentada en su archivo.
 - **Aviso de zona alta.** Va debajo del grabber del panel; en el Figma, encima. En modo oscuro usa los tokens de peligro del tema, porque el Figma solo define el claro.
 - **Panel de paradas.** Se vuelve al de llegada al bajar el panel a la altura mínima (en horizontal y 1:1, al arrastrar el grabber); el Figma no lo define.
 - **Título del panel.** Se reduce si no cabe, por ejemplo en 360 de ancho.
-- **Buscador.** Es un botón que abre Rutas en «Para ti». Sus filtros todavía no hacen nada.
+- **Buscador.** Es un botón que abre Rutas en «Para ti». En el Figma su burbuja de filtros no tiene destino propio; aquí abre Filtrar rutas, por coherencia con «Todas activas».
 
 **Inicio:**
 - **Saludo según la hora.** El Figma solo trae «Buenos días». «Buenas tardes» (de 12 a 18 h) y «Buenas noches» (de 19 a 4 h) son decisión propia.
@@ -728,7 +729,9 @@ SafeAreaProvider › ThemeProvider › SessionRoleProvider › ToastProvider ›
 
 Encima de las pestañas (`Stack.Screen` en `RootNavigator.tsx`), el estudiante tiene `StudentRoutes`: Rutas (`StudentRoutesScreen`, módulo `transit`), que se abre desde el buscador del mapa y marca la pestaña Mapa. Es una sola pantalla con dos vistas, «Para ti» (la inicial, con `DashboardTemplate`) y «Todas activas» (con `ListTemplate`); al cambiar de una a otra se conservan los datos y la búsqueda.
 
-Desde «Todas activas» se abre `StudentRouteFilters`: Filtrar rutas (`RouteFiltersScreen`, módulo `transit`), sin `BottomNav`. Al aplicar, vuelve con `popTo` a la misma pantalla de Rutas y le pasa los filtros como parámetro (`filters`, datos simples que se pueden serializar).
+La burbuja de filtros de «Todas activas» y la del buscador del mapa abren `StudentRouteFilters`: Filtrar rutas (`RouteFiltersScreen`, módulo `transit`), sin `BottomNav`. Al aplicar, `popTo` lleva a Rutas con los filtros como parámetro (`filters`, datos simples que se pueden serializar; `routeFiltersNavigation.ts`):
+- Desde «Todas activas» vuelve a la misma pantalla de Rutas, que conserva su vista y su búsqueda.
+- Desde el mapa, Rutas no está abierta: ocupa el lugar de Filtrar rutas y, como llega con filtros, empieza en «Todas activas». Atrás vuelve al mapa.
 
 Las tarjetas de Rutas abren `StudentRouteDetail`: Detalle de ruta (`RouteDetailScreen`, módulo `tracking`), sin `BottomNav`. Recibe solo el id de la ruta (`routeId`). `transit` no conoce a `tracking`: avisa con `onRoutePress` y la navegación la hace `app/`.
 
