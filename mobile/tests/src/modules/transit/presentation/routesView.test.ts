@@ -1,4 +1,4 @@
-import { INITIAL_ROUTE_FILTERS } from '@modules/transit/domain/routeFilters';
+import { SAMPLE_ROUTE_FILTERS } from '@modules/transit/infrastructure/sampleRouteFilters';
 import { getInitialRoutesView } from '@modules/transit/presentation/routesView';
 
 describe('getInitialRoutesView', () => {
@@ -7,6 +7,6 @@ describe('getInitialRoutesView', () => {
   });
 
   it('si llega con filtros, abre "Todas activas"', () => {
-    expect(getInitialRoutesView(INITIAL_ROUTE_FILTERS)).toBe('all');
+    expect(getInitialRoutesView(SAMPLE_ROUTE_FILTERS)).toBe('all');
   });
 });

@@ -10,6 +10,7 @@ import { DashboardTemplate } from '@shared/ui/templates';
 
 import type { ForYouRoutes, RouteRecommendation, RouteUsageSummary } from '../domain/forYouRoutes';
 import { formatFreeSeats, formatUsage, NO_FOR_YOU_TEXTS } from './forYouFormat';
+import { getForYouDestination } from './forYouNavigation';
 import { formatRoutesOverline } from './routeListFormat';
 import { RoutesHeader } from './RoutesHeader';
 import type { Loadable } from './useLoadable';
@@ -177,8 +178,11 @@ function MostUsedSection({ routes, onRoutePress, onRouteStopsPress }: MostUsedSe
               isFavorite={route.isFavorite}
               // Desviación: fuera de vertical hay poco alto y se quita el hueco de la fila superior (140 en vez de 230).
               compact={!isPortrait}
-              // Como en el Figma: la primera (Ruta Norte) abre Paradas de la ruta; las demás, el detalle.
-              onPress={() => (index === 0 ? onRouteStopsPress(route.id) : onRoutePress(route.id))}
+              onPress={() =>
+                getForYouDestination({ section: 'mostUsed', index }) === 'stops'
+                  ? onRouteStopsPress(route.id)
+                  : onRoutePress(route.id)
+              }
             />
           ))}
         </ScrollView>
