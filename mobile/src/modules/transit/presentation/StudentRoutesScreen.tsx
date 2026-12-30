@@ -23,6 +23,8 @@ export type StudentRoutesScreenProps = {
   onFilterPress: () => void;
   /** Abre el detalle de una ruta. */
   onRoutePress: (routeId: string) => void;
+  /** Abre las paradas de una ruta. */
+  onRouteStopsPress: (routeId: string) => void;
   bottomNav: ReactNode;
 };
 
@@ -40,6 +42,7 @@ export function StudentRoutesScreen({
   filters,
   onFilterPress,
   onRoutePress,
+  onRouteStopsPress,
   bottomNav,
 }: StudentRoutesScreenProps) {
   // Se abre en "Para ti", como en el Figma desde el buscador del mapa.
@@ -57,6 +60,7 @@ export function StudentRoutesScreen({
       onRetry={forYou.retry}
       onShowAll={() => setView('all')}
       onRoutePress={onRoutePress}
+      onRouteStopsPress={onRouteStopsPress}
       viewSwitch={viewSwitch}
       bottomNav={bottomNav}
     />

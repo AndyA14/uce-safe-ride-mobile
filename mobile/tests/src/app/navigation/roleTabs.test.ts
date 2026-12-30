@@ -3,6 +3,7 @@ import {
   ROLE_TAB_ROUTES,
   STUDENT_ROUTE_DETAIL_ROUTE,
   STUDENT_ROUTE_FILTERS_ROUTE,
+  STUDENT_ROUTE_STOPS_ROUTE,
   STUDENT_ROUTES_ROUTE,
   getTabNumber,
   getTabRoute,
@@ -27,6 +28,7 @@ describe('ROLE_TAB_ROUTES', () => {
       STUDENT_ROUTES_ROUTE,
       STUDENT_ROUTE_FILTERS_ROUTE,
       STUDENT_ROUTE_DETAIL_ROUTE,
+      STUDENT_ROUTE_STOPS_ROUTE,
     ];
     expect(new Set(names).size).toBe(names.length);
   });

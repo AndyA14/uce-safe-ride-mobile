@@ -33,6 +33,14 @@ export function formatRouteStopDetail(
   return stop.state === 'current' && stop.isMine ? formatStopDetail(stop, myStopEtaMinutes) : undefined;
 }
 
+/** Para el lector de pantalla: "Recorrido: Carcelén, 06:22; La Prensa, Tu parada · en 6 min, 06:42" */
+export function getStopsLabel(stops: Pick<LiveStop, 'name' | 'state' | 'time' | 'isMine'>[], myStopEtaMinutes: number): string {
+  const rows = stops.map((stop) =>
+    [stop.name, formatRouteStopDetail(stop, myStopEtaMinutes), stop.time].filter(Boolean).join(', '),
+  );
+  return `Recorrido: ${rows.join('; ')}`;
+}
+
 /** "Reservar asiento 14" */
 export function formatReserveLabel(seat: number): string {
   return `Reservar asiento ${seat}`;

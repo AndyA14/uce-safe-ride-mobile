@@ -1,7 +1,7 @@
 // Pantalla "Detalle de ruta" del Figma (Estudiante/Detalle de ruta): el mapa con el bus, los datos del viaje y sus
 // paradas. Recibe la fuente de datos y la navegación desde app/.
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { spacing, useTheme } from '@shared/theme';
@@ -27,6 +27,7 @@ import {
   formatRouteStopDetail,
   formatRouteTitle,
   getRouteFacts,
+  getStopsLabel,
   NO_DETAIL_TEXTS,
   type RouteFact,
 } from './routeDetailFormat';
@@ -36,6 +37,8 @@ export type RouteDetailScreenProps = {
   source: RouteDetailSource;
   routeId: string;
   onBack: () => void;
+  /** Abre Paradas de la ruta. */
+  onStopsPress: () => void;
 };
 
 // Medidas del Figma. Las que coinciden con un token lo usan.
@@ -49,8 +52,9 @@ const FACTS_ROW_GAP = spacing.xs; // 4
 const BUS_SIZE = 56;
 const MAP_AIR = spacing.md; // 12
 const STATUS_LABEL = 'En curso';
+const PRESSED_OPACITY = 0.85;
 
-export function RouteDetailScreen({ source, routeId, onBack }: RouteDetailScreenProps) {
+export function RouteDetailScreen({ source, routeId, onBack, onStopsPress }: RouteDetailScreenProps) {
   const { colors } = useTheme();
   const detail = useRouteDetail(source, routeId);
   const [isMenuVisible, setIsMenuVisible] = useState(false);
@@ -78,7 +82,10 @@ export function RouteDetailScreen({ source, routeId, onBack }: RouteDetailScreen
             <IconButton icon="ellipsis" accessibilityLabel="Más opciones" onPress={() => setIsMenuVisible(true)} />
           </View>
         }
-        blocks={[<Header key="header" detail={detail} />, <Stops key="stops" trip={detail.trip} />]}
+        blocks={[
+          <Header key="header" detail={detail} />,
+          <Stops key="stops" trip={detail.trip} onPress={onStopsPress} />,
+        ]}
         action={
           // TODO: abrir Reservar con saldo cuando exista (es otra tarea).
           <Button variant="accent" icon="ticket" label={formatReserveLabel(detail.seatToReserve)} />
@@ -88,11 +95,13 @@ export function RouteDetailScreen({ source, routeId, onBack }: RouteDetailScreen
         visible={isMenuVisible}
         onClose={closeMenu}
         tripCard={<MenuTripCard detail={detail} />}
-        // TODO: estas acciones todavía no existen y solo cierran el menú. "Ver paradas de la ruta" abrirá Paradas de la
-        // ruta (USR-88, pantalla 5).
+        // TODO: favorita, recordatorio y compartir todavía no existen y solo cierran el menú.
         onFavorite={closeMenu}
         onReminder={closeMenu}
-        onViewStops={closeMenu}
+        onViewStops={() => {
+          closeMenu();
+          onStopsPress();
+        }}
         onShare={closeMenu}
       />
     </>
@@ -155,20 +164,28 @@ function Fact({ icon, fact }: { icon: IconName; fact: RouteFact }) {
   );
 }
 
-function Stops({ trip }: { trip: LiveTrip }) {
+function Stops({ trip, onPress }: { trip: LiveTrip; onPress: () => void }) {
   return (
-    // TODO: tocar el recorrido abre Paradas de la ruta (USR-88, pantalla 5).
-    <View>
-      {trip.stops.map((stop) => (
-        <StopTimelineItem
-          key={stop.id}
-          state={stop.state}
-          name={stop.name}
-          detail={formatRouteStopDetail(stop, trip.arrival.etaMinutes)}
-          time={stop.time}
-        />
-      ))}
-    </View>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={getStopsLabel(trip.stops, trip.arrival.etaMinutes)}
+      accessibilityHint="Abre Paradas de la ruta"
+      style={({ pressed }) => pressed && { opacity: PRESSED_OPACITY }}
+    >
+      {/* Todo el recorrido es un solo botón: las filas ya van en su etiqueta. */}
+      <View importantForAccessibility="no-hide-descendants">
+        {trip.stops.map((stop) => (
+          <StopTimelineItem
+            key={stop.id}
+            state={stop.state}
+            name={stop.name}
+            detail={formatRouteStopDetail(stop, trip.arrival.etaMinutes)}
+            time={stop.time}
+          />
+        ))}
+      </View>
+    </Pressable>
   );
 }
 

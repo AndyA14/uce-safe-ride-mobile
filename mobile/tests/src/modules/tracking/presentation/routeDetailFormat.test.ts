@@ -6,6 +6,7 @@ import {
   formatRouteStopDetail,
   formatRouteTitle,
   getRouteFacts,
+  getStopsLabel,
 } from '@modules/tracking/presentation/routeDetailFormat';
 
 function getSampleDetail(): RouteDetail {
@@ -48,5 +49,15 @@ describe('textos de Detalle de ruta con los datos de ejemplo', () => {
 
   it('si la actual no es la del estudiante, no dice los minutos', () => {
     expect(formatRouteStopDetail({ state: 'current', time: '06:31', isMine: false }, 9)).toBeUndefined();
+  });
+});
+
+describe('getStopsLabel', () => {
+  it('lee las paradas en orden, con el detalle solo en la actual', () => {
+    const stops = [
+      { name: 'Carcelén', state: 'done' as const, time: '06:22', isMine: false },
+      { name: 'La Prensa', state: 'current' as const, time: '06:42', isMine: true },
+    ];
+    expect(getStopsLabel(stops, 6)).toBe('Recorrido: Carcelén, 06:22; La Prensa, Tu parada · en 6 min, 06:42');
   });
 });

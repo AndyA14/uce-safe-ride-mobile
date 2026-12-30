@@ -13,12 +13,14 @@ import {
   ROLE_TABS_SCREEN,
   STUDENT_ROUTE_DETAIL_ROUTE,
   STUDENT_ROUTE_FILTERS_ROUTE,
+  STUDENT_ROUTE_STOPS_ROUTE,
   STUDENT_ROUTES_ROUTE,
   type SessionRole,
 } from './roleTabs';
 import { STUDENT_PERMISSION_ROUTE, StudentPermissionFlow } from './StudentPermissionFlow';
 import { StudentRouteDetailRoute } from './StudentRouteDetailRoute';
 import { StudentRouteFiltersRoute } from './StudentRouteFiltersRoute';
+import { StudentRouteStopsRoute } from './StudentRouteStopsRoute';
 import { StudentRoutesRoute } from './StudentRoutesRoute';
 
 const Stack = createNativeStackNavigator();
@@ -50,6 +52,7 @@ function RoleStack() {
       {role === 'student' && <Stack.Screen name={STUDENT_ROUTES_ROUTE} component={StudentRoutesRoute} />}
       {role === 'student' && <Stack.Screen name={STUDENT_ROUTE_FILTERS_ROUTE} component={StudentRouteFiltersRoute} />}
       {role === 'student' && <Stack.Screen name={STUDENT_ROUTE_DETAIL_ROUTE} component={StudentRouteDetailRoute} />}
+      {role === 'student' && <Stack.Screen name={STUDENT_ROUTE_STOPS_ROUTE} component={StudentRouteStopsRoute} />}
       {__DEV__ && role === 'student' && (
         <Stack.Screen name={STUDENT_PERMISSION_ROUTE} component={StudentPermissionFlow} />
       )}

@@ -11,8 +11,9 @@ import {
 } from '@modules/transit';
 
 import { RoleBottomNav } from './RoleBottomNav';
-import { STUDENT_ROUTE_DETAIL_ROUTE, STUDENT_ROUTE_FILTERS_ROUTE } from './roleTabs';
+import { STUDENT_ROUTE_DETAIL_ROUTE, STUDENT_ROUTE_FILTERS_ROUTE, STUDENT_ROUTE_STOPS_ROUTE } from './roleTabs';
 import type { RouteDetailParams } from './StudentRouteDetailRoute';
+import type { RouteStopsParams } from './StudentRouteStopsRoute';
 
 /** Parámetros de StudentRoutes y StudentRouteFilters: los filtros aplicados, si hay. */
 export type RouteFiltersParams = Record<string, { filters?: RouteFilters } | undefined>;
@@ -29,6 +30,10 @@ export function StudentRoutesRoute() {
     const detailParams: RouteDetailParams = { routeId };
     navigation.navigate(STUDENT_ROUTE_DETAIL_ROUTE, detailParams);
   };
+  const openStops = (routeId: string) => {
+    const stopsParams: RouteStopsParams = { routeId };
+    navigation.navigate(STUDENT_ROUTE_STOPS_ROUTE, stopsParams);
+  };
 
   return (
     <StudentRoutesScreen
@@ -38,6 +43,7 @@ export function StudentRoutesRoute() {
       filters={filters}
       onFilterPress={() => navigation.navigate(STUDENT_ROUTE_FILTERS_ROUTE, { filters })}
       onRoutePress={openDetail}
+      onRouteStopsPress={openStops}
       bottomNav={<RoleBottomNav />}
     />
   );
