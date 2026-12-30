@@ -30,7 +30,8 @@ const STOPS = [
 ];
 // Las del Figma. OJO: allí la salida es 06:30, pero la primera parada marca 06:22. Se muestran tal cual.
 const TO_CAMPUS_DEPARTURE = '06:30';
-const FROM_CAMPUS_DEPARTURE = '17:30';
+/** También en Buses de la ruta. */
+export const FROM_CAMPUS_DEPARTURE = '17:30';
 
 /** Las paradas de ejemplo, con sus estados según la posición del bus en `trip`. */
 export function buildSampleRouteStops(trip: LiveTrip): RouteStops {
