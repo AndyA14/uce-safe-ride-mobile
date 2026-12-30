@@ -4,7 +4,8 @@ import { useNavigation, useRoute, type NavigationProp, type ParamListBase, type 
 
 import { RouteDetailScreen, SampleRouteDetailSource } from '@modules/tracking';
 
-import { STUDENT_ROUTE_STOPS_ROUTE } from './roleTabs';
+import { STUDENT_DRIVER_PROFILE_ROUTE, STUDENT_ROUTE_STOPS_ROUTE } from './roleTabs';
+import type { DriverProfileParams } from './StudentDriverProfileRoute';
 import { studentLiveTripSource } from './studentLiveTripSource';
 import type { RouteStopsParams } from './StudentRouteStopsRoute';
 
@@ -18,6 +19,10 @@ export function StudentRouteDetailRoute() {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { params } = useRoute<RouteProp<Record<string, RouteDetailParams>>>();
 
+  const openDriver = () => {
+    const driverParams: DriverProfileParams = { routeId: params.routeId };
+    navigation.navigate(STUDENT_DRIVER_PROFILE_ROUTE, driverParams);
+  };
   const openStops = () => {
     const stopsParams: RouteStopsParams = { routeId: params.routeId };
     navigation.navigate(STUDENT_ROUTE_STOPS_ROUTE, stopsParams);
@@ -28,6 +33,7 @@ export function StudentRouteDetailRoute() {
       source={routeDetailSource}
       routeId={params.routeId}
       onBack={() => navigation.goBack()}
+      onDriverPress={openDriver}
       onStopsPress={openStops}
     />
   );

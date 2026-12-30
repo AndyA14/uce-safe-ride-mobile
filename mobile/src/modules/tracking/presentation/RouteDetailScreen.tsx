@@ -29,7 +29,6 @@ import {
   getRouteFacts,
   getStopsLabel,
   NO_DETAIL_TEXTS,
-  type RouteFact,
 } from './routeDetailFormat';
 import { useRouteDetail } from './useRouteDetail';
 
@@ -37,6 +36,8 @@ export type RouteDetailScreenProps = {
   source: RouteDetailSource;
   routeId: string;
   onBack: () => void;
+  /** Abre Perfil del conductor. */
+  onDriverPress: () => void;
   /** Abre Paradas de la ruta. */
   onStopsPress: () => void;
 };
@@ -53,8 +54,10 @@ const BUS_SIZE = 56;
 const MAP_AIR = spacing.md; // 12
 const STATUS_LABEL = 'En curso';
 const PRESSED_OPACITY = 0.85;
+// La fila de datos mide 18 de alto: así se puede tocar en 34, sin llegar al título ni al recorrido.
+const FACTS_HIT_SLOP = { top: 8, bottom: 8 };
 
-export function RouteDetailScreen({ source, routeId, onBack, onStopsPress }: RouteDetailScreenProps) {
+export function RouteDetailScreen({ source, routeId, onBack, onDriverPress, onStopsPress }: RouteDetailScreenProps) {
   const { colors } = useTheme();
   const detail = useRouteDetail(source, routeId);
   const [isMenuVisible, setIsMenuVisible] = useState(false);
@@ -83,7 +86,7 @@ export function RouteDetailScreen({ source, routeId, onBack, onStopsPress }: Rou
           </View>
         }
         blocks={[
-          <Header key="header" detail={detail} />,
+          <Header key="header" detail={detail} onFactsPress={onDriverPress} />,
           <Stops key="stops" trip={detail.trip} onPress={onStopsPress} />,
         ]}
         action={
@@ -127,7 +130,7 @@ function RouteMap({ trip }: { trip: LiveTrip }) {
   );
 }
 
-function Header({ detail }: { detail: RouteDetail }) {
+function Header({ detail, onFactsPress }: { detail: RouteDetail; onFactsPress: () => void }) {
   const { colors, typography } = useTheme();
   const { route } = detail.trip;
   const facts = getRouteFacts(detail);
@@ -140,26 +143,30 @@ function Header({ detail }: { detail: RouteDetail }) {
       <Text accessibilityRole="header" style={[typography.displayLarge, { color: colors.text.primary }]}>
         {formatRouteTitle(detail)}
       </Text>
-      {/* TODO: tocar esta fila abre Perfil del conductor (USR-88, pantalla 6). */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: FACTS_GAP, rowGap: FACTS_ROW_GAP }}>
-        <Fact icon="clock" fact={facts.duration} />
-        <Fact icon="armchair" fact={facts.seats} />
-        <Fact icon="bus-front" fact={facts.bus} />
-      </View>
+      <Pressable
+        onPress={onFactsPress}
+        hitSlop={FACTS_HIT_SLOP}
+        accessibilityRole="button"
+        accessibilityLabel={[facts.duration, facts.seats, facts.bus].map((fact) => fact.accessibilityLabel).join(', ')}
+        accessibilityHint="Abre Perfil del conductor"
+        style={({ pressed }) => pressed && { opacity: PRESSED_OPACITY }}
+      >
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: FACTS_GAP, rowGap: FACTS_ROW_GAP }}>
+          <Fact icon="clock" label={facts.duration.label} />
+          <Fact icon="armchair" label={facts.seats.label} />
+          <Fact icon="bus-front" label={facts.bus.label} />
+        </View>
+      </Pressable>
     </View>
   );
 }
 
-function Fact({ icon, fact }: { icon: IconName; fact: RouteFact }) {
+function Fact({ icon, label }: { icon: IconName; label: string }) {
   const { colors, typography } = useTheme();
   return (
-    <View
-      accessible
-      accessibilityLabel={fact.accessibilityLabel}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: FACT_GAP }}
-    >
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: FACT_GAP }}>
       <Icon name={icon} size={FACT_ICON_SIZE} color={colors.text.muted} />
-      <Text style={[typography.labelMedium, { color: colors.text.muted }]}>{fact.label}</Text>
+      <Text style={[typography.labelMedium, { color: colors.text.muted }]}>{label}</Text>
     </View>
   );
 }

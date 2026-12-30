@@ -11,12 +11,14 @@ import { useSessionRole } from '../session/useSessionRole';
 import { RoleTabsNavigator } from './RoleTabsNavigator';
 import {
   ROLE_TABS_SCREEN,
+  STUDENT_DRIVER_PROFILE_ROUTE,
   STUDENT_ROUTE_DETAIL_ROUTE,
   STUDENT_ROUTE_FILTERS_ROUTE,
   STUDENT_ROUTE_STOPS_ROUTE,
   STUDENT_ROUTES_ROUTE,
   type SessionRole,
 } from './roleTabs';
+import { StudentDriverProfileRoute } from './StudentDriverProfileRoute';
 import { STUDENT_PERMISSION_ROUTE, StudentPermissionFlow } from './StudentPermissionFlow';
 import { StudentRouteDetailRoute } from './StudentRouteDetailRoute';
 import { StudentRouteFiltersRoute } from './StudentRouteFiltersRoute';
@@ -53,6 +55,9 @@ function RoleStack() {
       {role === 'student' && <Stack.Screen name={STUDENT_ROUTE_FILTERS_ROUTE} component={StudentRouteFiltersRoute} />}
       {role === 'student' && <Stack.Screen name={STUDENT_ROUTE_DETAIL_ROUTE} component={StudentRouteDetailRoute} />}
       {role === 'student' && <Stack.Screen name={STUDENT_ROUTE_STOPS_ROUTE} component={StudentRouteStopsRoute} />}
+      {role === 'student' && (
+        <Stack.Screen name={STUDENT_DRIVER_PROFILE_ROUTE} component={StudentDriverProfileRoute} />
+      )}
       {__DEV__ && role === 'student' && (
         <Stack.Screen name={STUDENT_PERMISSION_ROUTE} component={StudentPermissionFlow} />
       )}

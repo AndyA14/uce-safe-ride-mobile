@@ -1,5 +1,5 @@
 // Pantalla StudentRouteStops: conecta Paradas de la ruta del módulo tracking con su fuente de datos y la navegación.
-// Se abre desde Detalle de ruta y desde la primera tarjeta de "Para ti" (módulo transit).
+// Se abre desde Detalle de ruta, Perfil del conductor y la primera tarjeta de "Para ti" (módulo transit).
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 
 import { RouteStopsScreen, SampleRouteStopsSource } from '@modules/tracking';
