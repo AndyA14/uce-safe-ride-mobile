@@ -20,6 +20,8 @@ type BackTopBar = {
   onBackPress: () => void;
   /** Líneas que puede ocupar el título. Por defecto 1; Paradas de la ruta usa 2, como en el Figma. */
   titleLines?: 1 | 2;
+  /** Cuánto puede crecer el título con la letra grande del sistema. Por defecto, sin tope; con 2 líneas, 1,14. */
+  titleMaxFontScale?: number;
   /** Botón a la derecha del título, por ejemplo un IconButton. */
   action?: ReactNode;
 };
@@ -71,7 +73,7 @@ export function TopBar(props: TopBarProps) {
           <IconButton icon="chevron-left" variant="surface" onPress={props.onBackPress} accessibilityLabel="Volver" />
           <Text
             numberOfLines={props.titleLines ?? 1}
-            maxFontSizeMultiplier={props.titleLines === 2 ? TWO_LINES_MAX_FONT_SCALE : undefined}
+            maxFontSizeMultiplier={props.titleMaxFontScale ?? (props.titleLines === 2 ? TWO_LINES_MAX_FONT_SCALE : undefined)}
             accessibilityRole="header"
             style={[typography.titleLarge, { flex: 1, color: colors.text.primary }]}
           >
