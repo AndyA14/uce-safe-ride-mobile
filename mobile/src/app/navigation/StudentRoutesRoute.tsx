@@ -1,5 +1,6 @@
 // Pantalla StudentRoutes: conecta la pantalla de Rutas del módulo transit con sus fuentes de datos y la BottomNav.
-// Va en app/ por lo mismo que StudentMapTab. No es una pestaña: se abre encima de ellas desde el buscador del mapa.
+// Va en app/ por lo mismo que StudentMapTab. No es una pestaña: se abre encima de ellas desde el buscador del mapa
+// ("Para ti") o al aplicar filtros ("Todas activas").
 import { useNavigation, useRoute, type NavigationProp, type ParamListBase, type RouteProp } from '@react-navigation/native';
 
 import {

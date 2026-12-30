@@ -9,6 +9,7 @@ import type { RouteListSource } from '../application/RouteListSource';
 import type { RouteFilters } from '../domain/routeFilters';
 import { AllRoutesView } from './AllRoutesView';
 import { ForYouView } from './ForYouView';
+import { getInitialRoutesView, type RoutesView } from './routesView';
 import { useForYouRoutes } from './useForYouRoutes';
 import { useRouteList } from './useRouteList';
 
@@ -28,8 +29,6 @@ export type StudentRoutesScreenProps = {
   bottomNav: ReactNode;
 };
 
-type RoutesView = 'for-you' | 'all';
-
 const VIEW_OPTIONS: SegmentedControlOption<RoutesView>[] = [
   { value: 'for-you', label: 'Para ti' },
   { value: 'all', label: 'Todas activas' },
@@ -45,8 +44,7 @@ export function StudentRoutesScreen({
   onRouteStopsPress,
   bottomNav,
 }: StudentRoutesScreenProps) {
-  // Se abre en "Para ti", como en el Figma desde el buscador del mapa.
-  const [view, setView] = useState<RoutesView>('for-you');
+  const [view, setView] = useState<RoutesView>(() => getInitialRoutesView(filters));
   // Los datos y la búsqueda viven aquí para no perderse al cambiar de vista.
   const forYou = useForYouRoutes(forYouSource);
   const routeList = useRouteList(routeListSource);
