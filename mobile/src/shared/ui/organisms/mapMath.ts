@@ -13,8 +13,8 @@ const REGION_MIN_DELTA = 0.01;
 
 /** Tamaño del mapa en pantalla. */
 export type MapSize = { width: number; height: number };
-/** Parte del mapa que tapan otros elementos, arriba y abajo. */
-export type MapPadding = { top: number; bottom: number };
+/** Parte del mapa que tapan otros elementos. A los lados, por defecto 0. */
+export type MapPadding = { top: number; bottom: number; left?: number; right?: number };
 
 /**
  * Región del mapa entero en la que todas las coordenadas quedan, con aire, dentro de la parte sin tapar.
@@ -23,24 +23,26 @@ export type MapPadding = { top: number; bottom: number };
 export function getRegionForCoordinates(
   coordinates: LatLng[],
   { width, height }: MapSize,
-  padding: MapPadding = { top: 0, bottom: 0 },
+  { top, bottom, left = 0, right = 0 }: MapPadding = { top: 0, bottom: 0 },
 ): Region | undefined {
   if (coordinates.length === 0 || width <= 0 || height <= 0) return undefined;
   const latitudes = coordinates.map(({ latitude }) => latitude);
   const longitudes = coordinates.map(({ longitude }) => longitude);
   const [south, north] = [Math.min(...latitudes), Math.max(...latitudes)];
   const [west, east] = [Math.min(...longitudes), Math.max(...longitudes)];
-  const freeHeight = Math.max(height - padding.top - padding.bottom, 1);
+  const freeHeight = Math.max(height - top - bottom, 1);
+  const freeWidth = Math.max(width - left - right, 1);
   // Grados por píxel: la escala más alejada de las dos, para que quepa a lo alto y a lo ancho.
   // Se usa la misma en los dos ejes: vale cerca del ecuador, como en Quito.
   const scale = Math.max(
     Math.max((north - south) * REGION_MARGIN_FACTOR, REGION_MIN_DELTA) / freeHeight,
-    Math.max((east - west) * REGION_MARGIN_FACTOR, REGION_MIN_DELTA) / width,
+    Math.max((east - west) * REGION_MARGIN_FACTOR, REGION_MIN_DELTA) / freeWidth,
   );
   return {
     // Si abajo se tapa más que arriba, el centro del mapa baja (al sur) y las coordenadas se ven más arriba.
-    latitude: (south + north) / 2 - (scale * (padding.bottom - padding.top)) / 2,
-    longitude: (west + east) / 2,
+    latitude: (south + north) / 2 - (scale * (bottom - top)) / 2,
+    // Lo mismo a los lados: si se tapa más a la izquierda, las coordenadas se ven más a la derecha.
+    longitude: (west + east) / 2 + (scale * (right - left)) / 2,
     latitudeDelta: scale * height,
     longitudeDelta: scale * width,
   };

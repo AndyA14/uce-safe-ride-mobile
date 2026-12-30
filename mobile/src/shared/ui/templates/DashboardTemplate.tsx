@@ -8,6 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { spacing, useLayout, useTheme } from '@shared/theme';
 
 import { BLOCK_GAP, getDashboardSpacing } from './dashboardSpacing';
+import { FadingScroll } from './FadingScroll';
+import { LandscapeColumns } from './LandscapeColumns';
 import { Screen } from './Screen';
 import { getSafeTop } from './screenLayout';
 import { ScrollFade } from './ScrollFade';
@@ -24,13 +26,19 @@ export type DashboardTemplateProps = {
   mainCard: ReactNode;
   /** Bloque 5: barra inferior, fija abajo. */
   bottomNav: ReactNode;
+  /**
+   * No está en el Figma: en horizontal, `topBar` y `hero` van fijos en la columna izquierda y lo demás se desplaza en
+   * la derecha, como en ListTemplate. Ahí `topBar` va sin su margen de 24. Por defecto, el `topBar` va encima de las
+   * dos columnas y todo se desplaza junto.
+   */
+  splitLandscape?: boolean;
 };
 
 // Medidas del Figma (prototipo Estudiante/Inicio). Las que coinciden con un token lo usan.
 const CONTENT_PADDING_HORIZONTAL = spacing.xl; // 24: bloques de 342 en 390
 const CONTENT_PADDING_BOTTOM = spacing.lg; // 16: también el alto del desvanecimiento
 
-export function DashboardTemplate({ topBar, hero, notice, mainCard, bottomNav }: DashboardTemplateProps) {
+export function DashboardTemplate({ topBar, hero, notice, mainCard, bottomNav, splitLandscape = false }: DashboardTemplateProps) {
   const { colors } = useTheme();
   const { isPortrait, isLandscape } = useLayout();
   const insets = useSafeAreaInsets();
@@ -51,6 +59,26 @@ export function DashboardTemplate({ topBar, hero, notice, mainCard, bottomNav }:
 
   const handleBlockLayout = (index: number, height: number) =>
     setBlockHeights((current) => (current[index] === height ? current : { ...current, [index]: height }));
+
+  if (isLandscape && splitLandscape) {
+    return (
+      <LandscapeColumns
+        controls={
+          <>
+            {topBar}
+            {hero}
+          </>
+        }
+        content={
+          <FadingScroll gap={BLOCK_GAP}>
+            {notice}
+            {mainCard}
+          </FadingScroll>
+        }
+        bottomNav={bottomNav}
+      />
+    );
+  }
 
   return (
     <Screen

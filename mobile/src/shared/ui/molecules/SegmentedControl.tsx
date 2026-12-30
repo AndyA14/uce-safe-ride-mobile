@@ -13,6 +13,8 @@ export type SegmentedControlProps<T extends string = string> = {
   options: SegmentedControlOption<T>[];
   value: T;
   onChange: (value: T) => void;
+  /** No está en el Figma: cuánto puede crecer el texto con la letra grande del sistema. Por defecto, sin tope. */
+  maxFontSizeMultiplier?: number;
 };
 
 // Medidas del Figma. Las que coinciden con un token lo usan.
@@ -22,7 +24,12 @@ const CONTROL_GAP = spacing.xs; // 4
 const SEGMENT_RADIUS = 10; // no hay token para 10
 const PRESSED_OPACITY = 0.85;
 
-export function SegmentedControl<T extends string = string>({ options, value, onChange }: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string = string>({
+  options,
+  value,
+  onChange,
+  maxFontSizeMultiplier,
+}: SegmentedControlProps<T>) {
   const { colors, typography, radius, elevation } = useTheme();
 
   return (
@@ -59,7 +66,10 @@ export function SegmentedControl<T extends string = string>({ options, value, on
               !selected && pressed && { opacity: PRESSED_OPACITY },
             ]}
           >
-            <Text style={[typography.labelMedium, { color: selected ? colors.text.primary : colors.text.muted }]}>
+            <Text
+              maxFontSizeMultiplier={maxFontSizeMultiplier}
+              style={[typography.labelMedium, { color: selected ? colors.text.primary : colors.text.muted }]}
+            >
               {option.label}
             </Text>
           </Pressable>

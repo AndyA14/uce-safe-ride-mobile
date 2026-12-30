@@ -1,4 +1,10 @@
-import { getContentWidth, getSafeTop, getScreenInsets, hasHiddenContent } from '@shared/ui/templates/screenLayout';
+import {
+  getContentWidth,
+  getLandscapeTop,
+  getSafeTop,
+  getScreenInsets,
+  hasHiddenContent,
+} from '@shared/ui/templates/screenLayout';
 
 describe('getScreenInsets', () => {
   it('con insets menores que el mínimo usa 54 arriba y 34 abajo', () => {
@@ -69,5 +75,12 @@ describe('getContentWidth', () => {
     expect(getContentWidth(700, 'square', false)).toBe(480);
     expect(getContentWidth(1280, 'landscape', false)).toBe(480);
     expect(getContentWidth(400, 'square', false)).toBe(400);
+  });
+});
+
+describe('horizontal', () => {
+  it('empieza justo bajo la barra de estado, con 8 de mínimo', () => {
+    expect(getLandscapeTop(34)).toBe(34);
+    expect(getLandscapeTop(0)).toBe(8);
   });
 });

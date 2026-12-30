@@ -11,8 +11,14 @@ type ListItemBaseProps = {
   description?: string;
   /** Insignia a la derecha (mismas props que el átomo Badge). */
   badge?: BadgeProps;
+  /** Dónde va la insignia. Por defecto 'end', a la derecha; 'below', bajo el texto, para darle todo el ancho. */
+  badgePlacement?: 'end' | 'below';
   /** Flecha a la derecha. Por defecto false. */
   showChevron?: boolean;
+  /** Relleno arriba y abajo. Por defecto 10. */
+  paddingVertical?: number;
+  /** Relleno a los lados. Por defecto 14. */
+  paddingHorizontal?: number;
 };
 
 // Fila que se puede tocar (o fila solo informativa): sin interruptor.
@@ -41,7 +47,7 @@ type ListItemSwitchProps = ListItemBaseProps & {
 export type ListItemProps = ListItemPressableProps | ListItemSwitchProps;
 
 // Medidas del Figma. Las que coinciden con un token lo usan.
-// Alto de 66: 10 + burbuja de 44 + 10, y el borde de 1 arriba y abajo.
+// Alto de 66: 10 + burbuja de 44 + 10, y el borde de 1 arriba y abajo. En Filtrar rutas el Figma usa 14 (74 de alto).
 const ROW_PADDING_HORIZONTAL = 14;
 const ROW_PADDING_VERTICAL = 10; // no hay token para 10
 const ROW_GAP = 14;
@@ -49,6 +55,7 @@ const ROW_BORDER_WIDTH = 1;
 const ICON_BUBBLE_SIZE = 44;
 const ICON_SIZE = 22;
 const TEXT_GAP = spacing['2xs']; // 2
+const BADGE_BELOW_GAP = spacing.sm; // 8. No está en el Figma: entre el texto y la insignia de abajo.
 const CHEVRON_SIZE = 20;
 const PRESSED_OPACITY = 0.85;
 
@@ -57,9 +64,12 @@ export function ListItem({
   title,
   description,
   badge,
+  badgePlacement = 'end',
   switchValue = false,
   onSwitchChange,
   showChevron = false,
+  paddingVertical = ROW_PADDING_VERTICAL,
+  paddingHorizontal = ROW_PADDING_HORIZONTAL,
   onPress,
   accessibilityLabel,
 }: ListItemProps) {
@@ -70,8 +80,8 @@ export function ListItem({
     flexDirection: 'row',
     alignItems: 'center',
     gap: ROW_GAP,
-    paddingHorizontal: ROW_PADDING_HORIZONTAL,
-    paddingVertical: ROW_PADDING_VERTICAL,
+    paddingHorizontal,
+    paddingVertical,
     borderRadius: radius.lg,
     borderWidth: ROW_BORDER_WIDTH,
     borderColor: colors.border.divider,
@@ -96,11 +106,16 @@ export function ListItem({
       <View style={{ flex: 1, gap: TEXT_GAP }}>
         <Text style={[typography.labelLarge, { color: colors.text.primary }]}>{title}</Text>
         {description && <Text style={[typography.caption, { color: colors.text.muted }]}>{description}</Text>}
+        {badge && badgePlacement === 'below' && (
+          <View style={{ marginTop: BADGE_BELOW_GAP - TEXT_GAP }}>
+            <Badge {...badge} />
+          </View>
+        )}
       </View>
 
       {/* Decisión: en el Figma los tres elementos de la derecha aparecen a la vez, pero es un ejemplo
           con todo encendido. Aquí los tres son opcionales y solo se dibujan si se pasan. */}
-      {badge && (
+      {badge && badgePlacement === 'end' && (
         // El View evita que el alignSelf: 'flex-start' del Badge lo pegue arriba dentro de la fila.
         <View>
           <Badge {...badge} />

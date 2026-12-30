@@ -18,6 +18,11 @@ export type RouteCardCompactProps = {
   etaMinutes: number;
   /** Si es true, se muestra la estrella (en el Figma siempre aparece). */
   isFavorite?: boolean;
+  /**
+   * No está en el Figma: sin el hueco de la fila superior, para pantallas con poco alto (horizontal y 1:1).
+   * Mide 140 en lugar de 230, lo mismo que TripCard. Solo cambian el alto y las separaciones.
+   */
+  compact?: boolean;
   /** No está en el Figma: si se pasa, la tarjeta se puede tocar. */
   onPress?: () => void;
 };
@@ -25,9 +30,14 @@ export type RouteCardCompactProps = {
 // Medidas del Figma. Las que coinciden con un token lo usan.
 // Ancho fijo: es una tarjeta de carrusel.
 const CARD_WIDTH = 200;
+// Alto mínimo y no fijo: con letra grande la tarjeta crece en vez de cortar el texto.
+const CARD_MIN_HEIGHT = 230;
 const CARD_GAP = 10; // no hay token para 10
 const CARD_PADDING = spacing.lg; // 16
 const CARD_BORDER_WIDTH = 1;
+// Medidas de `compact`: con estas dos la tarjeta mide 140.
+const COMPACT_CARD_GAP = 6;
+const COMPACT_CARD_PADDING_VERTICAL = 15;
 const TOP_ROW_GAP = 6; // no hay token para 6
 const STAR_SIZE = 18;
 const PILL_GAP = 6;
@@ -39,13 +49,15 @@ const PILL_ICON_SIZE = 14;
 const PRESSED_OPACITY = 0.85;
 
 export function RouteCardCompact(props: RouteCardCompactProps) {
-  const { line, lineLabel, title, subtitle, etaMinutes, isFavorite = false, onPress } = props;
+  const { line, lineLabel, title, subtitle, etaMinutes, isFavorite = false, compact = false, onPress } = props;
   const { colors, typography, radius, elevation } = useTheme();
 
   const cardStyle: ViewStyle = {
     width: CARD_WIDTH,
-    gap: CARD_GAP,
-    padding: CARD_PADDING,
+    minHeight: compact ? undefined : CARD_MIN_HEIGHT,
+    gap: compact ? COMPACT_CARD_GAP : CARD_GAP,
+    paddingHorizontal: CARD_PADDING,
+    paddingVertical: compact ? COMPACT_CARD_PADDING_VERTICAL : CARD_PADDING,
     borderRadius: radius.xl, // 28
     borderWidth: CARD_BORDER_WIDTH,
     borderColor: colors.border.divider,
@@ -56,7 +68,8 @@ export function RouteCardCompact(props: RouteCardCompactProps) {
 
   const content = (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: TOP_ROW_GAP }}>
+      {/* Ocupa el alto libre (100 en el Figma): así la tarjeta mide lo mismo con 1 o 2 líneas de texto. */}
+      <View style={{ flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: TOP_ROW_GAP }}>
         <RouteBadge line={line} label={lineLabel} />
         {/* Espacio flexible: deja la estrella a la derecha. */}
         <View style={{ flex: 1 }} />

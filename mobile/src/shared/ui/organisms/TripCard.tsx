@@ -28,10 +28,14 @@ export type TripCardProps = {
   destinationStop: string;
   /** Minutos que faltan; se muestran en grande con "Min" debajo. */
   etaMinutes: number;
+  /** Texto bajo los minutos. Por defecto "Min"; Perfil del conductor usa "min", como en su frame del Figma. */
+  etaUnit?: string;
   /** Hora de salida, por ejemplo "07:30". */
   departureTime: string;
   seatsTaken: number;
   seatsTotal: number;
+  /** Texto de los asientos, si no es el de siempre ("18/30 asientos"). Por ejemplo "12/30 libres". */
+  seatsLabel?: string;
   busNumber: string;
   /** No está en el Figma: si se pasa, la tarjeta se puede tocar. */
   onPress?: () => void;
@@ -78,11 +82,18 @@ export function TripCard(props: TripCardProps) {
       <View style={{ width: STRIPE_WIDTH, backgroundColor: getLineStyle(props.line, colors).background }} />
 
       <View style={{ flex: 1, padding: BODY_PADDING, gap: BODY_GAP }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: TOP_ROW_GAP }}>
-          <RouteBadge line={props.line} label={props.lineLabel} />
-          <Text numberOfLines={1} style={[typography.titleMedium, { flex: 1, color: colors.text.primary }]}>
-            {props.title}
-          </Text>
+        {/* Desviación del Figma: si el nombre no cabe completo (pantallas angostas), el estado pasa a una segunda línea
+            en vez de cortar el nombre. El grupo no lleva flexShrink: si un solo hijo crece y se encoge, Yoga no lo mide
+            (le da ancho base 0) y la fila nunca se parte. maxWidth evita que un nombre muy largo se salga; ahí usa 2 líneas. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: TOP_ROW_GAP }}>
+          <View
+            style={{ flexGrow: 1, flexShrink: 0, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: TOP_ROW_GAP }}
+          >
+            <RouteBadge line={props.line} label={props.lineLabel} />
+            <Text numberOfLines={2} style={[typography.titleMedium, { flexShrink: 1, color: colors.text.primary }]}>
+              {props.title}
+            </Text>
+          </View>
           <Badge label={props.statusLabel} tone={props.statusTone} />
         </View>
 
@@ -93,7 +104,7 @@ export function TripCard(props: TripCardProps) {
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={[typography.numericStat, { color: colors.brand.primary }]}>{props.etaMinutes}</Text>
-            <Text style={[typography.overline, { color: colors.text.muted }]}>Min</Text>
+            <Text style={[typography.overline, { color: colors.text.muted }]}>{props.etaUnit ?? 'Min'}</Text>
           </View>
         </View>
 
@@ -102,7 +113,7 @@ export function TripCard(props: TripCardProps) {
           style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: FACTS_GAP, rowGap: FACTS_ROW_GAP }}
         >
           <Fact icon="clock" label={`Sale ${props.departureTime}`} />
-          <Fact icon="armchair" label={`${props.seatsTaken}/${props.seatsTotal} asientos`} />
+          <Fact icon="armchair" label={props.seatsLabel ?? `${props.seatsTaken}/${props.seatsTotal} asientos`} />
           <Fact icon="bus-front" label={`Bus ${props.busNumber}`} />
         </View>
       </View>

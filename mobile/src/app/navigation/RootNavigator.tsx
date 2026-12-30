@@ -9,8 +9,23 @@ import { useTheme } from '@shared/theme';
 
 import { useSessionRole } from '../session/useSessionRole';
 import { RoleTabsNavigator } from './RoleTabsNavigator';
-import { ROLE_TABS_SCREEN, type SessionRole } from './roleTabs';
+import {
+  ROLE_TABS_SCREEN,
+  STUDENT_DRIVER_PROFILE_ROUTE,
+  STUDENT_ROUTE_BUSES_ROUTE,
+  STUDENT_ROUTE_DETAIL_ROUTE,
+  STUDENT_ROUTE_FILTERS_ROUTE,
+  STUDENT_ROUTE_STOPS_ROUTE,
+  STUDENT_ROUTES_ROUTE,
+  type SessionRole,
+} from './roleTabs';
+import { StudentDriverProfileRoute } from './StudentDriverProfileRoute';
 import { STUDENT_PERMISSION_ROUTE, StudentPermissionFlow } from './StudentPermissionFlow';
+import { StudentRouteBusesRoute } from './StudentRouteBusesRoute';
+import { StudentRouteDetailRoute } from './StudentRouteDetailRoute';
+import { StudentRouteFiltersRoute } from './StudentRouteFiltersRoute';
+import { StudentRouteStopsRoute } from './StudentRouteStopsRoute';
+import { StudentRoutesRoute } from './StudentRoutesRoute';
 
 const Stack = createNativeStackNavigator();
 
@@ -38,6 +53,14 @@ function RoleStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen key={role} name={ROLE_TABS_SCREEN[role]} component={ROLE_TABS_COMPONENT[role]} />
+      {role === 'student' && <Stack.Screen name={STUDENT_ROUTES_ROUTE} component={StudentRoutesRoute} />}
+      {role === 'student' && <Stack.Screen name={STUDENT_ROUTE_FILTERS_ROUTE} component={StudentRouteFiltersRoute} />}
+      {role === 'student' && <Stack.Screen name={STUDENT_ROUTE_DETAIL_ROUTE} component={StudentRouteDetailRoute} />}
+      {role === 'student' && <Stack.Screen name={STUDENT_ROUTE_STOPS_ROUTE} component={StudentRouteStopsRoute} />}
+      {role === 'student' && (
+        <Stack.Screen name={STUDENT_DRIVER_PROFILE_ROUTE} component={StudentDriverProfileRoute} />
+      )}
+      {role === 'student' && <Stack.Screen name={STUDENT_ROUTE_BUSES_ROUTE} component={StudentRouteBusesRoute} />}
       {__DEV__ && role === 'student' && (
         <Stack.Screen name={STUDENT_PERMISSION_ROUTE} component={StudentPermissionFlow} />
       )}

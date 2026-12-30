@@ -1,10 +1,15 @@
 // Molécula SearchBar del Figma: barra de búsqueda con ícono, campo de texto y burbuja de filtros opcional.
-import { Pressable, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { Pressable, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 
 import { spacing, useTheme } from '@shared/theme';
 import { Icon } from '@shared/ui/atoms';
 
-export type SearchBarProps = Omit<TextInputProps, 'style'> & {
+export type SearchBarProps = Omit<TextInputProps, 'style' | 'onPress'> & {
+  /**
+   * No está en el Figma como variante: si se pasa, la barra es un botón y no se escribe en ella.
+   * Sirve para abrir otra pantalla, que es la que busca.
+   */
+  onPress?: () => void;
   /** Si se pasa, se dibuja la burbuja de filtros a la derecha. */
   onFilterPress?: () => void;
   /** Por defecto "Filtros". */
@@ -25,11 +30,16 @@ const PRESSED_OPACITY = 0.85;
 const DEFAULT_FILTER_ACCESSIBILITY_LABEL = 'Filtros';
 
 export function SearchBar({
+  onPress,
   onFilterPress,
   filterAccessibilityLabel = DEFAULT_FILTER_ACCESSIBILITY_LABEL,
   placeholder,
   accessibilityLabel,
   returnKeyType = 'search',
+  // Un buscador no cambia lo que se escribe: sin mayúscula inicial ni corrección. Se puede sobrescribir.
+  autoCapitalize = 'none',
+  autoCorrect = false,
+  spellCheck = false,
   ...inputProps
 }: SearchBarProps) {
   const { colors, typography, radius, elevation } = useTheme();
@@ -49,18 +59,42 @@ export function SearchBar({
     ...elevation.elevation2,
   };
 
+  const searchIcon = <Icon name="search" size={SEARCH_ICON_SIZE} color={colors.brand.primary} />;
+
   return (
     <View style={barStyle}>
-      <Icon name="search" size={SEARCH_ICON_SIZE} color={colors.brand.primary} />
-      <TextInput
-        {...inputProps}
-        placeholder={placeholder}
-        // Si no se pasa una etiqueta, el lector de pantalla usa el placeholder.
-        accessibilityLabel={accessibilityLabel ?? placeholder}
-        returnKeyType={returnKeyType}
-        placeholderTextColor={colors.text.muted}
-        style={[typography.bodyLarge, { flex: 1, color: colors.text.primary }]}
-      />
+      {onPress ? (
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel ?? placeholder}
+          style={({ pressed }) => [
+            { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: BAR_GAP },
+            pressed && { opacity: PRESSED_OPACITY },
+          ]}
+        >
+          {searchIcon}
+          <Text numberOfLines={1} style={[typography.bodyLarge, { flex: 1, color: colors.text.muted }]}>
+            {placeholder}
+          </Text>
+        </Pressable>
+      ) : (
+        <>
+          {searchIcon}
+          <TextInput
+            {...inputProps}
+            placeholder={placeholder}
+            // Si no se pasa una etiqueta, el lector de pantalla usa el placeholder.
+            accessibilityLabel={accessibilityLabel ?? placeholder}
+            returnKeyType={returnKeyType}
+            autoCapitalize={autoCapitalize}
+            autoCorrect={autoCorrect}
+            spellCheck={spellCheck}
+            placeholderTextColor={colors.text.muted}
+            style={[typography.bodyLarge, { flex: 1, color: colors.text.primary }]}
+          />
+        </>
+      )}
       {showFilter && (
         <Pressable
           onPress={onFilterPress}
