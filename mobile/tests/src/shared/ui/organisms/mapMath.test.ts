@@ -38,6 +38,15 @@ describe('getRegionForCoordinates', () => {
     expect(toY(A.latitude) - padding.top).toBeCloseTo(size.height - padding.bottom - toY(C.latitude));
   });
 
+  it('con la izquierda tapada, las centra en la parte libre a lo ancho', () => {
+    const left = 100;
+    const region = getRegionForCoordinates([A, B, C], size, { top: 0, bottom: 0, left })!;
+    const toX = (longitude: number) => ((longitude - region.longitude) / region.longitudeDelta + 0.5) * size.width;
+    const xs = [A, B, C].map(({ longitude }) => toX(longitude));
+    expect(Math.min(...xs)).toBeGreaterThan(left);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo((left + size.width) / 2);
+  });
+
   it('con una sola coordenada usa la vista mínima', () => {
     const region = getRegionForCoordinates([A], size);
     expect(region).toMatchObject(A);

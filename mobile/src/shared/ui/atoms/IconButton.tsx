@@ -14,6 +14,8 @@ export type IconButtonProps = {
   variant?: IconButtonVariant;
   /** Lado del botón. Por defecto 44; el Figma usa 48 en el botón del asistente de Rutas. El ícono no cambia. */
   size?: 44 | 48;
+  /** Rellena y pinta el ícono de este color, como la estrella de favorita. */
+  iconFill?: string;
   /** Obligatoria: el botón no tiene texto y el lector de pantalla necesita qué anunciar. */
   accessibilityLabel: string;
   /** No está en el Figma: se muestra con opacidad 0.5 y no responde al toque. */
@@ -48,6 +50,7 @@ export function IconButton({
   onPress,
   variant = 'surface',
   size = DEFAULT_BUTTON_SIZE,
+  iconFill,
   accessibilityLabel,
   disabled = false,
 }: IconButtonProps) {
@@ -80,7 +83,7 @@ export function IconButton({
       ]}
     >
       {/* El ícono es decorativo: la etiqueta la lleva el botón. */}
-      <Icon name={icon} size={ICON_SIZE} color={variantStyle.foreground} />
+      <Icon name={icon} size={ICON_SIZE} color={iconFill ?? variantStyle.foreground} fill={iconFill} />
     </Pressable>
   );
 }
