@@ -36,8 +36,8 @@ export type RouteDetailScreenProps = {
   source: RouteDetailSource;
   routeId: string;
   onBack: () => void;
-  /** Abre Perfil del conductor. */
-  onDriverPress: () => void;
+  /** Abre Perfil del conductor del bus en vivo. */
+  onDriverPress: (busNumber: string) => void;
   /** Abre Paradas de la ruta. */
   onStopsPress: () => void;
 };
@@ -86,7 +86,7 @@ export function RouteDetailScreen({ source, routeId, onBack, onDriverPress, onSt
           </View>
         }
         blocks={[
-          <Header key="header" detail={detail} onFactsPress={onDriverPress} />,
+          <Header key="header" detail={detail} onFactsPress={() => onDriverPress(detail.trip.busNumber)} />,
           <Stops key="stops" trip={detail.trip} onPress={onStopsPress} />,
         ]}
         action={

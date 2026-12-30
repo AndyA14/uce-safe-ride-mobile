@@ -22,6 +22,8 @@ export type RouteStopsScreenProps = {
   source: RouteStopsSource;
   routeId: string;
   onBack: () => void;
+  /** Abre Buses de la ruta. */
+  onBusesPress: () => void;
 };
 
 type Direction = 'toCampus' | 'fromCampus';
@@ -33,7 +35,7 @@ const REMINDER_PADDING_VERTICAL = 6;
 const REMINDER_PADDING_LEFT = 10;
 const REMINDER_PADDING_RIGHT = spacing.md; // 12
 
-export function RouteStopsScreen({ source, routeId, onBack }: RouteStopsScreenProps) {
+export function RouteStopsScreen({ source, routeId, onBack, onBusesPress }: RouteStopsScreenProps) {
   const { colors } = useTheme();
   const routeStops = useRouteStops(source, routeId);
   const [direction, setDirection] = useState<Direction>('toCampus');
@@ -79,6 +81,7 @@ export function RouteStopsScreen({ source, routeId, onBack }: RouteStopsScreenPr
           isLive={direction === 'toCampus'}
           badgeWidth={badgeWidth}
           onBadgeWidth={setBadgeWidth}
+          onPress={onBusesPress}
         />
       }
       selector={
@@ -107,14 +110,15 @@ type StopsMapProps = {
   isLive: boolean;
   badgeWidth: number | undefined;
   onBadgeWidth: (width: number) => void;
+  onPress: () => void;
 };
 
-function StopsMap({ trip, isLive, badgeWidth, onBadgeWidth }: StopsMapProps) {
+function StopsMap({ trip, isLive, badgeWidth, onBadgeWidth, onPress }: StopsMapProps) {
   const { path } = trip.route;
   const { bus } = trip;
   return (
-    // TODO(USR-88, pantalla 7): tocar la tarjeta abre Buses de la ruta.
-    <>
+    // El mapa no recibe toques (interactive={false}): los recibe toda la tarjeta.
+    <Pressable accessibilityRole="button" accessibilityLabel="Ver los buses de la ruta" onPress={onPress} style={{ flex: 1 }}>
       {/* El mapa espera a la medida de la insignia, para crearse ya con su encuadre final. */}
       {badgeWidth === undefined ? null : (
         <MapView
@@ -138,7 +142,7 @@ function StopsMap({ trip, isLive, badgeWidth, onBadgeWidth }: StopsMapProps) {
           <Badge tone="success" label={formatLiveBus(trip.busNumber)} />
         </View>
       ) : null}
-    </>
+    </Pressable>
   );
 }
 

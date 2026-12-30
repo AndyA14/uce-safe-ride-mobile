@@ -35,6 +35,8 @@ export const STUDENT_ROUTE_DETAIL_ROUTE = 'StudentRouteDetail';
 export const STUDENT_ROUTE_STOPS_ROUTE = 'StudentRouteStops';
 /** Pantalla del estudiante con el perfil del conductor de una ruta. No tiene BottomNav. */
 export const STUDENT_DRIVER_PROFILE_ROUTE = 'StudentDriverProfile';
+/** Pantalla del estudiante con los buses de una ruta. No tiene BottomNav. */
+export const STUDENT_ROUTE_BUSES_ROUTE = 'StudentRouteBuses';
 
 // Pantallas que no son pestañas pero muestran la BottomNav: la pestaña que marcan como activa (Figma, "Activo").
 const STACK_ROUTE_TAB: Record<string, TabNumber | undefined> = {

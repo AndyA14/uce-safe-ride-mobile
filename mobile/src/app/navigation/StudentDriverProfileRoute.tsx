@@ -1,5 +1,5 @@
 // Pantalla StudentDriverProfile: conecta Perfil del conductor del módulo tracking con su fuente de datos y la navegación.
-// Se abre desde los datos del encabezado de Detalle de ruta.
+// Se abre desde los datos del encabezado de Detalle de ruta y desde Buses de la ruta.
 import {
   StackActions,
   useNavigation,
@@ -16,7 +16,7 @@ import { studentLiveTripSource } from './studentLiveTripSource';
 import type { RouteStopsParams } from './StudentRouteStopsRoute';
 
 /** Parámetros de StudentDriverProfile. */
-export type DriverProfileParams = { routeId: string };
+export type DriverProfileParams = { routeId: string; busNumber: string };
 
 // Datos de ejemplo: aquí se cambian por la fuente real del backend. El viaje es el mismo de Inicio y Mapa.
 const driverProfileSource = new SampleDriverProfileSource(new SampleRouteDetailSource(studentLiveTripSource));
@@ -37,6 +37,7 @@ export function StudentDriverProfileRoute() {
     <DriverProfileScreen
       source={driverProfileSource}
       routeId={params.routeId}
+      busNumber={params.busNumber}
       onBack={() => navigation.goBack()}
       onStopsPress={openStops}
       onMapPress={openMap}

@@ -19,8 +19,8 @@ export function StudentRouteDetailRoute() {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { params } = useRoute<RouteProp<Record<string, RouteDetailParams>>>();
 
-  const openDriver = () => {
-    const driverParams: DriverProfileParams = { routeId: params.routeId };
+  const openDriver = (busNumber: string) => {
+    const driverParams: DriverProfileParams = { routeId: params.routeId, busNumber };
     navigation.navigate(STUDENT_DRIVER_PROFILE_ROUTE, driverParams);
   };
   const openStops = () => {
