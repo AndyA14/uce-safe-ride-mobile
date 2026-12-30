@@ -153,14 +153,15 @@ describe('getTripCardLabel', () => {
 });
 
 describe('getDriverCardLabel', () => {
-  it('lee nombre, calificación, reseñas y verificado', () => {
-    expect(getDriverCardLabel({ name: 'Carlos Patiño', rating: 4.9, reviewCount: 128, verified: true })).toBe(
-      'Carlos Patiño, calificación 4.9 de 5, 128 reseñas, conductor verificado.',
+  it('lee nombre, calificación, reseñas, verificado y cada línea del detalle', () => {
+    const detail = 'Licencia tipo D\n312 viajes';
+    expect(getDriverCardLabel({ name: 'Carlos Patiño', rating: 4.9, reviewCount: 128, verified: true, detail })).toBe(
+      'Carlos Patiño, calificación 4.9 de 5, 128 reseñas, conductor verificado. Licencia tipo D. 312 viajes.',
     );
   });
 
   it('sin calificación válida no la menciona, y usa "1 reseña"', () => {
-    expect(getDriverCardLabel({ name: 'Carlos Patiño', rating: NaN, reviewCount: 1, verified: false })).toBe(
+    expect(getDriverCardLabel({ name: 'Carlos Patiño', rating: NaN, reviewCount: 1, verified: false, detail: '' })).toBe(
       'Carlos Patiño, 1 reseña.',
     );
   });

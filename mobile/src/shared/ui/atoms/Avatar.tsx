@@ -13,6 +13,8 @@ export type AvatarProps = {
   size?: AvatarSize;
   /** Si se pasa, el lector de pantalla anuncia el avatar; si no, es decorativo. */
   accessibilityLabel?: string;
+  /** Colores del degradado, de arriba a la izquierda a abajo a la derecha. Por defecto, los de la marca. */
+  gradient?: readonly [string, string];
 };
 
 // Valores del Figma que no tienen token en el tema.
@@ -33,7 +35,7 @@ function getInitial(name: string): string {
   return first ? first.toUpperCase() : FALLBACK_LETTER;
 }
 
-export function Avatar({ name, size = 'md', accessibilityLabel }: AvatarProps) {
+export function Avatar({ name, size = 'md', accessibilityLabel, gradient }: AvatarProps) {
   const { colors, typography, radius, elevation } = useTheme();
 
   // Medidas de cada tamaño.
@@ -63,7 +65,7 @@ export function Avatar({ name, size = 'md', accessibilityLabel }: AvatarProps) {
 
   return (
     <LinearGradient
-      colors={[colors.brand.mid, colors.brand.primary]}
+      colors={gradient ?? [colors.brand.mid, colors.brand.primary]}
       start={GRADIENT_START}
       end={GRADIENT_END}
       style={containerStyle}

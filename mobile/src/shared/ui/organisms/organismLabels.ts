@@ -56,7 +56,13 @@ export function getTripCardLabel(p: {
   );
 }
 
-export function getDriverCardLabel(p: { name: string; rating: number; reviewCount: number; verified: boolean }): string {
+export function getDriverCardLabel(p: {
+  name: string;
+  rating: number;
+  reviewCount: number;
+  verified: boolean;
+  detail: string;
+}): string {
   return sentences(
     join(
       [
@@ -67,6 +73,7 @@ export function getDriverCardLabel(p: { name: string; rating: number; reviewCoun
       ],
       ', ',
     ),
+    ...p.detail.split('\n'),
   );
 }
 

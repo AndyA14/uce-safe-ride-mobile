@@ -15,16 +15,25 @@ export type DriverCardProps = {
   /** De 0 a 5, por ejemplo 4.9. Si no es un número finito, no se muestra y no se rellena ninguna estrella. */
   rating: number;
   reviewCount: number;
-  /** Texto pequeño de abajo, por ejemplo "Licencia tipo D · 6 años en la UCE". */
+  /** Texto pequeño de abajo, por ejemplo "Licencia tipo D · 6 años en la UCE". Puede tener varias líneas ("\n"). */
   detail: string;
   /** Si es true, se muestra la etiqueta "Conductor verificado". */
   verified?: boolean;
+  /** De 1 (espacios del Figma, por defecto) a 0 (los mínimos), para pantallas bajas. Los textos y la foto no cambian. */
+  density?: number;
 };
 
 // Medidas del Figma. Las que coinciden con un token lo usan.
 const CARD_GAP = 10; // no hay token para 10
 const CARD_PADDING_TOP = spacing.xl; // 24
 const CARD_PADDING_SIDES = 20; // no hay token para 20 (también abajo)
+// Mínimos propios, con density = 0.
+const CARD_GAP_MIN = 6;
+const CARD_PADDING_TOP_MIN = spacing.lg; // 16
+const CARD_PADDING_BOTTOM_MIN = 14;
+/** Cuánto baja la tarjeta entre density 1 y 0: sus dos rellenos y las 4 separaciones entre sus 5 partes. */
+export const DRIVER_CARD_SAVINGS =
+  CARD_PADDING_TOP - CARD_PADDING_TOP_MIN + CARD_PADDING_SIDES - CARD_PADDING_BOTTOM_MIN + 4 * (CARD_GAP - CARD_GAP_MIN);
 // Degradado del Figma: paradas en 0 %, 60 % y 100 %; start y end equivalen a su ángulo.
 const GRADIENT_LOCATIONS = [0, 0.6, 1] as const;
 const GRADIENT_START = { x: 0.08, y: -0.06 };
@@ -48,8 +57,10 @@ const STAR_SIZE = 16;
 const DETAIL_OPACITY = 0.8;
 
 export function DriverCard(props: DriverCardProps) {
-  const { name, rating, reviewCount, detail, verified = false } = props;
+  const { name, rating, reviewCount, detail, verified = false, density = 1 } = props;
   const { colors, typography, radius, elevation } = useTheme();
+  const { start, middle, end, glow } = colors.driverCard;
+  const mix = (min: number, figma: number) => min + (figma - min) * density;
   const filledStars = getFilledStarCount(rating);
 
   // Dos capas: la exterior lleva sombra y radio, sin recortar (el recorte podría cortar la sombra);
@@ -64,10 +75,10 @@ export function DriverCard(props: DriverCardProps) {
 
   const contentStyle: ViewStyle = {
     alignItems: 'center',
-    gap: CARD_GAP,
-    paddingTop: CARD_PADDING_TOP,
+    gap: mix(CARD_GAP_MIN, CARD_GAP),
+    paddingTop: mix(CARD_PADDING_TOP_MIN, CARD_PADDING_TOP),
     paddingHorizontal: CARD_PADDING_SIDES,
-    paddingBottom: CARD_PADDING_SIDES,
+    paddingBottom: mix(CARD_PADDING_BOTTOM_MIN, CARD_PADDING_SIDES),
     borderRadius: radius['2xl'], // 40
     overflow: 'hidden',
   };
@@ -77,10 +88,10 @@ export function DriverCard(props: DriverCardProps) {
       style={cardStyle}
       accessible
       // Frase que lee el lector de pantalla en lugar de cada texto suelto.
-      accessibilityLabel={getDriverCardLabel({ name, rating, reviewCount, verified })}
+      accessibilityLabel={getDriverCardLabel({ name, rating, reviewCount, verified, detail })}
     >
       <LinearGradient
-        colors={[colors.brand.deep, colors.brand.primary, colors.brand.mid]}
+        colors={[start, middle, end]}
         locations={GRADIENT_LOCATIONS}
         start={GRADIENT_START}
         end={GRADIENT_END}
@@ -96,9 +107,9 @@ export function DriverCard(props: DriverCardProps) {
         >
           <Defs>
             <RadialGradient id="driverCardGlow" cx="50%" cy="50%" r="50%">
-              <Stop offset={0} stopColor={colors.bg.onBrand1} stopOpacity={1} />
-              <Stop offset={GLOW_SOLID_UNTIL} stopColor={colors.bg.onBrand1} stopOpacity={1} />
-              <Stop offset={1} stopColor={colors.bg.onBrand1} stopOpacity={0} />
+              <Stop offset={0} stopColor={glow} stopOpacity={1} />
+              <Stop offset={GLOW_SOLID_UNTIL} stopColor={glow} stopOpacity={1} />
+              <Stop offset={1} stopColor={glow} stopOpacity={0} />
             </RadialGradient>
           </Defs>
           <Circle cx={GLOW_SIZE / 2} cy={GLOW_SIZE / 2} r={GLOW_SIZE / 2} fill="url(#driverCardGlow)" />
@@ -112,12 +123,13 @@ export function DriverCard(props: DriverCardProps) {
             borderRadius: PHOTO_RADIUS,
             borderWidth: PHOTO_BORDER_WIDTH,
             borderColor: colors.status.warning,
-            backgroundColor: colors.bg.onBrand1,
+            backgroundColor: glow,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Avatar name={name} size="lg" />
+          {/* Los mismos azules de la tarjeta: en oscuro, el degradado de la marca pasa por amarillo. */}
+          <Avatar name={name} size="lg" gradient={[end, middle]} />
         </View>
 
         {/* View propio: Badge no tiene este tono (fondo verde lleno). */}

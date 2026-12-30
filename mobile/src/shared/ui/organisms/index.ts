@@ -5,7 +5,7 @@ export { BottomNav } from './BottomNav';
 export type { BottomNavProps } from './BottomNav';
 export { TripCard } from './TripCard';
 export type { TripCardProps } from './TripCard';
-export { DriverCard } from './DriverCard';
+export { DRIVER_CARD_SAVINGS, DriverCard } from './DriverCard';
 export type { DriverCardProps } from './DriverCard';
 export { ScreenState } from './ScreenState';
 export type { ScreenStateProps } from './ScreenState';

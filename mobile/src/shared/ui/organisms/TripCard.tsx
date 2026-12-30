@@ -28,6 +28,8 @@ export type TripCardProps = {
   destinationStop: string;
   /** Minutos que faltan; se muestran en grande con "Min" debajo. */
   etaMinutes: number;
+  /** Texto bajo los minutos. Por defecto "Min"; Perfil del conductor usa "min", como en su frame del Figma. */
+  etaUnit?: string;
   /** Hora de salida, por ejemplo "07:30". */
   departureTime: string;
   seatsTaken: number;
@@ -102,7 +104,7 @@ export function TripCard(props: TripCardProps) {
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={[typography.numericStat, { color: colors.brand.primary }]}>{props.etaMinutes}</Text>
-            <Text style={[typography.overline, { color: colors.text.muted }]}>Min</Text>
+            <Text style={[typography.overline, { color: colors.text.muted }]}>{props.etaUnit ?? 'Min'}</Text>
           </View>
         </View>
 
