@@ -1,0 +1,19 @@
+// Detalle de una ruta: su viaje en vivo y los datos del encabezado.
+// En el backend sale de varios sitios; lo que falta está anotado en SampleRouteDetailSource.
+import type { LiveTrip } from './liveTrip';
+
+export type RouteDetail = {
+  routeId: string;
+  /** Por ejemplo "Ruta Norte". */
+  routeName: string;
+  trip: LiveTrip;
+  /** Lo que dura el viaje completo. */
+  durationMinutes: number;
+  /** Hora local de salida, "06:30". */
+  departureTime: string;
+  seatsTaken: number;
+  seatsTotal: number;
+  busPlate: string;
+  /** Número del asiento que se ofrece reservar. */
+  seatToReserve: number;
+};
