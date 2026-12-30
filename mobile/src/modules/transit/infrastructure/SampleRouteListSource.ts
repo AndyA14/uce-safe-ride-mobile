@@ -7,6 +7,9 @@
 // - La foto de la ruta.
 // - El número del bus ("12"): TripOut trae vehicle_id, y VehicleOut solo la placa.
 // - El estado "A tiempo": bus_status dice, por ejemplo, ON_ROUTE o FULL, no si va puntual.
+// - Si el bus es accesible: VehicleOut no lo dice. Aquí es INVENTADO.
+// - Qué facultades quedan cerca de una parada. Aquí es INVENTADO.
+// - El sentido: solo se deduce de origen y destino.
 // Los minutos sí existen, pero por viaje y hacia una parada: GET /tracking/trips/{id}/eta.
 import type { RouteListSource } from '../application/RouteListSource';
 import type { RouteSummary } from '../domain/routeSummary';
@@ -25,6 +28,9 @@ export const SAMPLE_ROUTES: RouteSummary[] = [
     seatsTaken: 18,
     seatsTotal: 30,
     busNumber: '12',
+    direction: 'to-campus',
+    isAccessible: true,
+    faculties: ['Facultad de Ingeniería'],
   },
   {
     id: 'sample-ruta-sur',
@@ -39,6 +45,9 @@ export const SAMPLE_ROUTES: RouteSummary[] = [
     seatsTaken: 7,
     seatsTotal: 30,
     busNumber: '7',
+    direction: 'to-campus',
+    isAccessible: true,
+    faculties: ['Facultad de Ingeniería'],
   },
 ];
 

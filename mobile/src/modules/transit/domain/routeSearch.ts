@@ -4,7 +4,7 @@ import type { RouteSummary } from './routeSummary';
 type SearchableRoute = Pick<RouteSummary, 'name' | 'lineCode' | 'origin' | 'destination'>;
 
 /** Sin acentos ni mayúsculas. */
-function normalize(text: string): string {
+export function normalizeText(text: string): string {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
@@ -13,10 +13,10 @@ function normalize(text: string): string {
  * de origen y destino. Va por palabras para que "uce ciudadela" encuentre "UCE · Ciudadela".
  */
 export function filterRoutes<T extends SearchableRoute>(routes: T[], query: string): T[] {
-  const words = normalize(query).split(/\s+/).filter(Boolean);
+  const words = normalizeText(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return routes;
   return routes.filter((route) => {
-    const fields = [route.name, route.lineCode, route.origin, route.destination].map(normalize);
+    const fields = [route.name, route.lineCode, route.origin, route.destination].map(normalizeText);
     return words.every((word) => fields.some((field) => field.includes(word)));
   });
 }

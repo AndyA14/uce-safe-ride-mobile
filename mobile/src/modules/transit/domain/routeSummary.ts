@@ -7,6 +7,9 @@ export type RouteLine = 'N' | 'S' | 'V' | 'C';
 /** Estado del viaje. El Figma de esta pantalla solo muestra "A tiempo". */
 export type RouteStatus = 'on-time';
 
+/** Ida: hacia la UCE. Vuelta: desde la UCE. */
+export type RouteDirection = 'to-campus' | 'from-campus';
+
 export type RouteSummary = {
   id: string;
   line: RouteLine;
@@ -22,4 +25,10 @@ export type RouteSummary = {
   seatsTaken: number;
   seatsTotal: number;
   busNumber: string;
+  // Solo para filtrar; la tarjeta no los muestra.
+  direction: RouteDirection;
+  /** El bus tiene rampa y asientos preferentes. */
+  isAccessible: boolean;
+  /** Facultades a las que sirve su parada en la UCE. */
+  faculties: string[];
 };

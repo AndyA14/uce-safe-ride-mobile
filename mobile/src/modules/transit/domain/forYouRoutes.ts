@@ -17,8 +17,14 @@ export type RouteUsageSummary = {
   nextBusMinutes: number;
 };
 
-/** Como RouteSummary, pero con el motivo en lugar del estado y con los asientos libres en lugar de los ocupados. */
-export type RouteRecommendation = Omit<RouteSummary, 'status' | 'seatsTaken'> & {
+/**
+ * Como RouteSummary, pero con el motivo en lugar del estado, con los asientos libres en lugar de los ocupados y sin lo
+ * que solo sirve para filtrar.
+ */
+export type RouteRecommendation = Omit<
+  RouteSummary,
+  'status' | 'seatsTaken' | 'direction' | 'isAccessible' | 'faculties'
+> & {
   /** Por qué se recomienda. Va en la insignia, así que debe ser corto: "8 Min menos". */
   reasonText: string;
   seatsFree: number;
