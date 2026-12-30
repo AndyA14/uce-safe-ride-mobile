@@ -13,6 +13,8 @@ export { HeroDetailTemplate } from './HeroDetailTemplate';
 export type { HeroDetailTemplateProps } from './HeroDetailTemplate';
 export { MapListTemplate } from './MapListTemplate';
 export type { MapListTemplateProps } from './MapListTemplate';
+export { ProfileTemplate } from './ProfileTemplate';
+export type { ProfileTemplateProps } from './ProfileTemplate';
 export { MessageTemplate } from './MessageTemplate';
 export type { MessageTemplateProps } from './MessageTemplate';
 export { FormTemplate } from './FormTemplate';
