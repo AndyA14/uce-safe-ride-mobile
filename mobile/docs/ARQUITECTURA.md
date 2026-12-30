@@ -21,7 +21,8 @@ src/
 │   │   ├── StudentRoutesRoute.tsx  # Rutas del estudiante (no es pestaña): conecta transit
 │   │   ├── StudentRouteFiltersRoute.tsx # Filtrar rutas (no es pestaña): conecta transit
 │   │   ├── StudentRouteDetailRoute.tsx # Detalle de ruta (no es pestaña): conecta tracking
-│   │   ├── studentLiveTripSource.ts # Viaje en vivo compartido entre Inicio, Mapa y Detalle de ruta
+│   │   ├── StudentRouteStopsRoute.tsx # Paradas de la ruta (no es pestaña): conecta tracking
+│   │   ├── studentLiveTripSource.ts # Viaje en vivo compartido entre Inicio, Mapa, Detalle y Paradas de la ruta
 │   │   ├── TemporaryTabScreen.tsx  # TEMPORAL: pantalla de prueba de las demás pestañas
 │   │   └── TemporaryMapModal.tsx   # TEMPORAL: mapa de prueba, se abre desde TemporaryTabScreen
 │   └── session/
@@ -120,6 +121,7 @@ src/
             ├── ListTemplate.tsx         # Lista con filtros
             ├── DetailTemplate.tsx       # Detalle / formulario
             ├── HeroDetailTemplate.tsx   # Detalle con un hero elástico arriba
+            ├── MapListTemplate.tsx      # Mapa en tarjeta con una lista que cabe sin scroll
             ├── MessageTemplate.tsx      # Solo un aviso (vacío o error) bajo el TopBar
             ├── FormTemplate.tsx         # Formulario que se compacta para caber sin scroll
             ├── RechargeTemplate.tsx     # Recarga y saldo
@@ -135,6 +137,7 @@ src/
             ├── screenLayout.ts          # Área segura, ancho del contenido y si algo no cabe
             ├── dashboardSpacing.ts      # Separación entre bloques de DashboardTemplate
             ├── heroDetailLayout.ts      # Alto del hero de HeroDetailTemplate
+            ├── mapListLayout.ts         # Mapa, filas y separaciones de MapListTemplate
             ├── formSpacing.ts           # Cuánto se compacta FormTemplate y a dónde desplazar con el teclado
             ├── bottomSheetMath.ts       # Alturas y arrastre del panel
             ├── mapPanelLayout.ts        # Modo y ancho del panel según la forma
@@ -228,7 +231,7 @@ import { Button, Icon } from '@shared/ui/atoms';
 | `ListItem` | Tocable, informativa o con interruptor | `icon`, `title`, `description`, `badge`, `showChevron`, `onPress`, `accessibilityLabel`, `switchValue`, `onSwitchChange` |
 | `StatTile` | Tonos `info`, `success`, `warning`, `danger` | `tone`, `icon`, `value`, `label` |
 | `AlertCard` | Tonos `warning`, `success`, `danger`, `info` | `tone`, `title`, `description`, `icon` (`triangle-alert` por defecto) |
-| `StopTimelineItem` | Estados `done`, `current`, `next`, `last` | `state`, `name`, `detail`, `time` |
+| `StopTimelineItem` | Estados `done`, `current`, `next`, `last` | `state`, `name`, `detail`, `time`, `minHeight`, `action` |
 | `SegmentedControl` | 2 o más opciones | `options`, `value`, `onChange` |
 | `SlideToConfirm` | Acciones `start` y `end` | `action`, `onConfirm`, `disabled` |
 | `PaymentOption` | Sin seleccionar y seleccionada | `title`, `description`, `icon`, `selected`, `onPress` |
@@ -247,7 +250,7 @@ import { InputField, ListItem } from '@shared/ui/molecules';
 - `StatTile`: el ícono tiene un solo color por tono. En el Figma algunos trazos salen en `text.primary`.
 - `StatTile`: la etiqueta lleva un ajuste para que Android no recorte las letras con trazo hacia abajo.
 - `AlertCard`: el tono `danger` se expone como alerta accesible.
-- `StopTimelineItem`: el alto mínimo es 64 (en el Figma es fijo). El estado `last` no dibuja la línea.
+- `StopTimelineItem`: el alto mínimo es 64 (en el Figma es fijo). El estado `last` no dibuja la línea. `minHeight` (opcional, USR-88) cambia ese mínimo y `action` pone un botón pequeño bajo la hora; los usa Paradas de la ruta.
 - `SlideToConfirm`: el arrastre usa `PanResponder` y `Animated`, sin librerías, y confirma al pasar el umbral `CONFIRM_THRESHOLD`. La sombra es la del Figma. Incluye la acción de accesibilidad `activate`.
 - `SlideToConfirm`: `disabled` no está en el Figma. Solo baja la opacidad y bloquea el gesto, para bloquear mientras se envía la petición.
 - `PaymentOption`: el padding se ajusta según el grosor del borde, para que el contenido no se mueva al seleccionar.
@@ -313,6 +316,7 @@ Sus pruebas están en `tests/src/shared/ui/organisms/`, con la misma estructura 
 - `PlacesCarousel` muestra un recuadro neutro (`bg.surfaceAlt` con el ícono `map-pin`) si la parada no trae `image`.
 - Los componentes de mapa se hicieron en USR-88 (ver [Mapas](#mapas)). Quedan pendientes de acordar con el equipo las librerías de QR y gráficas. Las gráficas de hoy son propias: `SensorTile` usa `react-native-svg` y `ChartCard` dibuja las barras con vistas.
 
+- `TopBar` (`back`) acepta `action`, un botón a la derecha, y `titleLines` para un título de 2 líneas (opcionales, USR-88). `IconButton` acepta `iconFill` para un ícono relleno, como la estrella de favorita.
 - `TripCard` acepta `seatsLabel` (opcional, USR-88) para cambiar el texto de los asientos, por ejemplo «12/30 libres».
 
 **Accesibilidad.** Cada organismo se anuncia como un solo elemento, con una frase armada en `organismLabels.ts`; las partes vacías se saltan. Por ejemplo:
@@ -352,7 +356,7 @@ Una plantilla es un componente de `shared/ui/templates/` que recibe los bloques 
 
 **`Screen`** es la base de casi todas las plantillas:
 - Pinta el fondo `bg.app` en toda la ventana, también fuera del ancho máximo.
-- Respeta el área segura: arriba `max(inset, 54)` y abajo `max(inset, 34)`. Con `topPadding` (opcional) la plantilla pone otro margen superior; hoy lo usan `DashboardTemplate` en vertical, `ListTemplate` en vertical y horizontal, `DashboardTemplate` en horizontal con `splitLandscape`, `FormTemplate` y `MessageTemplate` en horizontal.
+- Respeta el área segura: arriba `max(inset, 54)` y abajo `max(inset, 34)`. Con `topPadding` (opcional) la plantilla pone otro margen superior; hoy lo usan `DashboardTemplate` en vertical, `ListTemplate` en vertical y horizontal, `DashboardTemplate` en horizontal con `splitLandscape`, `FormTemplate`, `MapListTemplate` y `MessageTemplate` en horizontal. `bottomPadding` (opcional) hace lo mismo abajo; lo usa `MapListTemplate`.
 - En vertical el contenido ocupa todo el ancho. En 1:1 y 16:9 se centra con un ancho máximo de 480. Con `fullWidth` usa todo el ancho en cualquier forma; lo usan las plantillas de dos columnas.
 - No aplica margen lateral: el `TopBar` ya trae 24 y cada plantilla pone el 24 a sus bloques.
 - No desplaza: cada plantilla decide dónde va el scroll.
@@ -363,7 +367,8 @@ Una plantilla es un componente de `shared/ui/templates/` que recibe los bloques 
 | Lista con filtros | `ListTemplate` | `header`, `search`, `filters` (opcional), `list`, `bottomNav` | Título, buscador y filtros fijos arriba (en vertical, desde el área segura real + 8); la lista (`FadingList`) llega hasta la `bottomNav`, fija abajo, y solo se desplaza si no cabe. | `fullWidth`. Dos columnas: título, buscador y filtros con scroll a la izquierda, lista a la derecha. `bottomNav` como en Dashboard. | Rutas, horarios de conductores, mis viajes, usuarios, alertas, reportes de pasajeros, bitácora. |
 | Detalle / formulario | `DetailTemplate` | `topBar`, `summary` (opcional), `content`, `action` | Una columna: `topBar`, zona central con scroll (resumen y contenido) y `action` fija abajo. | Igual que en vertical; el tope de 480 lo da `Screen`. | Login, registro, detalle de ruta, incidencia, reportar pasajero, cuenta suspendida, usuario. |
 | Detalle con hero | `HeroDetailTemplate` (USR-88) | `hero`, `controls`, `blocks`, `action` | No usa `Screen`: el `hero` llega hasta el borde superior, con los `controls` encima a la misma altura que en `MapPanelTemplate`; debajo, los bloques y la `action` fija. El `hero` cede alto para que lo demás se vea completo. En 1:1 el `hero` ocupa todo el ancho y lo demás no pasa de 480. | `hero` a la izquierda, a todo el alto; a la derecha, una columna de 393 (sin pasar de la mitad) con los bloques desplazables y la `action` fija. | Detalle de ruta. |
-| Solo un aviso | `MessageTemplate` (USR-88) | `topBar`, `message` | `topBar` fijo y el aviso debajo, colocado como en `DetailTemplate`. Si no cabe, se desplaza con el desvanecido. | Igual, con el tope de 480 de `Screen`; empieza justo bajo la barra de estado. | Detalle de ruta sin datos. |
+| Mapa con lista | `MapListTemplate` (USR-88) | `topBar`, `map`, `selector`, `renderList`, `rowCount` | Una columna: `topBar`, el mapa en una tarjeta, el selector y la lista. Si falta alto ceden las separaciones, el mapa y las filas; si ni así cabe, se desplaza solo la lista. En 1:1, igual, con el tope de 480 de `Screen`. | `fullWidth`. Tarjeta del mapa a la izquierda; a la derecha, una columna de 345 con `topBar` y selector fijos y la lista desplazable. | Paradas de la ruta. |
+| Solo un aviso | `MessageTemplate` (USR-88) | `topBar`, `message` | `topBar` fijo y el aviso debajo, colocado como en `DetailTemplate`. Si no cabe, se desplaza con el desvanecido. | Igual, con el tope de 480 de `Screen`; empieza justo bajo la barra de estado. | Detalle y Paradas de una ruta sin datos. |
 | Formulario que cabe sin scroll | `FormTemplate` (USR-88) | `topBar`, `renderBlocks`, `blockSavings`, `action` | Una columna: `topBar` (desde el área segura real + 8), bloques y `action` fija abajo. Los espacios se compactan si falta alto; el centro solo se desplaza si ni así cabe. | Igual, con el tope de 480 de `Screen`, pero el `topBar` se desplaza con el contenido. | Filtrar rutas. |
 | Recarga y saldo | `RechargeTemplate` | `topBar`, `balance`, `content`, `notice` (opcional), `action` (opcional) | Una columna: `topBar` con margen de 24, zona central con scroll (saldo, contenido y aviso) y `action` fija abajo si llega. | Igual que en vertical; el tope de 480 lo da `Screen`. | Mi saldo, recargar saldo, reservar con saldo, recarga en efectivo, ingresos del conductor. |
 | Chat del asistente | `ChatTemplate` | `topBar`, `context` (opcional), `conversation`, `quickReplies` (opcional), `input` | Una columna: `topBar`, contexto, conversación (ocupa el resto), respuestas rápidas e `input` fijo abajo. | `fullWidth`. Dos columnas: `topBar`, contexto y respuestas rápidas con scroll a la izquierda; conversación e `input` a la derecha. | Asistente de rutas, ayuda y soporte. |
@@ -421,6 +426,23 @@ Cuentas de Detalle de ruta: encabezado 92, 5 paradas de 64 (320) y botón 56 sum
 | 393 × 852, 3 botones | 34 y 48 | 299 | 12 |
 | 600 × 600 | 34 y 48 | 180 | 12 (se desplaza) |
 
+#### `MapListTemplate` en detalle
+
+`getMapListLayout` recibe el alto de la pantalla sin las áreas seguras. Si alcanza, usa las medidas del Figma. Si no, ceden en este orden: separaciones (de 14 a 10), mapa (de 150 a 110) y filas (de 64 a 54). La última fila solo cuenta su texto (20), porque no tiene línea debajo. La lista deja 12 de aire sobre el área segura.
+
+Cuentas de Paradas de la ruta, con 8 paradas. Con las medidas del Figma hacen falta 784 (772 y los 12 de aire); con los mínimos, 662. Se resta 1 por el redondeo a píxeles.
+
+| Pantalla | Áreas seguras (arriba y abajo) | Alto disponible | Separaciones | Mapa | Filas |
+|---|---|---|---|---|---|
+| 393 × 852, márgenes del Figma | 54 y 24 (con el aire) | 786 | 14 | 150 | 64 |
+| 393 × 852, gestos | 24 y 24 | 796 | 14 | 150 | 64 |
+| 393 × 852, 3 botones | 34 y 48 | 762 | 10 | 139 | 64 |
+| 393 × 852, iPhone | 59 y 34 | 751 | 10 | 128 | 64 |
+| 360 × 800, 3 botones | 34 y 48 | 710 | 10 | 110 | 60,7 |
+| 600 × 600 | 34 y 48 | 510 | 10 | 110 | 54 (se desplaza) |
+
+En horizontal las filas miden 64 y la lista se desplaza: en 802 × 360, con 34 de barra de estado, le quedan 194 de alto.
+
 #### Panel inferior (`BottomSheet`)
 
 Es propio, hecho con `PanResponder` y `Animated`, sin dependencias nuevas.
@@ -454,11 +476,12 @@ Es propio, hecho con `PanResponder` y `Animated`, sin dependencias nuevas.
 | `screenLayout.ts` | Área segura y ancho del contenido de `Screen`, margen superior de Dashboard (`getSafeTop`) y si el contenido no cabe (`hasHiddenContent`). |
 | `dashboardSpacing.ts` | Separación entre los bloques de `DashboardTemplate` y si hay que desplazar. |
 | `heroDetailLayout.ts` | Alto del hero y separaciones de `HeroDetailTemplate`, y ancho de su columna en horizontal. |
+| `mapListLayout.ts` | Separaciones, alto del mapa y alto de las filas de `MapListTemplate`. |
 | `formSpacing.ts` | Espacios y densidad de `FormTemplate`, alto sin contar el teclado y a dónde desplazar para ver un campo. |
 | `bottomSheetMath.ts` | Alturas del panel, a cuál ir al soltar y límites del arrastre. |
 | `mapPanelLayout.ts` | Modo, alturas y ancho del panel según la forma de la pantalla, y cuánto mapa queda tapado. |
 
-Los seis archivos `.ts` son lógica pura, sin imports de `react-native` ni de `@shared/theme`, y sus pruebas están en `tests/src/shared/ui/templates/`.
+Los siete archivos `.ts` son lógica pura, sin imports de `react-native` ni de `@shared/theme`, y sus pruebas están en `tests/src/shared/ui/templates/`.
 
 **Medidas del prototipo aprobado:**
 - Margen lateral de 24.
@@ -519,6 +542,7 @@ Cada una está comentada en su archivo con "No está en el Figma":
 ```
 
 - `MapView` llena su contenedor. Con `interactive={false}` no se mueve y los toques pasan a lo que haya detrás.
+- `viewPadding` es lo que tapan otros elementos: `top` y `bottom`, y `left` y `right` si hace falta.
 - `route` separa el tramo recorrido (gris) del pendiente (color de la ruta), con un borde blanco.
 - `riskZones` dibuja un círculo por zona, con el color de su nivel: `RISK_COLORS`, con relleno al 24 % y borde al 70 %.
 - `MapPoint` es la base interna de los tres marcadores: centra el dibujo en la coordenada y evita que Android lo redibuje sin necesidad.
@@ -564,7 +588,7 @@ Cada una está comentada en su archivo.
 - **Márgenes.** Los de `DashboardTemplate`: el título empieza en el área segura real + 8 y, si falta alto, las separaciones se compactan.
 - **Códigos de ruta.** El Figma pone «N1» en las tres rutas, por error de copia. Aquí son N1, S1 y V1; V1 es inventado.
 - **Vacío, carga y error.** El Figma no los define. Una sección sin datos no se muestra; si faltan las dos, el aviso lleva a «Todas activas».
-- **Pendiente.** La primera tarjeta (Ruta Norte) abrirá Paradas de la ruta, que aún no existe. El botón del asistente no tiene acción.
+- **Toques.** La primera tarjeta (Ruta Norte) abre Paradas de la ruta y las demás, Detalle de ruta, como en el Figma. El botón del asistente no tiene acción.
 
 **Filtrar rutas:**
 - **Cantidad.** Con los valores iniciales del Figma coincide 1 ruta y no 2: el origen es Carcelén y Ruta Sur sale de Quitumbe. El botón muestra la cantidad real.
@@ -581,9 +605,20 @@ Cada una está comentada en su archivo.
 - **Alto.** El mapa cede alto (`HeroDetailTemplate`): 247 en 360 × 800. Los botones van a 59 del borde, como en Mapa en vivo, y no a 54.
 - **Título.** La flecha «→» no existe en Atkinson Hyperlegible Next: la dibuja la fuente del sistema.
 - **Rutas sin detalle.** El Figma solo define el de Ruta Norte. Ruta Sur y Ruta Valles abren la pantalla con el aviso «Detalle no disponible», con textos propios, para no mostrar el bus de otra ruta. Si el aviso no cabe (horizontal), se desplaza y el botón de volver queda fijo (`MessageTemplate`).
-- **Menú.** Sus cuatro acciones solo lo cierran, porque todavía no existen. La tarjeta usa los datos de este viaje, no los del Figma (28/40 asientos).
+- **Menú.** «Ver paradas de la ruta» abre esa pantalla. Las otras tres acciones solo lo cierran, porque todavía no existen. La tarjeta usa los datos de este viaje, no los del Figma (28/40 asientos).
 - **Horizontal y 1:1.** El Figma no los define: ver `HeroDetailTemplate`.
-- **Pendiente.** Los datos del encabezado (Perfil del conductor), el recorrido (Paradas de la ruta) y el botón de reservar (Reservar con saldo) no tienen acción.
+- **Pendiente.** Los datos del encabezado (Perfil del conductor) y el botón de reservar (Reservar con saldo) no tienen acción. El recorrido abre Paradas de la ruta.
+
+**Paradas de la ruta:**
+- **Título.** El Figma dice «12 paradas», pero su lista tiene 8: se cuentan las que hay. Ocupa 2 líneas si no cabe en una, como en el Figma.
+- **Desde la UCE.** El Figma solo dibuja «Hacia la UCE». «Desde» usa las mismas paradas al revés, con horas de ejemplo calculadas desde las 17:30 con los intervalos de la mañana, hasta que el backend entregue horarios por sentido. No hay bus en curso: no se ven el bus, su insignia ni el tramo recorrido, y ninguna parada lleva detalle.
+- **Hora de salida.** El Figma pone salida 06:30 y primera parada 06:22. Se muestran tal cual.
+- **Alto.** Las separaciones, el mapa y las filas ceden para que todo se vea sin desplazar: ver `MapListTemplate`.
+- **Mapa.** Es el real y no se mueve al tocarlo. Muestra el tramo por donde el bus se acerca a la parada del estudiante, no toda la ruta: en 150 de alto los marcadores se taparían. El tramo se centra a la derecha de la insignia «Bus 12 en vivo», para que el halo del bus quede siempre a 8 o más de ella (`routeStopsMap.ts`).
+- **«Recordarme».** Termina a 30 del borde derecho, como en el Figma; en 360 de ancho llega al borde, para no tapar el detalle. En filas de menos de 62 sube hasta 8, para no tocar la hora de la parada siguiente.
+- **Rutas sin datos.** El mismo aviso que Detalle de ruta.
+- **Horizontal y 1:1.** El Figma no los define: ver `MapListTemplate`.
+- **Pendiente.** No tienen acción la tarjeta del mapa (Buses de la ruta, pantalla 7), la estrella (Notificación ruta favorita), «Recordarme» ni tocar una parada (Programar recordatorio). Las dos pantallas de aviso y recordatorio están fuera de este plan.
 
 **Plantillas:** las de `DashboardTemplate` y el panel inferior están en [Plantillas (Atomic Design)](#plantillas-atomic-design).
 
@@ -663,6 +698,8 @@ Encima de las pestañas (`Stack.Screen` en `RootNavigator.tsx`), el estudiante t
 Desde «Todas activas» se abre `StudentRouteFilters`: Filtrar rutas (`RouteFiltersScreen`, módulo `transit`), sin `BottomNav`. Al aplicar, vuelve con `popTo` a la misma pantalla de Rutas y le pasa los filtros como parámetro (`filters`, datos simples que se pueden serializar).
 
 Las tarjetas de Rutas abren `StudentRouteDetail`: Detalle de ruta (`RouteDetailScreen`, módulo `tracking`), sin `BottomNav`. Recibe solo el id de la ruta (`routeId`). `transit` no conoce a `tracking`: avisa con `onRoutePress` y la navegación la hace `app/`.
+
+El recorrido y el menú de Detalle de ruta, y la primera tarjeta de «Para ti» (`onRouteStopsPress`), abren `StudentRouteStops`: Paradas de la ruta (`RouteStopsScreen`, módulo `tracking`), sin `BottomNav`. También recibe solo `routeId`.
 
 Las demás pestañas (`StudentTrips`, `StudentProfile` y las del conductor y el admin) siguen con `TemporaryTabScreen`.
 
@@ -761,15 +798,15 @@ Existen tres (USR-88). **Todos sus datos son de ejemplo:** cada módulo define e
 
 | Capa | Qué contiene |
 |---|---|
-| `domain/` | `liveTrip.ts` (modelo del viaje: ruta, paradas, bus y llegada), `routeGeometry.ts` (distancias, rumbo y avance sobre la ruta), `stopState.ts` (estado de cada parada según el bus), `riskZone.ts` y `riskZoneRoute.ts` (si la ruta cruza una zona alta), `routeDetail.ts` (el viaje y los datos del encabezado de Detalle de ruta) |
-| `application/` | `LiveTripSource` (`watch`, avisa con cada cambio), `RouteDetailSource` (`watch`, por ruta) y `RiskZoneSource` (`list`) |
-| `infrastructure/` | `SampleLiveTripSource` (mueve el bus cada segundo), `sampleLiveTrip.ts` (sus datos), `SampleRouteDetailSource` (usa la `LiveTripSource` que recibe) y `SampleRiskZoneSource` |
-| `presentation/` | `StudentLiveMapScreen` y sus partes (`PanelHeader`, `ArrivalPanel`, `StopsPanel`, `RiskAlert`, `RiskLegend`), `LiveTripHero`, `RouteDetailScreen`, los hooks `useLiveTrip`, `useNow`, `useRiskZones` y `useRouteDetail`, y los textos |
+| `domain/` | `liveTrip.ts` (modelo del viaje: ruta, paradas, bus y llegada), `routeGeometry.ts` (distancias, rumbo y avance sobre la ruta), `stopState.ts` (estado de cada parada según el bus), `riskZone.ts` y `riskZoneRoute.ts` (si la ruta cruza una zona alta), `routeDetail.ts` (el viaje y los datos del encabezado de Detalle de ruta), `routeStops.ts` (paradas de los dos sentidos, cómo se deriva el contrario y qué tramo encuadra el mapa) |
+| `application/` | `LiveTripSource` (`watch`, avisa con cada cambio), `RouteDetailSource` y `RouteStopsSource` (`watch`, por ruta) y `RiskZoneSource` (`list`) |
+| `infrastructure/` | `SampleLiveTripSource` (mueve el bus cada segundo), `sampleLiveTrip.ts` (sus datos), `SampleRouteDetailSource` y `SampleRouteStopsSource` (usan la `LiveTripSource` que reciben) y `SampleRiskZoneSource` |
+| `presentation/` | `StudentLiveMapScreen` y sus partes (`PanelHeader`, `ArrivalPanel`, `StopsPanel`, `RiskAlert`, `RiskLegend`), `LiveTripHero`, `RouteDetailScreen`, `RouteStopsScreen`, los hooks `useLiveTrip`, `useNow`, `useRiskZones`, `useRouteDetail` y `useRouteStops`, y los textos |
 
-**API pública:** `StudentLiveMapScreen`, `RouteDetailScreen`, `LiveTripHero`, los tipos `LiveTripSource`, `RouteDetailSource` y `RiskZoneSource`, los del dominio, y las tres fuentes de ejemplo.
+**API pública:** `StudentLiveMapScreen`, `RouteDetailScreen`, `RouteStopsScreen`, `LiveTripHero`, los tipos `LiveTripSource`, `RouteDetailSource`, `RouteStopsSource` y `RiskZoneSource`, los del dominio, y las cuatro fuentes de ejemplo.
 
 - `LiveTripHero` es el viaje en vivo resumido (`LiveBusHero` con el mapa). Lo usa Inicio, y solo esa tarjeta se vuelve a dibujar cada segundo.
-- `RouteDetailScreen` está aquí y no en `transit` porque casi todo lo que muestra es el viaje en vivo: trazado, bus, estado y hora de cada parada y minutos hasta la del estudiante.
+- `RouteDetailScreen` y `RouteStopsScreen` están aquí y no en `transit` porque casi todo lo que muestran es el viaje en vivo: trazado, bus, estado y hora de cada parada y minutos hasta la del estudiante.
 - Una misma `SampleLiveTripSource` da el mismo recorrido a todas las pantallas que la escuchan.
 
 ### `riders`: Inicio del estudiante
@@ -847,6 +884,7 @@ El detalle de los endpoints está en [`backend/README.md`](../../backend/README.
    - Los minutos que dura el viaje.
    - Qué asiento se ofrece para reservar.
    - Cuál es la parada del estudiante.
+7. **Paradas de la ruta.** `GET /routes/{id}` da las paradas (nombre y orden) y la `polyline`. Falta la hora y el estado de cada parada, los horarios de cada sentido, cuántos estudiantes esperan y cuál es la parada del estudiante.
 
 **Pendiente de decidir o completar:**
 1. **Fotos.** El Figma usa fotos en las paradas y una imagen en la tarjeta del bus. Aquí hay un recuadro neutro y el mapa real.
