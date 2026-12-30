@@ -10,7 +10,7 @@ import { useToast } from '@shared/toast';
 import { SampleRiskZoneSource, StudentLiveMapScreen } from '@modules/tracking';
 
 import { RoleBottomNav } from './RoleBottomNav';
-import { STUDENT_ROUTES_ROUTE } from './roleTabs';
+import { STUDENT_ROUTE_FILTERS_ROUTE, STUDENT_ROUTES_ROUTE } from './roleTabs';
 import { studentLiveTripSource } from './studentLiveTripSource';
 
 // Datos de ejemplo: aquí se cambian por la fuente real del backend.
@@ -46,6 +46,7 @@ export function StudentMapTab() {
       source={studentLiveTripSource}
       riskZoneSource={riskZoneSource}
       onSearchPress={() => navigation.navigate(STUDENT_ROUTES_ROUTE)}
+      onFilterPress={() => navigation.navigate(STUDENT_ROUTE_FILTERS_ROUTE)}
       bottomNav={<RoleBottomNav />}
     />
   );

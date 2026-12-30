@@ -29,6 +29,11 @@ export type StudentLiveMapScreenProps = {
   riskZoneSource: RiskZoneSource;
   /** Al tocar el buscador: abre la lista de rutas, donde se escribe. */
   onSearchPress: () => void;
+  /**
+   * Al tocar la burbuja del buscador: abre Filtrar rutas. Desviación: en el Figma la burbuja del mapa no tiene destino
+   * propio; se hace por coherencia con la de "Todas activas".
+   */
+  onFilterPress: () => void;
   bottomNav: ReactNode;
 };
 
@@ -41,10 +46,13 @@ const LEGEND_GAP = 13; // entre el buscador y la leyenda; no hay token para 13
 // Altura media del panel con el aviso de zona alta: 352 + 97 del aviso + 16 de separación.
 const ALERT_MID_HEIGHT = 465;
 
-// El Figma no define todavía qué hacen los filtros. SearchBar solo dibuja su burbuja si recibe una acción.
-const noFilterAction = () => {};
-
-export function StudentLiveMapScreen({ source, riskZoneSource, onSearchPress, bottomNav }: StudentLiveMapScreenProps) {
+export function StudentLiveMapScreen({
+  source,
+  riskZoneSource,
+  onSearchPress,
+  onFilterPress,
+  bottomNav,
+}: StudentLiveMapScreenProps) {
   const { colors } = useTheme();
   const trip = useLiveTrip(source);
   const mapRef = useRef<MapViewHandle>(null);
@@ -88,7 +96,12 @@ export function StudentLiveMapScreen({ source, riskZoneSource, onSearchPress, bo
       controls={
         // box-none: el mapa se puede mover también en el espacio libre junto a los botones.
         <View pointerEvents="box-none" style={{ gap: CONTROLS_GAP }}>
-          <SearchBar placeholder="¿A dónde vas hoy?" onPress={onSearchPress} onFilterPress={noFilterAction} />
+          <SearchBar
+            placeholder="¿A dónde vas hoy?"
+            onPress={onSearchPress}
+            onFilterPress={onFilterPress}
+            filterAccessibilityLabel="Filtrar rutas"
+          />
           <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
             {showZones ? (
               // La leyenda va a 13 del buscador y los botones a 16: sube la diferencia. No recibe toques.
