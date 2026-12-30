@@ -13,6 +13,10 @@ type ListItemBaseProps = {
   badge?: BadgeProps;
   /** Flecha a la derecha. Por defecto false. */
   showChevron?: boolean;
+  /** Relleno arriba y abajo. Por defecto 10. */
+  paddingVertical?: number;
+  /** Relleno a los lados. Por defecto 14. */
+  paddingHorizontal?: number;
 };
 
 // Fila que se puede tocar (o fila solo informativa): sin interruptor.
@@ -41,7 +45,7 @@ type ListItemSwitchProps = ListItemBaseProps & {
 export type ListItemProps = ListItemPressableProps | ListItemSwitchProps;
 
 // Medidas del Figma. Las que coinciden con un token lo usan.
-// Alto de 66: 10 + burbuja de 44 + 10, y el borde de 1 arriba y abajo.
+// Alto de 66: 10 + burbuja de 44 + 10, y el borde de 1 arriba y abajo. En Filtrar rutas el Figma usa 14 (74 de alto).
 const ROW_PADDING_HORIZONTAL = 14;
 const ROW_PADDING_VERTICAL = 10; // no hay token para 10
 const ROW_GAP = 14;
@@ -60,6 +64,8 @@ export function ListItem({
   switchValue = false,
   onSwitchChange,
   showChevron = false,
+  paddingVertical = ROW_PADDING_VERTICAL,
+  paddingHorizontal = ROW_PADDING_HORIZONTAL,
   onPress,
   accessibilityLabel,
 }: ListItemProps) {
@@ -70,8 +76,8 @@ export function ListItem({
     flexDirection: 'row',
     alignItems: 'center',
     gap: ROW_GAP,
-    paddingHorizontal: ROW_PADDING_HORIZONTAL,
-    paddingVertical: ROW_PADDING_VERTICAL,
+    paddingHorizontal,
+    paddingVertical,
     borderRadius: radius.lg,
     borderWidth: ROW_BORDER_WIDTH,
     borderColor: colors.border.divider,

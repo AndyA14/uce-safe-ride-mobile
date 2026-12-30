@@ -9,6 +9,8 @@ export { FadingList } from './FadingList';
 export type { FadingListProps } from './FadingList';
 export { DetailTemplate } from './DetailTemplate';
 export type { DetailTemplateProps } from './DetailTemplate';
+export { FormTemplate } from './FormTemplate';
+export type { FormTemplateProps } from './FormTemplate';
 export { RechargeTemplate } from './RechargeTemplate';
 export type { RechargeTemplateProps } from './RechargeTemplate';
 export { ChatTemplate } from './ChatTemplate';
