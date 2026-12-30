@@ -18,6 +18,7 @@ import {
   NO_PROFILE_TEXTS,
   PRIVACY_NOTE,
 } from './driverProfileFormat';
+import { getCurrentBusBadge } from './tripStatusFormat';
 import { useDriverProfile } from './useDriverProfile';
 
 export type DriverProfileScreenProps = {
@@ -129,13 +130,14 @@ function SectionTitle({ label }: { label: string }) {
 
 function CurrentTripCard({ route, onPress }: { route: RouteDetail; onPress: () => void }) {
   const { trip } = route;
+  const status = getCurrentBusBadge(route);
   return (
     <TripCard
       line={trip.route.line}
       lineLabel={trip.route.label}
       title={route.routeName}
-      statusLabel="En ruta"
-      statusTone="success"
+      statusLabel={status.label}
+      statusTone={status.tone}
       originStop={trip.stops[0].name}
       destinationStop={trip.stops[trip.stops.length - 1].name}
       // Los que faltan para la parada del estudiante, como en Detalle de ruta.

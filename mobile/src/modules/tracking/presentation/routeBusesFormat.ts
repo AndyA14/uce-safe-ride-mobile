@@ -1,5 +1,7 @@
 // Textos de Buses de la ruta. Lógica pura, sin React Native ni el tema, para poder probarla.
-import { getFreeSeats, type BusDirection, type BusStatus, type RouteBus, type RouteBuses } from '../domain/routeBuses';
+import { getFreeSeats, type BusDirection, type RouteBus, type RouteBuses } from '../domain/routeBuses';
+import type { BusStatus } from '../domain/tripStatus';
+import { getBusStatusBadge } from './tripStatusFormat';
 
 /** "Ruta Norte · buses" */
 export function formatBusesTitle({ routeName }: Pick<RouteBuses, 'routeName'>): string {
@@ -39,16 +41,9 @@ export function formatBusDescription(bus: RouteBus): string {
   }
 }
 
-/** Insignia de cada estado. Los tonos son los del átomo Badge. */
-export const BUS_STATUS_BADGES = {
-  onRoute: { label: 'En ruta', tone: 'success' },
-  departing: { label: 'Por salir', tone: 'info' },
-  full: { label: 'Lleno', tone: 'warning' },
-} as const satisfies Record<BusStatus, { label: string; tone: string }>;
-
 /** Para el lector de pantalla: título, estado y descripción. */
 export function getBusLabel(bus: RouteBus, status: BusStatus | undefined): string {
-  return [formatBusName(bus), status && BUS_STATUS_BADGES[status].label, formatBusDescription(bus)]
+  return [formatBusName(bus), status && getBusStatusBadge(status).label, formatBusDescription(bus)]
     .filter(Boolean)
     .join(', ');
 }

@@ -20,6 +20,7 @@ export type { RouteBusesSource } from './application/RouteBusesSource';
 export type { RiskZoneSource } from './application/RiskZoneSource';
 export type * from './domain/liveTrip';
 export type * from './domain/riskZone';
+export type { BusStatus, TripStatus } from './domain/tripStatus';
 export type { RouteDetail } from './domain/routeDetail';
 export type { DriverProfile, DriverReview } from './domain/driverProfile';
 export type { RouteBus, RouteBuses } from './domain/routeBuses';

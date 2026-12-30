@@ -3,7 +3,7 @@
 //
 // Se cambia por un adaptador que una:
 // - GET /routes/{id}: nombre, origen, destino, polyline y paradas (nombre y ubicación).
-// - GET /trips/upcoming: capacity, occupied_seats, scheduled_departure y status.
+// - GET /trips/upcoming: capacity, occupied_seats, scheduled_departure, status y bus_status.
 // - GET /tracking/trips/{id}/eta: los minutos hasta una parada. POST /trips/{id}/reservations: la reserva.
 // Lo que el backend todavía no entrega:
 // - El número del bus ("12"): VehicleOut solo trae la placa y el modelo.
@@ -21,6 +21,9 @@ export const SAMPLE_DETAIL_ROUTE_ID = 'sample-ruta-norte';
 const SAMPLE_DETAIL: Omit<RouteDetail, 'trip'> = {
   routeId: SAMPLE_DETAIL_ROUTE_ID,
   routeName: 'Ruta Norte',
+  // Los dos estados del Figma: "En curso" en Detalle de ruta y "En ruta" en Perfil del conductor.
+  tripStatus: 'inProgress',
+  busStatus: 'onRoute',
   durationMinutes: 25,
   // La de "Todas activas": este frame no la muestra.
   departureTime: '06:30',

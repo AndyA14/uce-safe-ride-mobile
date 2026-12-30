@@ -1,4 +1,5 @@
 // Buses de una ruta en sus dos sentidos. Lógica pura, sin React, para poder probarla.
+import type { BusStatus } from './tripStatus';
 
 /** Cuándo sale un bus: en unos minutos o a una hora fija ("17:30"). */
 export type BusDeparture = { inMinutes: number } | { time: string };
@@ -37,8 +38,6 @@ export type BusDirection = 'toCampus' | 'fromCampus';
 export function getFreeSeats({ seatsTaken, seatsTotal }: Pick<RouteBus, 'seatsTaken' | 'seatsTotal'>): number {
   return Math.max(seatsTotal - seatsTaken, 0);
 }
-
-export type BusStatus = 'onRoute' | 'departing' | 'full';
 
 /** El estado que se destaca. Un bus programado, o detenido con asientos libres, no destaca ninguno. */
 export function getBusStatus(bus: RouteBus): BusStatus | undefined {

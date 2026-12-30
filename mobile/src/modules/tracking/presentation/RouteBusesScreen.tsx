@@ -12,7 +12,6 @@ import { MessageTemplate, RowListTemplate } from '@shared/ui/templates';
 import type { RouteBusesSource } from '../application/RouteBusesSource';
 import { getBusDestination, getBusStatus, type BusDirection, type RouteBus } from '../domain/routeBuses';
 import {
-  BUS_STATUS_BADGES,
   BUSES_LEGEND,
   formatBusDescription,
   formatBusesTitle,
@@ -21,6 +20,7 @@ import {
   getBusLabel,
   NO_BUSES_TEXTS,
 } from './routeBusesFormat';
+import { getBusStatusBadge } from './tripStatusFormat';
 import { useRouteBuses } from './useRouteBuses';
 
 export type RouteBusesScreenProps = {
@@ -106,7 +106,7 @@ export function RouteBusesScreen({
               icon={bus.situation.kind === 'scheduled' ? 'bus' : 'bus-front'}
               title={formatBusName(bus)}
               description={formatBusDescription(bus)}
-              badge={status && BUS_STATUS_BADGES[status]}
+              badge={status && getBusStatusBadge(status)}
               badgePlacement={badgePlacement}
               showChevron
               paddingVertical={ROW_PADDING}

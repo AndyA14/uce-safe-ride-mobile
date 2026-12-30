@@ -1,4 +1,5 @@
 import { getBusDestination, getBusStatus, type RouteBuses } from '@modules/tracking/domain/routeBuses';
+import type { RouteDetail } from '@modules/tracking/domain/routeDetail';
 import { buildSampleLiveTrip, SAMPLE_START_METERS } from '@modules/tracking/infrastructure/sampleLiveTrip';
 import { SampleRouteBusesSource } from '@modules/tracking/infrastructure/SampleRouteBusesSource';
 import { SAMPLE_DETAIL_ROUTE_ID, SampleRouteDetailSource } from '@modules/tracking/infrastructure/SampleRouteDetailSource';
@@ -41,6 +42,20 @@ describe('SampleRouteBusesSource', () => {
   it('los minutos del Bus 12 siguen al viaje en vivo', () => {
     const { routeBuses } = watchBuses(SAMPLE_DETAIL_ROUTE_ID, SAMPLE_START_METERS + 900);
     expect(routeBuses?.toCampus[0].situation).toEqual({ kind: 'onRoute', etaMinutes: 3 });
+  });
+
+  it('el Bus 12 tiene el mismo estado que en Detalle de ruta y Perfil del conductor', () => {
+    const trip = buildSampleLiveTrip(SAMPLE_START_METERS, 0);
+    const source = new SampleRouteDetailSource({
+      watch: (callback) => {
+        callback(trip);
+        return () => {};
+      },
+    });
+    const callback = jest.fn<void, [RouteDetail | null]>();
+    source.watch(SAMPLE_DETAIL_ROUTE_ID, callback);
+    const bus = watchBuses(SAMPLE_DETAIL_ROUTE_ID).routeBuses?.toCampus[0];
+    expect(bus && getBusStatus(bus)).toBe(callback.mock.calls[0][0]?.busStatus);
   });
 
   it('deja de escuchar, y de otra ruta no hay buses', () => {

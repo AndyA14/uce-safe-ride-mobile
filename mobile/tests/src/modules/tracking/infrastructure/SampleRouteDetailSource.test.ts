@@ -19,7 +19,7 @@ describe('SampleRouteDetailSource', () => {
     const { source, stop } = createSource();
     const callback = jest.fn();
     const unwatch = source.watch(SAMPLE_DETAIL_ROUTE_ID, callback);
-    expect(callback).toHaveBeenCalledWith(expect.objectContaining({ routeName: 'Ruta Norte', busPlate: 'PBX-1234', trip }));
+    expect(callback).toHaveBeenCalledWith(expect.objectContaining({ routeName: 'Ruta Norte', busPlate: 'PBX-1234', tripStatus: 'inProgress', busStatus: 'onRoute', trip }));
     unwatch();
     expect(stop).toHaveBeenCalledTimes(1);
   });

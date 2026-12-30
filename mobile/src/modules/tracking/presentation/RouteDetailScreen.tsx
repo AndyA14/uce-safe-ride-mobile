@@ -30,6 +30,7 @@ import {
   getStopsLabel,
   NO_DETAIL_TEXTS,
 } from './routeDetailFormat';
+import { getTripStatusBadge } from './tripStatusFormat';
 import { useRouteDetail } from './useRouteDetail';
 
 export type RouteDetailScreenProps = {
@@ -52,7 +53,6 @@ const FACTS_ROW_GAP = spacing.xs; // 4
 // Desviación: el bus mide 56, el tamaño menor del Figma, y no 72. Aquí se ve toda la ruta y con 72 la taparía.
 const BUS_SIZE = 56;
 const MAP_AIR = spacing.md; // 12
-const STATUS_LABEL = 'En curso';
 const PRESSED_OPACITY = 0.85;
 // La fila de datos mide 18 de alto: así se puede tocar en 34, sin llegar al título ni al recorrido.
 const FACTS_HIT_SLOP = { top: 8, bottom: 8 };
@@ -138,7 +138,7 @@ function Header({ detail, onFactsPress }: { detail: RouteDetail; onFactsPress: (
     <View style={{ gap: HEADER_GAP }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: HEADER_GAP }}>
         <RouteBadge line={route.line} label={route.label} />
-        <Badge tone="success" label={STATUS_LABEL} />
+        <Badge {...getTripStatusBadge(detail.tripStatus)} />
       </View>
       <Text accessibilityRole="header" style={[typography.displayLarge, { color: colors.text.primary }]}>
         {formatRouteTitle(detail)}
@@ -199,13 +199,14 @@ function Stops({ trip, onPress }: { trip: LiveTrip; onPress: () => void }) {
 // Desviación: la tarjeta del menú usa los datos de este viaje, no los de ejemplo del Figma (28/40 asientos).
 function MenuTripCard({ detail }: { detail: RouteDetail }) {
   const { trip } = detail;
+  const status = getTripStatusBadge(detail.tripStatus);
   return (
     <TripCard
       line={trip.route.line}
       lineLabel={trip.route.label}
       title={detail.routeName}
-      statusLabel={STATUS_LABEL}
-      statusTone="success"
+      statusLabel={status.label}
+      statusTone={status.tone}
       // Los minutos son los que faltan para la parada del estudiante.
       originStop={trip.arrival.stopName}
       destinationStop={trip.stops[trip.stops.length - 1].name}
