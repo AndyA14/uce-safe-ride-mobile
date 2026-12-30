@@ -11,6 +11,8 @@ export { DetailTemplate } from './DetailTemplate';
 export type { DetailTemplateProps } from './DetailTemplate';
 export { HeroDetailTemplate } from './HeroDetailTemplate';
 export type { HeroDetailTemplateProps } from './HeroDetailTemplate';
+export { MapListTemplate } from './MapListTemplate';
+export type { MapListTemplateProps } from './MapListTemplate';
 export { MessageTemplate } from './MessageTemplate';
 export type { MessageTemplateProps } from './MessageTemplate';
 export { FormTemplate } from './FormTemplate';

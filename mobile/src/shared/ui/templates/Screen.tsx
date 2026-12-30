@@ -20,9 +20,11 @@ export type ScreenProps = {
   fullWidth?: boolean;
   /** Margen superior, si no es el de siempre: el área segura con un mínimo de 54. */
   topPadding?: number;
+  /** Margen inferior, si no es el de siempre: el área segura con un mínimo de 34. */
+  bottomPadding?: number;
 };
 
-export function Screen({ children, style, fullWidth = false, topPadding }: ScreenProps) {
+export function Screen({ children, style, fullWidth = false, topPadding, bottomPadding }: ScreenProps) {
   const { colors } = useTheme();
   const { width, shape } = useLayout();
   const insets = useSafeAreaInsets();
@@ -33,7 +35,7 @@ export function Screen({ children, style, fullWidth = false, topPadding }: Scree
     flex: 1,
     backgroundColor: colors.bg.app,
     paddingTop: topPadding ?? top,
-    paddingBottom: bottom,
+    paddingBottom: bottomPadding ?? bottom,
   };
 
   // Sin margen lateral: el TopBar ya trae 24 y cada plantilla pone el 24 a sus bloques.
